@@ -1,26 +1,166 @@
-
 import { useAuthSession } from '../contexts/useAuthSession'
-import PageLayout from '../components/layout/PageLayout'
+import { useClientDashboard } from '../hooks/useClientDashboard'
+import BackendIntegrationNotice from '../components/BackendIntegrationNotice'
+import ClientLayout from '../components/client/ClientLayout'
+import ClientOverview from '../components/client/ClientOverview'
+import ClientProfileSection from '../components/client/ClientProfileSection'
+import ClientRoutines from '../components/client/ClientRoutines'
+import ClientSessions from '../components/client/ClientSessions'
+import type { ClientSection } from '../components/client/clientNavigation'
 
-/** Panel del cliente con acceso a su sesión y cierre de sesión. */
+const PAGE_TITLES: Record<
+  ClientSection,
+  { title: string; description: string }
+> = {
+  overview: {
+    title: 'Resumen',
+    description:
+      'Consulta tu rutina activa, tu progreso reciente y tus programas vigentes.',
+  },
+  routines: {
+    title: 'Mis rutinas',
+    description:
+      'Revisa los bloques de entrenamiento en tiempo real o solicita un ajuste a un entrenador.',
+  },
+  sessions: {
+    title: 'Sesiones y reportes',
+    description:
+      'Registra tus sesiones ejecutadas, analiza tu desempeño y exporta reportes en PDF.',
+  },
+  profile: {
+    title: 'Mi perfil',
+    description:
+      'Administra tus datos personales, sede y programas de entrenamiento inscritos.',
+  },
+}
+
+/**
+ * Panel principal del cliente.
+ * Delega el estado y la orquestación al ViewModel `useClientDashboard` (MVVM).
+ */
 function ClientPage() {
   const { session, logout } = useAuthSession()
+  const userId = session?.user.id ?? 0
+
+  const {
+    section,
+    setSection,
+    routines,
+    activeRoutine,
+    sessions,
+    trainers,
+    adjustmentRequests,
+    progressReport,
+    selectedProgramId,
+    isLoading,
+    loadError,
+    isLoggingSession,
+    isRequestingAdjustment,
+    filterProgressByProgram,
+    logSession,
+    requestAdjustment,
+    profileState,
+  } = useClientDashboard(userId)
+
+  const pageMeta = PAGE_TITLES[section]
+  const displayName =
+    profileState.profile?.name ?? session?.user.name ?? 'Cliente'
+
+  const pendingAdjustmentsCount = adjustmentRequests.filter(
+    (request) =>
+      request.status === 'Pendiente' || request.status === 'En revisión',
+  ).length
+
+  const handleDeactivateAccount = async () => {
+    await profileState.deactivateAccount()
+    logout()
+  }
 
   return (
-    <PageLayout
-      header={
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-[#8aa09d]">Panel del cliente</p>
-          <p className="text-sm font-bold text-[#315652] sm:text-base">Bienvenido, {session?.user.name}</p>
-        </div>
-      }
+    <ClientLayout
+      section={section}
+      onSelectSection={setSection}
+      userName={displayName}
+      locationName={profileState.profile?.location.name}
+      activeRoutineName={activeRoutine?.name}
+      pendingAdjustmentsCount={pendingAdjustmentsCount}
+      pageTitle={pageMeta.title}
+      pageSubtitle={pageMeta.description}
+      onLogout={logout}
     >
-      <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-        <button onClick={logout} className="rounded-lg border border-[#dce8e7] px-4 py-2.5 text-sm font-bold text-[#315652] transition hover:bg-[#f4f8f7]">
-          Cerrar sesión
-        </button>
-      </div>
-    </PageLayout>
+      {import.meta.env.VITE_USE_MOCK !== 'false' && (
+        <div className="print:hidden">
+          <BackendIntegrationNotice />
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {loadError}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-[#e3ecea] bg-white p-8 text-sm text-[#718783]">
+          Cargando tu espacio de entrenamiento…
+        </div>
+      ) : (
+        <>
+          {section === 'overview' && (
+            <ClientOverview
+              profile={profileState.profile}
+              activeRoutine={activeRoutine}
+              sessions={sessions}
+              progressReport={progressReport}
+              pendingAdjustmentsCount={pendingAdjustmentsCount}
+              onNavigate={setSection}
+            />
+          )}
+
+          {section === 'routines' && (
+            <ClientRoutines
+              routines={routines}
+              trainers={trainers}
+              adjustmentRequests={adjustmentRequests}
+              isSubmittingAdjustment={isRequestingAdjustment}
+              onRequestAdjustment={requestAdjustment}
+              onGoToSessions={() => setSection('sessions')}
+            />
+          )}
+
+          {section === 'sessions' && (
+            <ClientSessions
+              clientName={displayName}
+              routines={routines}
+              sessions={sessions}
+              enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
+              progressReport={progressReport}
+              selectedProgramId={selectedProgramId}
+              isLoggingSession={isLoggingSession}
+              onLogSession={logSession}
+              onFilterByProgram={filterProgressByProgram}
+            />
+          )}
+
+          {section === 'profile' && (
+            <ClientProfileSection
+              profile={profileState.profile}
+              locations={profileState.locations}
+              isUpdating={profileState.isUpdating}
+              isDeactivating={profileState.isDeactivating}
+              profileError={profileState.profileError}
+              profileSuccess={profileState.profileSuccess}
+              onUpdateProfile={profileState.updateProfile}
+              onDeactivateAccount={handleDeactivateAccount}
+              onClearFeedback={profileState.clearFeedback}
+            />
+          )}
+        </>
+      )}
+    </ClientLayout>
   )
 }
 
