@@ -1,0 +1,46 @@
+import { IRoutineStructureData } from "../../domain/entities/routine-structure.js";
+import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
+import {
+    IRoutineBlockResponse,
+    toRoutineBlockResponse,
+} from "./routine-block-response.js";
+import { IRoutineSummaryResponse } from "./routine-summary-response.js";
+
+export interface IRoutineDetailsResponse extends IRoutineSummaryResponse {
+    readonly blocks: IRoutineBlockResponse[] | null;
+    readonly hasStructure: boolean;
+    readonly structureVersion: number | null;
+}
+
+export function toRoutineDetailsResponse(
+    summary: IRoutineSummary,
+    structure: IRoutineStructureData | null,
+): IRoutineDetailsResponse {
+    if (structure == null)
+        return {
+            id: summary.id,
+            name: summary.name,
+            date: summary.date,
+            idCreator: summary.idCreator,
+            creatorName: summary.creatorName,
+            parameters: summary.parameters,
+            programNames: summary.programNames,
+            assignedClientsCount: summary.assignedClientsCount,
+            blocks: null,
+            hasStructure: false,
+            structureVersion: null,
+        };
+    return {
+        id: summary.id,
+        name: summary.name,
+        date: summary.date,
+        idCreator: summary.idCreator,
+        creatorName: summary.creatorName,
+        parameters: summary.parameters,
+        programNames: summary.programNames,
+        assignedClientsCount: summary.assignedClientsCount,
+        blocks: structure.blocks.map(toRoutineBlockResponse),
+        hasStructure: true,
+        structureVersion: structure.version,
+    };
+}
