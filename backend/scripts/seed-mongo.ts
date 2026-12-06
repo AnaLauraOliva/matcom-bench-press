@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { connectMongo } from "../src/infrastructure/database/mongo/connect-mongo";
-import { createRoutineStructureModel } from "../src/infrastructure/database/mongo/routine-structure-schema";
-import { routineStructureSeedData } from "./seed-data/routine-structures";
+import { connectMongo } from "../src/infrastructure/database/mongo/connect-mongo.js";
+import { createRoutineStructureModel } from "../src/infrastructure/database/mongo/routine-structure-schema.js";
+import { routineStructureSeedData } from "./seed-data/routine-structures.js";
 
 function requiredEnv(name: string): string {
     const value = process.env[name];

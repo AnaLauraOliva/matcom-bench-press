@@ -8,6 +8,8 @@
     "build": "tsc",
     "start": "node dist/config/main.js",
     "typecheck": "tsc --noEmit",
+    "test:routines": "tsx --test test/routines.test.ts",
+    "test:policy": "tsx --test test/routine-access-policy.test.ts",
     "mongo:seed": "tsx scripts/seed-mongo.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

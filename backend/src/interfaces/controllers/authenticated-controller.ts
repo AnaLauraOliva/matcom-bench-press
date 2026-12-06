@@ -26,5 +26,8 @@ export abstract class AuthenticatedController implements IHttpController {
         return this.run(session.actor, request);
     }
 
-    protected abstract run(actor: IUserActor, request: IHttpRequest): Promise<IHttpResponse>;
+    protected abstract run(
+        actor: IUserActor,
+        request: IHttpRequest,
+    ): Promise<IHttpResponse>;
 }

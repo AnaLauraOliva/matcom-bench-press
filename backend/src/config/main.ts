@@ -1,7 +1,7 @@
 import { createExpressApp } from "../infrastructure/web/create-express-app.js";
 import { createContainer } from "./container.js";
 import { env } from "./env.js";
-const container = createContainer();
+const container = await createContainer();
 const app = createExpressApp(container.controllers);
 const server = app.listen(env.PORT, () => {
     console.log(`Servidor listo en http://localhost:${env.PORT}`);
@@ -16,6 +16,7 @@ async function shutdown(): Promise<void> {
         new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
     ]);
     await container.prisma.$disconnect();
+    await container.mongoConnection.close();
     process.exit(0);
 }
 process.on("SIGINT", () => void shutdown());

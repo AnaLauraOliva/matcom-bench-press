@@ -8,6 +8,9 @@ const schema = z.object({
     JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(3600),
     BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(10),
     FRONTEND_ORIGIN: z.string().url('FRONTEND_ORIGIN debe ser una URL válida'),
+    MONGODB_URI: z.string().min(1, 'MONGODB_URI es obligatioria'),
+    ROUTINE_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+    ROUTINE_CACHE_MAX_ENTRIES: z.coerce.number().int().positive().default(500)
 });
 
 const result = schema.safeParse(process.env);

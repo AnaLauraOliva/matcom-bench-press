@@ -3,6 +3,7 @@ import type { IHttpController } from "./http-types.js";
 import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
+import { routineBlocksQuerySchema } from "../validators/routine-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -15,7 +16,10 @@ export type ControllerName =
     | "updateExercise"
     | "deleteExercise"
     | "listExercises"
-    | "listMuscleGroups";
+    | "listMuscleGroups"
+    | "listRoutines"
+    | "getRoutine"
+    | "getRoutineParameters";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -35,8 +39,10 @@ export interface ApiRouteDoc {
     readonly summary: string;
     readonly description: string;
     readonly tag: string;
+    readonly paramDescription?: string;
     readonly auth: "none" | "optional" | "required";
     readonly requestSchema?: ZodType;
+    readonly querySchema?: ZodType;
     readonly success: {
         readonly status: number;
         readonly description: string;
@@ -95,6 +101,21 @@ const locationNotFound: ApiErrorDoc = {
     description: "El mensaje real incluye el identificador de sede. El `idLocation` del cliente debe corresponder a una sede existente.",
 };
 
+const routineNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ROUTINE_NOT_FOUND",
+    message: "No existe la rutina con id 42.",
+    description:
+        "El mensaje real incluye el identificador de la rutina. El `routineId` solicitado debe corresponder a una rutina existente.",
+};
+
+const routineAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar la rutina 42.",
+    description:
+        "El mensaje real incluye el identificador de la rutina. ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+};
 const commonErrors: readonly ApiErrorDoc[] = [
     {
         status: 400,
@@ -548,6 +569,146 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             example: { muscleGroups: [{ id: 1, name: "Pectorales" }, { id: 2, name: "Espalda" }] },
         },
         errors: [...exerciseSessionErrors, exerciseForbidden, ...commonErrors],
+    },
+    {
+        method: "get",
+        path: "/api/routines",
+        controller: "listRoutines",
+        summary: "Listar rutinas",
+        description:
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true.",
+        tag: "Rutinas",
+        auth: "required",
+        success: {
+            status: 200,
+            description: "Lista de rutinas.",
+            schema: { $ref: "#/components/schemas/RoutinesListResponse" },
+            example: {
+                routines: [
+                    {
+                        id: 1,
+                        name: "Fuerza cuerpo completo",
+                        date: "2026-11-16T00:00:00.000Z",
+                        idCreator: 3,
+                        creatorName: "Luis Entrenador",
+                        parameters: {
+                            strength: 4,
+                            cardio: 2,
+                            flexibility: 1,
+                            exercisesNumber: 8,
+                        },
+                        programNames: ["Fuerza"],
+                        assignedClientsCount: 5,
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/routines/:id",
+        controller: "getRoutine",
+        summary: "Obtener rutina",
+        description:
+            "Obtiene el detalle de una rutina. Con blocks=true incluye la estructura de bloques almacenada en MongoDB; sin ese parámetro no consulta MongoDB. Aplica la misma matriz de acceso que el listado.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        querySchema: routineBlocksQuerySchema,
+        success: {
+            status: 200,
+            description: "Detalle de la rutina.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 1,
+                    name: "Fuerza cuerpo completo",
+                    date: "2026-11-16T00:00:00.000Z",
+                    idCreator: 3,
+                    creatorName: "Luis Entrenador",
+                    parameters: {
+                        strength: 4,
+                        cardio: 2,
+                        flexibility: 1,
+                        exercisesNumber: 8,
+                    },
+                    programNames: ["Fuerza"],
+                    assignedClientsCount: 5,
+                    blocks: [
+                        {
+                            type: "Calentamiento",
+                            order: 1,
+                            duration: 10,
+                            repetitions: null,
+                            rest: null,
+                            exercises: [
+                                {
+                                    exerciseId: 5,
+                                    exerciseName: "Caminata rápida",
+                                    order: 1,
+                                    sets: null,
+                                    repetitions: null,
+                                    time: 10,
+                                    intensity: "Bajo",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAccessDenied,
+            routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/routines/:id/parameters",
+        controller: "getRoutineParameters",
+        summary: "Consultar parámetros de generación",
+        description:
+            "Devuelve strength, cardio, flexibility y exercisesNumber de una rutina. Usa el mismo control de acceso que el detalle y no consulta MongoDB.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        success: {
+            status: 200,
+            description: "Parámetros de generación de la rutina.",
+            schema: { $ref: "#/components/schemas/RoutineParametersResponse" },
+            example: {
+                parameters: {
+                    strength: 4,
+                    cardio: 2,
+                    flexibility: 1,
+                    exercisesNumber: 8,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAccessDenied,
+            routineNotFound,
+            ...commonErrors,
+        ],
     },
 ];
 

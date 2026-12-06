@@ -37,6 +37,7 @@ export type DeleteExerciseOutcome = 'deleted' | 'not-found' | 'in-use';
 
 export interface ExerciseDataSource {
   findById(exerciseId: number): Promise<ExerciseRecord | null>;
+  findByIds(exerciseIds: readonly number[]): Promise<readonly ExerciseRecord[]>;
   findByName(name: string): Promise<ExerciseRecord | null>; // sin distinguir mayúsculas
   insert(record: NewExerciseRecord): Promise<InsertExerciseOutcome>;
   update(exerciseId: number, data: ExerciseData): Promise<UpdateExerciseOutcome>;

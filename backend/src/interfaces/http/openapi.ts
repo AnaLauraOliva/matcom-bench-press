@@ -1,5 +1,8 @@
 import { z } from "zod";
+import type { ZodType } from "zod";
+import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
 import { GENDERS } from "../../domain/entities/gender.js";
+import { INTENSITY_LEVELS } from "../../domain/entities/instensity-level.js";
 import { ROLES } from "../../domain/entities/role.js";
 import { API_ROUTES, type ApiErrorDoc, type ApiRouteDoc } from "./api-routes.js";
 
@@ -82,6 +85,34 @@ function makeResponses(route: ApiRouteDoc): Record<string, unknown> {
     return responses;
 }
 
+function makeQueryParameters(schema: ZodType): Record<string, unknown>[] {
+    const json = z.toJSONSchema(schema, { io: "input" }) as Record<
+        string,
+        unknown
+    >;
+    const { $schema: _schemaDialect, ...querySchema } = json;
+    const properties = (querySchema.properties ?? {}) as Record<
+        string,
+        Record<string, unknown>
+    >;
+    const requiredList = Array.isArray(querySchema.required)
+        ? querySchema.required
+        : [];
+    const required = new Set(
+        requiredList.filter((name): name is string => typeof name === "string"),
+    );
+
+    return Object.entries(properties).map(([name, property]) => ({
+        name,
+        in: "query",
+        required: required.has(name),
+        ...(typeof property.description === "string"
+            ? { description: property.description }
+            : {}),
+        schema: property,
+    }));
+}
+
 function makeOperation(route: ApiRouteDoc): Record<string, unknown> {
     const operation: Record<string, unknown> = {
         tags: [route.tag],
@@ -95,32 +126,36 @@ function makeOperation(route: ApiRouteDoc): Record<string, unknown> {
         responses: makeResponses(route),
     };
 
-    const pathParameters = [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map(
-        ([, name]) => ({
+    const parameters: Record<string, unknown>[] = [
+        ...[...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map(([, name]) => ({
             name,
             in: "path",
             required: true,
-            description: "Identificador entero positivo del usuario.",
+            description:
+                route.paramDescription ??
+                "Identificador entero positivo del recurso.",
             schema: { type: "integer", minimum: 1 },
             example: 12,
-        }),
-    );
-    if (pathParameters.length > 0) operation.parameters = pathParameters;
+        })),
+    ];
+
+    if (route.querySchema !== undefined) {
+        parameters.push(...makeQueryParameters(route.querySchema));
+    }
+
+    if (route.auth === "optional") {
+        parameters.push({
+            name: "Authorization",
+            in: "header",
+            required: false,
+            description:
+                "Opcional para el auto-registro de clientes. Si se envía, debe tener el formato `Bearer <token>` y pertenecer a una sesión activa.",
+            schema: { type: "string", example: "Bearer eyJhbGciOi..." },
+        });
+    }
 
     if (route.auth === "required") operation.security = [{ bearerAuth: [] }];
-    if (route.auth === "optional") {
-        operation.parameters = [
-            ...pathParameters,
-            {
-                name: "Authorization",
-                in: "header",
-                required: false,
-                description:
-                    "Opcional para el auto-registro de clientes. Si se envía, debe tener el formato `Bearer <token>` y pertenecer a una sesión activa.",
-                schema: { type: "string", example: "Bearer eyJhbGciOi..." },
-            },
-        ];
-    }
+    if (parameters.length > 0) operation.parameters = parameters;
 
     const requestSchema = jsonSchema(route.requestSchema);
     if (requestSchema !== undefined) {
@@ -148,6 +183,7 @@ export const openApiDocument = {
         { name: "Autenticación", description: "Inicio de sesión y registro." },
         { name: "Sedes", description: "Sedes disponibles para los clientes." },
         { name: "Usuarios", description: "Consulta, desactivación y eliminación de usuarios." },
+        { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
@@ -307,6 +343,169 @@ export const openApiDocument = {
                         },
                     },
                 ],
+            },
+            GenerationParameters: {
+                type: "object",
+                required: [
+                    "strength",
+                    "cardio",
+                    "flexibility",
+                    "exercisesNumber",
+                ],
+                properties: {
+                    strength: { type: "number" },
+                    cardio: { type: "number" },
+                    flexibility: { type: "number" },
+                    exercisesNumber: { type: "integer", minimum: 0 },
+                },
+            },
+            RoutineSummary: {
+                type: "object",
+                required: [
+                    "id",
+                    "name",
+                    "date",
+                    "idCreator",
+                    "creatorName",
+                    "parameters",
+                    "programNames",
+                    "assignedClientsCount",
+                ],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    date: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha serializada como ISO 8601.",
+                    },
+                    idCreator: { type: "integer", minimum: 1 },
+                    creatorName: { type: "string" },
+                    parameters: {
+                        $ref: "#/components/schemas/GenerationParameters",
+                    },
+                    programNames: { type: "array", items: { type: "string" } },
+                    assignedClientsCount: { type: "integer", minimum: 0 },
+                },
+            },
+            RoutineBlockExercise: {
+                type: "object",
+                required: [
+                    "exerciseId",
+                    "exerciseName",
+                    "order",
+                    "sets",
+                    "repetitions",
+                    "time",
+                    "intensity",
+                ],
+                properties: {
+                    exerciseId: { type: "integer", minimum: 1 },
+                    exerciseName: { type: ["string", "null"] },
+                    order: { type: "integer", minimum: 1 },
+                    sets: { type: ["integer", "null"] },
+                    repetitions: { type: ["integer", "null"] },
+                    time: { type: ["integer", "null"] },
+                    intensity: { type: "string", enum: INTENSITY_LEVELS },
+                },
+            },
+            RoutineBlock: {
+                type: "object",
+                required: [
+                    "type",
+                    "order",
+                    "duration",
+                    "repetitions",
+                    "rest",
+                    "exercises",
+                    "blocks",
+                ],
+                properties: {
+                    type: { type: "string", enum: BLOCK_TYPES },
+                    order: { type: "integer", minimum: 1 },
+                    duration: { type: ["integer", "null"] },
+                    repetitions: { type: ["integer", "null"] },
+                    rest: { type: ["integer", "null"] },
+                    exercises: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/RoutineBlockExercise",
+                        },
+                    },
+                    blocks: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/RoutineBlock" },
+                    },
+                },
+            },
+            RoutineDetails: {
+                allOf: [
+                    { $ref: "#/components/schemas/RoutineSummary" },
+                    {
+                        type: "object",
+                        required: [
+                            "blocks",
+                            "hasStructure",
+                            "structureVersion",
+                        ],
+                        properties: {
+                            blocks: {
+                                type: ["array", "null"],
+                                items: {
+                                    $ref: "#/components/schemas/RoutineBlock",
+                                },
+                            },
+                            hasStructure: { type: "boolean" },
+                            structureVersion: {
+                                type: ["integer", "null"],
+                            },
+                        },
+                    },
+                ],
+            },
+            RoutinesListResponse: {
+                type: "object",
+                required: ["routines"],
+                properties: {
+                    routines: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/RoutineSummary" },
+                    },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de rutinas; presente cuando la paginación está habilitada.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description:
+                            "Página actual; presente cuando la paginación está habilitada.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description:
+                            "Rutinas por página; presente cuando la paginación está habilitada.",
+                    },
+                },
+            },
+            RoutineDetailsResponse: {
+                type: "object",
+                required: ["routine"],
+                properties: {
+                    routine: { $ref: "#/components/schemas/RoutineDetails" },
+                },
+            },
+            RoutineParametersResponse: {
+                type: "object",
+                required: ["parameters"],
+                properties: {
+                    parameters: {
+                        $ref: "#/components/schemas/GenerationParameters",
+                    },
+                },
             },
         },
     },

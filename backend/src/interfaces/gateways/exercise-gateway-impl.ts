@@ -19,6 +19,11 @@ export class ExerciseGatewayImpl implements ExerciseGateway {
     return record ? toExercise(record) : null;
   }
 
+  async findByIds(exerciseIds: readonly number[]): Promise<readonly Exercise[]> {
+    const records = await this.dataSource.findByIds(exerciseIds);
+    return records.map(toExercise);
+  }
+
   async findByName(name: string): Promise<Exercise | null> {
     const record = await this.dataSource.findByName(name);
     return record ? toExercise(record) : null;
