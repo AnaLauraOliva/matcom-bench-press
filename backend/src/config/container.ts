@@ -29,10 +29,13 @@ import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-r
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
 import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
+import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
 import { connectMongo } from "../infrastructure/database/mongo/connect-mongo.js";
 import { MongoRoutineStructureDataSource } from "../infrastructure/database/mongo/mongo-routine-structure-data-source.js";
+import { PrismaExerciseDataSource } from "../infrastructure/database/prisma/prisma-exercise-data-source.js";
 import { PrismaRoutineDataSource } from "../infrastructure/database/prisma/prisma-routine-data-source.js";
+import { ExerciseGatewayImpl } from "../interfaces/gateways/exercise-gateway-impl.js";
 import { RoutineGatewayImpl } from "../interfaces/gateways/routine-gateway-impl.js";
 import { RoutineStructureGatewayImpl } from "../interfaces/gateways/routine-structure-gateway-impl.js";
 import { CachedRoutineStructureGateway } from "../interfaces/gateways/cached-routine-structure-gateway.js";
@@ -53,6 +56,9 @@ export async function createContainer() {
     );
     const locationGateway = new LocationGatewayImpl(
         new PrismaLocationDataSource(prisma),
+    );
+    const exerciseGateway = new ExerciseGatewayImpl(
+        new PrismaExerciseDataSource(prisma),
     );
     const routineGateway = new RoutineGatewayImpl(
         new PrismaRoutineDataSource(prisma),
@@ -107,9 +113,13 @@ export async function createContainer() {
         routineGateway,
         routineAccessPolicy,
     );
+    const routineStructureNameResolver = new RoutineStructureNameResolver(
+        exerciseGateway,
+    );
     const getRoutine = new GetRoutineInteractor(
         routineAccessChecker,
         routineStructureGateway,
+        routineStructureNameResolver,
     );
     const getRoutineParameters = new GetRoutineParametersInteractor(
         routineAccessChecker,

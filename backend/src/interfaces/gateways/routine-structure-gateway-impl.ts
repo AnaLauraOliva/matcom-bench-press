@@ -28,6 +28,8 @@ export function toExercise(
 ): IRoutineBlockExercises {
     return {
         exerciseId: record.id_ejercicio,
+        // El nombre vive en PostgreSQL; se completa después de leer la estructura.
+        exerciseName: null,
         order: record.orden,
         sets: record.series,
         repetitions: record.repeticiones,

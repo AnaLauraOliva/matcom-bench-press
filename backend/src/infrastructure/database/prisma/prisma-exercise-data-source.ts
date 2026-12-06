@@ -71,6 +71,16 @@ export class PrismaExerciseDataSource implements ExerciseDataSource {
     return row ? toRecord(row) : null;
   }
 
+  async findByIds(exerciseIds: readonly number[]): Promise<ExerciseRecord[]> {
+    const ids = [...new Set(exerciseIds)];
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.exercise.findMany({
+      where: { idExercise: { in: ids } },
+      include: EXERCISE_INCLUDE,
+    });
+    return rows.map(toRecord);
+  }
+
   async findByName(name: string): Promise<ExerciseRecord | null> {
     const row = await this.prisma.exercise.findFirst({
       where: { name: { equals: name, mode: 'insensitive' } },

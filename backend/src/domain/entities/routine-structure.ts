@@ -4,6 +4,7 @@ import { IntensityLevel } from "./instensity-level.js";
 // Esquema de ejercicios en la base de datos documental
 export interface IRoutineBlockExercises {
     readonly exerciseId: number;
+    readonly exerciseName: string | null;
     readonly order: number;
     readonly sets: number | null;
     readonly repetitions: number | null;

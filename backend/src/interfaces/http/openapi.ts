@@ -392,6 +392,7 @@ export const openApiDocument = {
                 type: "object",
                 required: [
                     "exerciseId",
+                    "exerciseName",
                     "order",
                     "sets",
                     "repetitions",
@@ -400,6 +401,7 @@ export const openApiDocument = {
                 ],
                 properties: {
                     exerciseId: { type: "integer", minimum: 1 },
+                    exerciseName: { type: ["string", "null"] },
                     order: { type: "integer", minimum: 1 },
                     sets: { type: ["integer", "null"] },
                     repetitions: { type: ["integer", "null"] },

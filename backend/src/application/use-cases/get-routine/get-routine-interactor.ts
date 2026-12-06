@@ -3,6 +3,7 @@ import { IRoutineStructureGateway } from "../../gateways/routine-structure-gatew
 import { toRoutineDetailsResponse } from "../../models/routine-details-response.js";
 import { IGetRoutineRequest } from "../../models/target-routine-request.js";
 import { RoutineAccessChecker } from "../../services/routine-access-checker.js";
+import { RoutineStructureNameResolver } from "../../services/routine-structure-name-resolver.js";
 import {
     IGetRoutineInputBoundary,
     IGetRoutineOutputBoundary,
@@ -12,6 +13,7 @@ export class GetRoutineInteractor implements IGetRoutineInputBoundary {
     constructor(
         private readonly accessChecker: RoutineAccessChecker,
         private readonly structures: IRoutineStructureGateway,
+        private readonly structureNames: RoutineStructureNameResolver,
     ) {}
     async execute(
         request: IGetRoutineRequest,
@@ -35,6 +37,9 @@ export class GetRoutineInteractor implements IGetRoutineInputBoundary {
             structure = await this.structures.findStructureByRoutineId(
                 request.routineId,
             );
+            if (structure !== null) {
+                structure = await this.structureNames.resolve(structure);
+            }
         }
         output.presentSuccess({
             routine: toRoutineDetailsResponse(access.routine, structure),

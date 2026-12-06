@@ -269,6 +269,7 @@ describe("GET /api/routines/:id", () => {
         if (firstBlock.exercises.length > 0) {
             const firstExercise = firstBlock.exercises[0];
             assert.equal(typeof firstExercise.exerciseId, "number");
+            assert.equal(firstExercise.exerciseName, "Plancha Abdominal");
             assert.equal(typeof firstExercise.intensity, "string");
         }
     });

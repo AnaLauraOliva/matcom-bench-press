@@ -651,6 +651,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                             exercises: [
                                 {
                                     exerciseId: 5,
+                                    exerciseName: "Caminata rápida",
                                     order: 1,
                                     sets: null,
                                     repetitions: null,
