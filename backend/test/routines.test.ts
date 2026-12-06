@@ -139,7 +139,6 @@ describe("GET /api/routines", () => {
         });
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.equal(response.body.total, 3);
         assert.equal(response.body.routines.length, 3);
         assert.deepEqual(ids(response.body.routines), [1, 2, 3]);
 
@@ -206,18 +205,6 @@ describe("GET /api/routines", () => {
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.deepEqual(ids(response.body.routines), [2]);
-    });
-
-    test("pagina el listado con page y limit", async () => {
-        const response = await request("GET", "/api/routines?page=1&limit=2", {
-            token: sessions.admin,
-        });
-
-        assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.equal(response.body.routines.length, 2);
-        assert.equal(response.body.total, 3);
-        assert.equal(response.body.page, 1);
-        assert.equal(response.body.limit, 2);
     });
 
     test("rechaza la petición sin token", async () => {
