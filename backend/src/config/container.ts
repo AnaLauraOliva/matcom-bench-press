@@ -24,6 +24,8 @@ import { UserGatewayImpl } from "../interfaces/gateways/user-gateway-impl.js";
 import { UserProfileGatewayImpl } from "../interfaces/gateways/user-profile-gateway-impl.js";
 import { SessionResolver } from "../interfaces/http/session-resolver.js";
 import { env } from "./env.js";
+import { createExerciseControllers } from "./exercise-module.js"
+
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
 export function createContainer() {
@@ -73,6 +75,7 @@ export function createContainer() {
     );
     // Círculo 3: los controladores.
     const sessions = new SessionResolver(tokenGateway, userProfileGateway);
+    const exerciseControllers = createExerciseControllers({ prisma, sessions});
     return {
         prisma,
         controllers: {
@@ -85,6 +88,7 @@ export function createContainer() {
                 sessions,
                 deactivateUser,
             ),
+            ...exerciseControllers,
         },
     };
 }

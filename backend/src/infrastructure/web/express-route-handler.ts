@@ -33,6 +33,7 @@ export function toExpressHandler(controller: IHttpController): RequestHandler {
             body: req.body,
             params: normalizeParams(req.params),
             authorizationHeader: req.headers.authorization,
+            query: req.query,
         });
         sendHttpResponse(res, response);
     };

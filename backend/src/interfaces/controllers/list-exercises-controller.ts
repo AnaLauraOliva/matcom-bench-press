@@ -16,7 +16,7 @@ export class ListExercisesController extends AuthenticatedController {
   }
 
   protected async run(actor: IUserActor, request: IHttpRequest): Promise<IHttpResponse> {
-    const query = listExercisesQuerySchema.safeParse(request.body);
+    const query = listExercisesQuerySchema.safeParse(request.query);
     if (!query.success) return validationError(query.error);
 
     const { page, limit, ...filters } = query.data;
