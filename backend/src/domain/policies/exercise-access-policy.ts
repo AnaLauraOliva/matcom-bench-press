@@ -1,6 +1,6 @@
 // Quién puede hacer qué con el banco de ejercicios.
-const MANAGER_ROLES: ReadonlySet<string> = new Set(['TRAINER', 'HEAD_TRAINER']);
-const VIEWER_ROLES: ReadonlySet<string> = new Set(['TRAINER', 'CLIENT', 'HEAD_TRAINER']);
+const MANAGER_ROLES: ReadonlySet<string> = new Set(['TRAINER', 'HEAD_TRAINER', 'ADMIN']);
+const VIEWER_ROLES: ReadonlySet<string> = new Set(['TRAINER', 'CLIENT', 'HEAD_TRAINER', 'ADMIN']);
 
 export class ExerciseAccessPolicy {
   // Crear, editar y eliminar ejercicios: solo entrenadores.
