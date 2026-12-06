@@ -26,6 +26,12 @@ enum Type {
   FLEXIBILIDAD
 }
 
+enum Intensity {
+  BAJA
+  MEDIA
+  ALTA
+}
+
 //Tabla Sede
 
 model Location{
@@ -209,7 +215,8 @@ model Exercise{
   classificationByType         ClassificationByType[]
   classificationByMuscleGroups ClassificationByMuscleGroup[] 
   includesExercises            IncludesExercise[]
-
+  intensity Intensity                                        @default(MEDIA) @map("intensidad")
+  
   @@map("Ejercicio")
 }
 
