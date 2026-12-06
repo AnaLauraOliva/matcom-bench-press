@@ -7,7 +7,6 @@ import type {
 
 export interface IRoutineBlockExerciseResponse {
     readonly exerciseId: number;
-    readonly exerciseName: string;
     readonly order: number;
     readonly sets: number | null;
     readonly repetitions: number | null;
@@ -30,7 +29,6 @@ export function toRoutineBlockExerciseResponse(
 ): IRoutineBlockExerciseResponse {
     return {
         exerciseId: exercise.exerciseId,
-        exerciseName: exercise.exerciseName,
         order: exercise.order,
         sets: exercise.sets,
         repetitions: exercise.repetitions,

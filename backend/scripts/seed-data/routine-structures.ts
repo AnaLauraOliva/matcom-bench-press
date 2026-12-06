@@ -1,4 +1,4 @@
-import type { IRoutineStructureDocument } from "../../src/infrastructure/database/mongo/routine-structure-document";
+import type { IRoutineStructureDocument } from "../../src/infrastructure/database/mongo/routine-structure-document.js";
 
 // La estructura de bloques es variable según el entrenador y el objetivo del
 // cliente: la rutina 3 son pocos bloques simples, la 2 es intermedia y la 1
