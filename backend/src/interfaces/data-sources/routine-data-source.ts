@@ -16,7 +16,7 @@ export interface IRoutineBaseRecord {
     readonly creatorName: string;
     readonly parameters: IGenerationParametersRecord;
     readonly programNames: string[];
-    readonly assignedClientCount: number;
+    readonly assignedClientsCount: number;
 }
 
 export interface IRoutineAccessRecord {

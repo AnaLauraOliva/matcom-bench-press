@@ -24,7 +24,7 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         programNames: record.programNames,
         parameters: record.parameters,
         name: record.name,
-        assignedClientsCount: record.assignedClientCount,
+        assignedClientsCount: record.assignedClientsCount,
     };
 }
 
@@ -57,10 +57,10 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     }
     // Si se agrega la paginación este método tiene que implementarse correctamente
     async findManyByScope(
-        scope: RoutineAccessScope
+        scope: RoutineAccessScope,
     ): Promise<IListRoutinesPage> {
         const page = await this.dataSource.findManyByScope(scope);
-        return {routines: page.routines.map(toRoutineSummary)}
+        return { routines: page.routines.map(toRoutineSummary) };
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }
