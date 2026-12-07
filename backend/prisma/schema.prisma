@@ -99,18 +99,19 @@ model Trainer{
   exercises                 Exercise[]
   routines                  Routine[]
   generateRoutinePermission GenerateRoutinePermission[]
-  validateRoutinePermission ValidateRoutinePermission[]
   adjustmentRequests        AdjustmentRequest[]
   
   @@map("Entrenador")
 }
 
 model HeadTrainer{
-  idHeadTrainer      Int               @id @map("id_usuario")
+  idHeadTrainer             Int                         @id @map("id_usuario")
 
-  trainer            Trainer           @relation(fields: [idHeadTrainer],references: [idTrainer])
+  trainer                   Trainer                     @relation(fields: [idHeadTrainer],references: [idTrainer])
 
-  validations        ValidateRoutine[]
+  validateRoutinePermission ValidateRoutinePermission[]
+
+  validations               ValidateRoutine[]
 
   @@map("Jefe_de_sala")
 }
@@ -142,14 +143,16 @@ model GenerateRoutinePermission{
   @@map("Puede_Generar_Rutina")
 }
 
+// En el texto de referencia los que tienen permiso de validar rutinas son los jefes de sala
+// de ahí que se cambie el permiso para que solamente los jefes de sala lo tengan
 model ValidateRoutinePermission{
-  idTrainer Int             @map("id_entrenador")
+  idHeadTrainer Int         @map("id_entrenador")
   idProgram Int             @map("id_programa")
 
-  trainer   Trainer         @relation(fields: [idTrainer], references: [idTrainer])
+  trainer   HeadTrainer     @relation(fields: [idHeadTrainer], references: [idHeadTrainer])
   program   TrainingProgram @relation(fields: [idProgram], references: [idProgram])
 
-  @@id([idTrainer,idProgram])
+  @@id([idHeadTrainer,idProgram])
   @@map("Puede_Validar_Rutina")
 }
 
@@ -188,7 +191,6 @@ model Routine{
 }
 // Como jefe de sala valida rutina tiene más campos se pondrá en una tabla aparte y no dentro de rutina
 
-//Esperando confirmacion de una cosa
 model ValidateRoutine{
   idValdidator Int         @map("id_validador")
   idRoutine    Int         @map("id_rutina") @unique  

@@ -51,7 +51,7 @@ function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
                             some: {
                                 trainingProgram: {
                                     validateRoutinePermission: {
-                                        some: { idTrainer: scope.idTrainer },
+                                        some: { idHeadTrainer: scope.idTrainer },
                                     },
                                 },
                             },
@@ -137,8 +137,8 @@ const routineBaseSelect = (actorId: number) =>
                             select: { idTrainer: true },
                         },
                         validateRoutinePermission: {
-                            where: { idTrainer: actorId },
-                            select: { idTrainer: true },
+                            where: { idHeadTrainer: actorId },
+                            select: { idHeadTrainer: true },
                         },
                     },
                 },
