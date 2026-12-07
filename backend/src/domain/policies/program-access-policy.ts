@@ -1,3 +1,4 @@
+import { Role } from "../entities/role.js";
 import { IUserActor } from "../entities/user-actor.js";
 
 export interface IProgramAccessFacts {
@@ -16,6 +17,9 @@ export type ProgramAccessScope =
 
 // Convertir de rol a permiso por rol
 export class ProgramAccessPolicy {
+    canConsult(role:Role): boolean {
+        return role === "ADMIN" || role === "TRAINER" || role === "HEAD_TRAINER";
+    }
     scopeFor(actor: IUserActor): ProgramAccessScope {
         switch (actor.role) {
             case "ADMIN":
@@ -26,6 +30,18 @@ export class ProgramAccessPolicy {
                 return { kind: "any", idTrainer: actor.idUser };
             default:
                 return { kind: "none" };
+        }
+    }
+    canAccess(actor: IUserActor, facts: IProgramAccessFacts): boolean {
+        switch (actor.role) {
+            case "ADMIN":
+                return true;
+            case "TRAINER":
+                return facts.hasGenerationPermission;
+            case "HEAD_TRAINER":
+                return facts.hasValidationPermission;
+            default:
+                return false;
         }
     }
 }
