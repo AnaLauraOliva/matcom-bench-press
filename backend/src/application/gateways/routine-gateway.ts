@@ -15,6 +15,45 @@ export interface IListRoutinesPage {
     // readonly total: number;
 }
 
+// Filtros de rutina por programa
+// Todos los filtros son opcionales, si no se especifica ninguno, se devolverán todas las rutinas
+export interface IRoutineFilters {
+    // Filtros de identidad y texto
+    readonly search?: string;
+    readonly creatorId?: number;
+    readonly creatorName?: string;
+    // Filtos de validación
+    readonly validationStatus?: "Pendiente" | "Aprobada" | "Rechazada";
+    readonly validatorId?: number;
+    readonly validationDateTo?: Date;
+    readonly validationDateFrom?: Date;
+    // Filtros de fecha de la rutina
+    readonly dateFrom?: Date;
+    readonly dateTo?: Date;
+    // Filtros de asignación de la rutina
+    readonly assignedClientId?: number;
+    // Filtros de parámetros de generación de la rutina
+    readonly minStrength?: number;
+    readonly maxStrength?: number;
+    readonly minCardio?: number;
+    readonly maxCardio?: number;
+    readonly minFlexibility?: number;
+    readonly maxFlexibility?: number;
+    readonly minExercisesNumber?: number;
+    readonly maxExercisesNumber?: number;
+    // Orden
+    readonly sortBy?: RoutineSortField;
+    readonly sortOrder?: "asc" | "desc";
+}
+
+export type RoutineSortField =
+    | "date"
+    | "name"
+    | "strength"
+    | "cardio"
+    | "flexibility"
+    | "exercisesNumber"
+    | "validationDate";
 export interface IRoutineGateway {
     findByIdWithAccess(
         actor: IUserActor,
@@ -23,5 +62,9 @@ export interface IRoutineGateway {
     findManyByScope(
         scope: RoutineAccessScope,
         // pagination: { page: number; limit: number },
+    ): Promise<IListRoutinesPage>;
+    findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
     ): Promise<IListRoutinesPage>;
 }

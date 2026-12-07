@@ -136,9 +136,13 @@ export class ProgramNotFoundError extends ApplicationError {
 
 export class ProgramAccessDeniedError extends ApplicationError {
     readonly code = "PROGRAM_ACCESS_DENIED";
-    constructor(programId: number) {
+    constructor(programId: number);
+    constructor();
+    constructor(programId?: number) {
         super(
-            `El usuario no tiene permiso para consultar el programa ${programId}.`,
+            programId === undefined
+                ? "El usuario no tiene permiso para consultar programas."
+                : `El usuario no tiene permiso para consultar el programa ${programId}.`,
         );
     }
 }

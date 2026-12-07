@@ -2,6 +2,7 @@ import {
     IGenerationParameters,
     IRoutineSummary,
 } from "../../domain/entities/routine-summary.js";
+import { IRoutineValidationResponse, toRoutineValidationResponse } from "./routine-validation-response.js";
 
 export interface IRoutineSummaryResponse {
     readonly id: number;
@@ -12,6 +13,8 @@ export interface IRoutineSummaryResponse {
     readonly parameters: IGenerationParameters;
     readonly programNames: string[];
     readonly assignedClientsCount: number;
+    readonly creatorSpecialty: string;
+    readonly validation: IRoutineValidationResponse;
 }
 
 export function toRoutineSummaryResponse(
@@ -26,5 +29,7 @@ export function toRoutineSummaryResponse(
         parameters: summary.parameters,
         programNames: summary.programNames,
         assignedClientsCount: summary.assignedClientsCount,
+        creatorSpecialty: summary.creatorSpecialty,
+        validation: toRoutineValidationResponse(summary.validation),
     };
 }
