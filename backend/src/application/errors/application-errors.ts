@@ -126,3 +126,26 @@ export class RoutineAccessDeniedError extends ApplicationError {
     }
 }*/
 // Si se decide que estructura vacía -> error descomentar este error y cada lanzamiento del mismo
+
+export class ProgramNotFoundError extends ApplicationError {
+    readonly code = "PROGRAM_NOT_FOUND";
+    constructor(programId: number) {
+        super(`No existe el programa con id ${programId}.`);
+    }
+}
+
+export class ProgramAccessDeniedError extends ApplicationError {
+    readonly code = "PROGRAM_ACCESS_DENIED";
+    constructor(programId: number) {
+        super(
+            `El usuario no tiene permiso para consultar el programa ${programId}.`,
+        );
+    }
+}
+
+export class InvalidDataError extends ApplicationError {
+    readonly code = "INVALID_DATA";
+    constructor() {
+        super("Los filtros o parámetros proporcionados no son válidos.");
+    }
+}
