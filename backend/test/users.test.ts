@@ -200,6 +200,124 @@ describe("API de usuarios", () => {
         });
     });
 
+    describe("PATCH /api/users/:id", () => {
+        test("el admin actualiza los datos de un cliente", async () => {
+            const client = await createClient();
+
+            const response = await request(
+                "PATCH",
+                `/api/users/${client.id}`,
+                {
+                    token: sessions.admin,
+                    body: {
+                        name: "Cliente Actualizado",
+                        age: 40,
+                        gender: "OTRO",
+                        idLocation: 1,
+                    },
+                },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.equal(response.body.user.name, "Cliente Actualizado");
+            assert.equal(response.body.user.age, 40);
+            assert.equal(response.body.user.gender, "OTRO");
+            assert.deepEqual(response.body.user.location, {
+                idLocation: 1,
+                name: "Sede Centro",
+            });
+        });
+
+        test("un cliente actualiza su propio perfil", async () => {
+            const client = await createClient();
+            const newPhone = uniquePhone();
+
+            const response = await request(
+                "PATCH",
+                `/api/users/${client.id}`,
+                {
+                    token: client.token,
+                    body: { name: "Auto Actualizado", phone: newPhone },
+                },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.equal(response.body.user.name, "Auto Actualizado");
+            assert.equal(response.body.user.phone, newPhone);
+        });
+
+        test("un cliente no puede actualizar a otro cliente", async () => {
+            const client = await createClient();
+
+            const response = await request(
+                "PATCH",
+                `/api/users/${client.id}`,
+                {
+                    token: sessions.client9,
+                    body: { name: "No Permitido" },
+                },
+            );
+
+            assertError(response, 403, "USER_ACCESS_DENIED");
+        });
+
+        test("rechaza campos que no corresponden al rol", async () => {
+            const response = await request("PATCH", "/api/users/1", {
+                token: sessions.admin,
+                body: { specialty: "No aplica a un admin" },
+            });
+
+            assertError(response, 400, "INVALID_USER_DATA");
+        });
+
+        test("rechaza un email ya registrado", async () => {
+            const client = await createClient();
+
+            const response = await request(
+                "PATCH",
+                `/api/users/${client.id}`,
+                {
+                    token: sessions.admin,
+                    body: { email: SEED_USERS.admin.email },
+                },
+            );
+
+            assertError(response, 409, "EMAIL_ALREADY_EXISTS");
+        });
+
+        test("rechaza una sede inexistente", async () => {
+            const client = await createClient();
+
+            const response = await request(
+                "PATCH",
+                `/api/users/${client.id}`,
+                {
+                    token: sessions.admin,
+                    body: { idLocation: 999 },
+                },
+            );
+
+            assertError(response, 422, "LOCATION_NOT_FOUND");
+        });
+
+        test("devuelve 404 si el usuario no existe", async () => {
+            const response = await request("PATCH", "/api/users/999", {
+                token: sessions.admin,
+                body: { name: "Fantasma" },
+            });
+
+            assertError(response, 404, "USER_NOT_FOUND");
+        });
+
+        test("rechaza la petición sin token", async () => {
+            const response = await request("PATCH", "/api/users/9", {
+                body: { name: "Sin Sesión" },
+            });
+
+            assertError(response, 401, "AUTHENTICATION_REQUIRED");
+        });
+    });
+
     describe("PATCH /api/users/:id/deactivate", () => {
         test("el admin desactiva una cuenta y esta deja de operar", async () => {
             const client = await createClient();

@@ -1,9 +1,11 @@
 import { EmailAlreadyExistsError, PhoneAlreadyExistsError } from "../../../application/errors/application-errors.js";
+import type { IUserChanges } from "../../../domain/entities/user.js";
 import type {
     NewUserRecord,
     IUserDataSource,
     IUserRecord,
 } from "../../../interfaces/data-sources/user-data-source.js";
+import { Prisma } from "../generated/client.js";
 import type { PrismaClient } from "./prisma-client.js";
 
 const INCLUDE_ROLE_TABLES = {
@@ -60,6 +62,18 @@ function violatedIndex(error: unknown): string {
     if (Array.isArray(target)) return target.filter(f => typeof f === "string").join(",").toLowerCase();
     return "";
 }
+// P2025: se intentó actualizar una fila que no existe (por ejemplo, el rol
+// cambió o el usuario fue eliminado entre la comprobación de acceso y la
+// escritura).
+function isRecordNotFound(error: unknown): boolean {
+    return (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2025"
+    );
+}
+
 function roleTableData(record: NewUserRecord) {
     switch (record.role) {
         case "admin":
@@ -117,6 +131,52 @@ export class PrismaUserDataSource implements IUserDataSource {
             const idx = violatedIndex(error);
             if(idx.includes("email")) throw new EmailAlreadyExistsError();
             else if(idx.includes("telefono")) throw new PhoneAlreadyExistsError();
+            throw error;
+        }
+    }
+
+    async updateById(idUser: number, changes: IUserChanges): Promise<IUserRecord | null> {
+        try {
+            const row = await this.prisma.$transaction(async (tx) => {
+                const userData: Prisma.UserUpdateInput = {};
+                if (changes.name !== undefined) userData.name = changes.name;
+                if (changes.email !== undefined) userData.email = changes.email;
+                if (changes.phone !== undefined) userData.phone = changes.phone;
+                if (changes.passwordHash !== undefined) userData.password = changes.passwordHash;
+
+                if (Object.keys(userData).length > 0) {
+                    await tx.user.update({ where: { idUser }, data: userData });
+                }
+
+                const clientData: Prisma.ClientUpdateInput = {};
+                if (changes.age !== undefined) clientData.age = changes.age;
+                if (changes.gender !== undefined) clientData.gender = changes.gender;
+                if (changes.idLocation !== undefined) {
+                    clientData.location = { connect: { idLocation: changes.idLocation } };
+                }
+                if (Object.keys(clientData).length > 0) {
+                    await tx.client.update({ where: { idClient: idUser }, data: clientData });
+                }
+
+                if (changes.specialty !== undefined) {
+                    await tx.trainer.update({
+                        where: { idTrainer: idUser },
+                        data: { specialty: changes.specialty },
+                    });
+                }
+
+                return tx.user.findUniqueOrThrow({
+                    where: { idUser },
+                    include: INCLUDE_ROLE_TABLES,
+                });
+            });
+            return toRecord(row);
+        } catch (error) {
+            if (isRecordNotFound(error)) return null;
+
+            const idx = violatedIndex(error);
+            if (idx.includes("email")) throw new EmailAlreadyExistsError();
+            else if (idx.includes("telefono")) throw new PhoneAlreadyExistsError();
             throw error;
         }
     }

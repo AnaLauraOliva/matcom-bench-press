@@ -25,7 +25,13 @@ export abstract class TargetUserController implements IHttpController {
         if (session.kind === "deleted") return deletedSession();
         const params = userIdParamsSchema.safeParse(request.params);
         if (!params.success) return validationError(params.error);
-        return this.run({ actor: session.actor, targetUserId: params.data.id });
+        return this.run(
+            { actor: session.actor, targetUserId: params.data.id },
+            request,
+        );
     }
-    protected abstract run(request: ITargetUserRequest): Promise<IHttpResponse>;
+    protected abstract run(
+        request: ITargetUserRequest,
+        httpRequest: IHttpRequest,
+    ): Promise<IHttpResponse>;
 }

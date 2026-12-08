@@ -8,12 +8,14 @@ import {
     listProgramsQuerySchema,
     programRoutinesQuerySchema,
 } from "../validators/program-schemas.js";
+import { updateUserBodySchema } from "../validators/user-schemas.js";
 
 export type ControllerName =
     | "login"
     | "registerUser"
     | "listLocations"
     | "getUser"
+    | "updateUser"
     | "deleteUser"
     | "deactivateUser"
     | "createExercise"
@@ -105,6 +107,13 @@ const locationNotFound: ApiErrorDoc = {
     code: "LOCATION_NOT_FOUND",
     message: "La sede con el ID 99 no fue encontrada.",
     description: "El mensaje real incluye el identificador de sede. El `idLocation` del cliente debe corresponder a una sede existente.",
+};
+
+const invalidUserData: ApiErrorDoc = {
+    status: 400,
+    code: "INVALID_USER_DATA",
+    message: "Solo los clientes pueden tener edad, género o sede.",
+    description: "Los campos enviados no corresponden al rol actual del usuario. El rol no se puede cambiar desde este endpoint.",
 };
 
 const routineNotFound: ApiErrorDoc = {
@@ -394,6 +403,64 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             accessDenied,
             notFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/users/:id",
+        controller: "updateUser",
+        summary: "Actualizar usuario",
+        description: "Modifica parcialmente los datos de un usuario al que el actor tenga acceso. Sigue la misma política que el registro y la consulta: el propio perfil o los roles que el actor puede gestionar. Requiere sesión, por lo que el anónimo no puede actualizar. No cambia el rol ni el estado de la cuenta.",
+        tag: "Usuarios",
+        auth: "required",
+        requestSchema: updateUserBodySchema,
+        success: {
+            status: 200,
+            description: "Usuario actualizado.",
+            schema: { $ref: "#/components/schemas/UserDetailsResponse" },
+            example: {
+                user: {
+                    idUser: 12,
+                    name: "Ana Pérez Actualizada",
+                    email: "ana@example.com",
+                    phone: "+5355551234",
+                    role: "CLIENT",
+                    active: true,
+                    registerDate: "2026-11-16T00:00:00.000Z",
+                    age: 29,
+                    gender: "FEMENINO",
+                    location: { idLocation: 2, name: "Sede Norte" },
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            {
+                status: 401,
+                code: "AUTHENTICATION_REQUIRED",
+                message: "Debes iniciar sesión.",
+                description: "Falta el encabezado Authorization.",
+            },
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            accessDenied,
+            notFound,
+            {
+                status: 409,
+                code: "EMAIL_ALREADY_EXISTS",
+                message: "Ya existe un usuario registrado con ese email.",
+                description: "El email ya está asociado a otra cuenta.",
+            },
+            {
+                status: 409,
+                code: "PHONE_ALREADY_EXISTS",
+                message: "Ya existe un usuario registrado con ese número telefónico.",
+                description: "El teléfono ya está asociado a otra cuenta.",
+            },
+            invalidUserData,
+            locationNotFound,
             ...commonErrors,
         ],
     },

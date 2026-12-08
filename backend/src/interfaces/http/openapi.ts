@@ -183,7 +183,7 @@ export const openApiDocument = {
     tags: [
         { name: "Autenticación", description: "Inicio de sesión y registro." },
         { name: "Sedes", description: "Sedes disponibles para los clientes." },
-        { name: "Usuarios", description: "Consulta, desactivación y eliminación de usuarios." },
+        { name: "Usuarios", description: "Consulta, actualización, desactivación y eliminación de usuarios." },
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
     ],

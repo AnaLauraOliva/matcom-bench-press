@@ -153,3 +153,24 @@ export class InvalidDataError extends ApplicationError {
         super("Los filtros o parámetros proporcionados no son válidos.");
     }
 }
+
+export class InvalidUserDataError extends ApplicationError {
+    readonly code = "INVALID_USER_DATA";
+    constructor(problems: readonly string[]) {
+        super(problems.join(" "));
+    }
+}
+
+export class LocationAccessDeniedError extends ApplicationError {
+    readonly code = "LOCATION_ACCESS_DENIED";
+    constructor(actorRole: Role) {
+        super(`Un ${actorRole} no tiene permiso para agregar sedes`);
+    }
+}
+
+export class LocationAlreadyExistsError extends ApplicationError {
+    readonly code = "LOCATION_ALREADY_EXISTS";
+    constructor() {
+        super("Una sede con el mismo nombre ya fue registrada.");
+    }
+}
