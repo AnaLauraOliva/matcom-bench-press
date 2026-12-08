@@ -1,3 +1,4 @@
+import { IRoutineFilters } from "../../../application/gateways/routine-gateway.js";
 import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
@@ -11,6 +12,8 @@ import type { Prisma, PrismaClient } from "../generated/client.js";
 type RoutineBaseRow = Prisma.RoutineGetPayload<{
     select: ReturnType<typeof routineListSelect>;
 }>;
+
+// Este es el where de consultar por rutinas
 function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
     switch (scope.kind) {
         case "all":
@@ -52,7 +55,9 @@ function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
                             some: {
                                 trainingProgram: {
                                     validateRoutinePermission: {
-                                        some: { idHeadTrainer: scope.idTrainer },
+                                        some: {
+                                            idHeadTrainer: scope.idTrainer,
+                                        },
                                     },
                                 },
                             },
@@ -60,6 +65,143 @@ function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
                     },
                 ],
             };
+    }
+}
+
+// Este es el where de consultar rutinas dentro de un programa de entrenamiento
+function routineProgramWhere(
+    programId: number,
+    filters: IRoutineFilters,
+): Prisma.RoutineWhereInput {
+    const conditions: Prisma.RoutineWhereInput[] = [
+        { routineBelongProgram: { some: { idProgram: programId } } },
+    ];
+
+    if (filters.search !== undefined) {
+        conditions.push({
+            name: { contains: filters.search, mode: "insensitive" },
+        });
+    }
+    if (filters.creatorId !== undefined) {
+        conditions.push({ idCreator: filters.creatorId });
+    }
+    if (filters.creatorName !== undefined) {
+        conditions.push({
+            creator: {
+                user: {
+                    name: {
+                        contains: filters.creatorName,
+                        mode: "insensitive",
+                    },
+                },
+            },
+        });
+    }
+    switch (filters.validationStatus) {
+        case "Pendiente":
+            conditions.push({ validateRoutine: null });
+            break;
+        case "Aprobada":
+            conditions.push({
+                validateRoutine: { is: { approved: true } },
+            });
+            break;
+        case "Rechazada":
+            conditions.push({
+                validateRoutine: { is: { approved: false } },
+            });
+            break;
+    }
+    if (filters.validatorId != undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { idValdidator: filters.validatorId },
+            },
+        });
+    }
+    if (filters.validationDateFrom !== undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { date: { gte: filters.validationDateFrom } },
+            },
+        });
+    }
+    if (filters.validationDateTo !== undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { date: { lte: filters.validationDateTo } },
+            },
+        });
+    }
+
+    if (filters.dateFrom !== undefined) {
+        conditions.push({ date: { gte: filters.dateFrom } });
+    }
+    if (filters.dateTo !== undefined) {
+        conditions.push({ date: { lte: filters.dateTo } });
+    }
+
+    if (filters.minStrength !== undefined) {
+        conditions.push({ strength: { gte: filters.minStrength } });
+    }
+    if (filters.maxStrength !== undefined) {
+        conditions.push({ strength: { lte: filters.maxStrength } });
+    }
+    if (filters.minCardio !== undefined) {
+        conditions.push({ cardio: { gte: filters.minCardio } });
+    }
+    if (filters.maxCardio !== undefined) {
+        conditions.push({ cardio: { lte: filters.maxCardio } });
+    }
+    if (filters.minFlexibility !== undefined) {
+        conditions.push({ flexibility: { gte: filters.minFlexibility } });
+    }
+    if (filters.maxFlexibility !== undefined) {
+        conditions.push({ flexibility: { lte: filters.maxFlexibility } });
+    }
+    if (filters.minExercisesNumber !== undefined) {
+        conditions.push({
+            exercisesNumber: { gte: filters.minExercisesNumber },
+        });
+    }
+    if (filters.maxExercisesNumber !== undefined) {
+        conditions.push({
+            exercisesNumber: { lte: filters.maxExercisesNumber },
+        });
+    }
+
+    if (filters.assignedClientId !== undefined) {
+        conditions.push({
+            assignedRoutines: {
+                some: { idClient: filters.assignedClientId },
+            },
+        });
+    }
+
+    return { AND: conditions };
+}
+
+function routineOrderBy(filters: IRoutineFilters): Prisma.RoutineOrderByWithRelationInput[] {
+    const sortOrder = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "name":
+            return [{name: sortOrder}, {idRoutine: "desc"}]
+        case "strength":
+            return [{strength: sortOrder}, {idRoutine: "desc"}]
+        case "cardio":
+            return [{cardio: sortOrder}, {idRoutine: "desc"}]
+        case "flexibility":
+            return [{flexibility: sortOrder}, {idRoutine: "desc"}]
+        case "exercisesNumber":
+            return [{exercisesNumber: sortOrder}, {idRoutine: "desc"}]
+        case "validationDate":
+            return [
+                {validateRoutine: {date: sortOrder}},
+                {idRoutine: "desc"},
+            ]
+        case "date":
+        case undefined:
+            return [{date: sortOrder}, {idRoutine: "desc"}]
     }
 }
 function toValidationRecord(
@@ -237,7 +379,48 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
         });
         return {
-            routines: rows.map((row)=> (toBaseRecord(row)))
+            routines: rows.map((row) => toBaseRecord(row)),
+        };
+    }
+    async findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
+    ): Promise<IListRoutinesRecordPage> {
+        const where = routineProgramWhere(programId, filters);
+        // Se hacen dos consultas, una por los valores no nulos que se ordenan por fecha y una para los nulos
+        if (filters.sortBy === "validationDate") {
+            const sortOrder = filters.sortOrder ?? "desc";
+            const [validated, pending] = await Promise.all([
+                this.prisma.routine.findMany({
+                    where: {
+                        AND: [where, {validateRoutine: {isNot: null}}],
+                    },
+                    select: routineListSelect(),
+                    orderBy: [
+                        {validateRoutine: {date: sortOrder}},
+                        {idRoutine: "desc"},
+                    ],
+                }),
+                this.prisma.routine.findMany({
+                    where: {
+                        AND: [where, {validateRoutine: null}],
+                    },
+                    select: routineListSelect(),
+                    orderBy: [{idRoutine: "desc"}],
+                }),
+            ]);
+            return {
+                routines: [...validated, ...pending].map(toBaseRecord),
+            };
         }
+
+        const rows = await this.prisma.routine.findMany({
+            where,
+            select: routineListSelect(),
+            orderBy: routineOrderBy(filters),
+        });
+        return {
+            routines: rows.map((row) => toBaseRecord(row)),
+        };
     }
 }

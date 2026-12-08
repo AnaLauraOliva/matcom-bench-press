@@ -121,7 +121,7 @@ model TrainingProgram{
   name                      String                      @map("nombre")
   active                    Boolean                     @default(true) @map("activo")
   objective                  String                      @map("objetivo")
-  desciption                String                      @map("descripcion")
+  description                String                      @map("descripcion")
 
   generateRoutinePermission GenerateRoutinePermission[]
   validateRoutinePermission ValidateRoutinePermission[]

@@ -26,9 +26,13 @@ export const ROUTINE_SORT_FIELDS = [
     "validationDate",
 ] as const;
 
-const isoDate = z.iso
+const isoDateStart = z.iso
     .date()
     .transform((value) => new Date(`${value}T00:00:00.000Z`));
+
+const isoDateEnd = z.iso
+    .date()
+    .transform((value) => new Date(`${value}T23:59:59.999Z`));
 
 export const programRoutinesQuerySchema = z
     .object({
@@ -36,8 +40,8 @@ export const programRoutinesQuerySchema = z
         creatorId: z.coerce.number().int().positive().optional(),
         creatorName: z.string().trim().min(1).max(100).optional(),
         validationStatus: z.enum(ROUTINE_VALIDATION_STATUSES).optional(),
-        dateFrom: isoDate.optional(),
-        dateTo: isoDate.optional(),
+        dateFrom: isoDateStart.optional(),
+        dateTo: isoDateEnd.optional(),
         minStrength: z.coerce.number().min(0).optional(),
         maxStrength: z.coerce.number().min(0).optional(),
         minCardio: z.coerce.number().min(0).optional(),
@@ -48,8 +52,8 @@ export const programRoutinesQuerySchema = z
         maxExercisesNumber: z.coerce.number().int().min(0).optional(),
         assignedClientId: z.coerce.number().int().positive().optional(),
         validatorId: z.coerce.number().int().positive().optional(),
-        validationDateFrom: isoDate.optional(),
-        validationDateTo: isoDate.optional(),
+        validationDateFrom: isoDateStart.optional(),
+        validationDateTo: isoDateEnd.optional(),
         sortBy: z.enum(ROUTINE_SORT_FIELDS).optional(),
         sortOrder: z.enum(["asc", "desc"]).optional(),
     })
@@ -93,7 +97,7 @@ export const programRoutinesQuerySchema = z
         }
 
         // ─── Pares de fechas ───
-        // isoDate es "YYYY-MM-DD", así que la comparación lexicográfica equivale al orden cronológico.
+        // Los valores ya están transformados a Date, así que se comparan por tiempo.
         const datePairs = [
             {
                 from: data.dateFrom,

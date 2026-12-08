@@ -17,8 +17,10 @@ export type ProgramAccessScope =
 
 // Convertir de rol a permiso por rol
 export class ProgramAccessPolicy {
-    canConsult(role:Role): boolean {
-        return role === "ADMIN" || role === "TRAINER" || role === "HEAD_TRAINER";
+    canConsult(role: Role): boolean {
+        return (
+            role === "ADMIN" || role === "TRAINER" || role === "HEAD_TRAINER"
+        );
     }
     scopeFor(actor: IUserActor): ProgramAccessScope {
         switch (actor.role) {
@@ -39,7 +41,10 @@ export class ProgramAccessPolicy {
             case "TRAINER":
                 return facts.hasGenerationPermission;
             case "HEAD_TRAINER":
-                return facts.hasValidationPermission;
+                return (
+                    facts.hasGenerationPermission ||
+                    facts.hasValidationPermission
+                );
             default:
                 return false;
         }

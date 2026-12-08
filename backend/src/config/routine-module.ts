@@ -1,0 +1,52 @@
+import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
+import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
+import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
+import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
+import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
+import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
+import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
+import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
+import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
+import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
+import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
+import type { SessionResolver } from "../interfaces/http/session-resolver.js";
+
+export interface RoutineModuleDependencies {
+    readonly routines: IRoutineGateway;
+    readonly routineStructures: IRoutineStructureGateway;
+    readonly exercises: ExerciseGateway;
+    readonly sessions: SessionResolver;
+}
+
+// Cableado de la consulta de rutinas (listado, detalle y parámetros).
+export function createRoutineControllers({
+    routines,
+    routineStructures,
+    exercises,
+    sessions,
+}: RoutineModuleDependencies) {
+    // Círculo 1: las reglas de negocio.
+    const accessPolicy = new RoutineAccessPolicy();
+
+    // Círculo 2: los servicios compartidos y los casos de uso.
+    const accessChecker = new RoutineAccessChecker(routines, accessPolicy);
+    const nameResolver = new RoutineStructureNameResolver(exercises);
+    const listRoutines = new ListRoutinesInteractor(routines, accessPolicy);
+    const getRoutine = new GetRoutineInteractor(
+        accessChecker,
+        routineStructures,
+        nameResolver,
+    );
+    const getRoutineParameters = new GetRoutineParametersInteractor(accessChecker);
+
+    // Círculo 3: los controladores.
+    return {
+        listRoutines: new ListRoutinesController(sessions, listRoutines),
+        getRoutine: new GetRoutineController(sessions, getRoutine),
+        getRoutineParameters: new GetRoutineParametersController(
+            sessions,
+            getRoutineParameters,
+        ),
+    };
+}
