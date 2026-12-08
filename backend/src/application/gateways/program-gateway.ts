@@ -6,7 +6,7 @@ export interface IProgramFilters {
     readonly search?: string;
     readonly active?: boolean;
     readonly canGenerate?: boolean;
-    readonly canValidate?: number;
+    readonly canValidate?: boolean;
 }
 
 export interface IProgramWithAccess {

@@ -1,3 +1,5 @@
+import { IRoutineFilters } from "../../application/gateways/routine-gateway.js";
+import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../domain/policies/routine-access-policy.js";
 
@@ -14,9 +16,11 @@ export interface IRoutineBaseRecord {
     readonly date: Date;
     readonly idCreator: number;
     readonly creatorName: string;
+    readonly creatorSpecialty: string;
     readonly parameters: IGenerationParametersRecord;
     readonly programNames: string[];
     readonly assignedClientsCount: number;
+    readonly validation: IRoutineValidation;
 }
 
 export interface IRoutineAccessRecord {
@@ -46,5 +50,9 @@ export interface IRoutineDataSource {
     findManyByScope(
         scope: RoutineAccessScope,
         //pagination: IListRoutinePagination
+    ): Promise<IListRoutinesRecordPage>;
+    findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
     ): Promise<IListRoutinesRecordPage>;
 }

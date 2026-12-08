@@ -1,3 +1,4 @@
+import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
 import {
@@ -61,6 +62,26 @@ function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
             };
     }
 }
+function toValidationRecord(
+    record: RoutineBaseRow["validateRoutine"],
+): IRoutineValidation {
+    if (record === null) {
+        return {
+            status: "Pendiente",
+            date: null,
+            validatorId: null,
+            validatorName: null,
+            observations: null,
+        };
+    }
+    return {
+        status: record.approved ? "Aprobada" : "Rechazada",
+        date: record.date,
+        validatorId: record.idValdidator,
+        validatorName: record.validator.trainer.user.name ?? "Desconocido",
+        observations: record.observations,
+    };
+}
 function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
     return {
         idRoutine: row.idRoutine,
@@ -68,6 +89,8 @@ function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
         date: row.date,
         idCreator: row.idCreator,
         creatorName: row.creator.user.name ?? "Desconocido",
+        creatorSpecialty: row.creator.specialty,
+        validation: toValidationRecord(row.validateRoutine),
         parameters: {
             strength: Number(row.strength),
             cardio: Number(row.cardio),
@@ -94,6 +117,7 @@ const routineListSelect = () =>
 
         creator: {
             select: {
+                specialty: true,
                 user: { select: { name: true } },
             },
         },
@@ -101,6 +125,21 @@ const routineListSelect = () =>
             select: {
                 trainingProgram: {
                     select: { name: true },
+                },
+            },
+        },
+        validateRoutine: {
+            select: {
+                idValdidator: true,
+                date: true,
+                approved: true,
+                observations: true,
+                validator: {
+                    select: {
+                        trainer: {
+                            select: { user: { select: { name: true } } },
+                        },
+                    },
                 },
             },
         },
@@ -124,6 +163,7 @@ const routineBaseSelect = (actorId: number) =>
 
         creator: {
             select: {
+                specialty: true,
                 user: { select: { name: true } },
             },
         },
@@ -139,6 +179,21 @@ const routineBaseSelect = (actorId: number) =>
                         validateRoutinePermission: {
                             where: { idHeadTrainer: actorId },
                             select: { idHeadTrainer: true },
+                        },
+                    },
+                },
+            },
+        },
+        validateRoutine: {
+            select: {
+                idValdidator: true,
+                date: true,
+                approved: true,
+                observations: true,
+                validator: {
+                    select: {
+                        trainer: {
+                            select: { user: { select: { name: true } } },
                         },
                     },
                 },

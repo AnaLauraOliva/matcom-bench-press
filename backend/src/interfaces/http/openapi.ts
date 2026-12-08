@@ -4,6 +4,7 @@ import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
 import { GENDERS } from "../../domain/entities/gender.js";
 import { INTENSITY_LEVELS } from "../../domain/entities/instensity-level.js";
 import { ROLES } from "../../domain/entities/role.js";
+import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routine-summary.js";
 import { API_ROUTES, type ApiErrorDoc, type ApiRouteDoc } from "./api-routes.js";
 
 const jsonSchema = (schema: ApiRouteDoc["requestSchema"]): unknown => {
@@ -184,6 +185,7 @@ export const openApiDocument = {
         { name: "Sedes", description: "Sedes disponibles para los clientes." },
         { name: "Usuarios", description: "Consulta, desactivación y eliminación de usuarios." },
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
+        { name: "Programas", description: "Listado de programas y de sus rutinas." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
@@ -370,6 +372,8 @@ export const openApiDocument = {
                     "parameters",
                     "programNames",
                     "assignedClientsCount",
+                    "creatorSpecialty",
+                    "validation",
                 ],
                 properties: {
                     id: { type: "integer", minimum: 1 },
@@ -386,6 +390,30 @@ export const openApiDocument = {
                     },
                     programNames: { type: "array", items: { type: "string" } },
                     assignedClientsCount: { type: "integer", minimum: 0 },
+                    creatorSpecialty: { type: "string" },
+                    validation: {
+                        $ref: "#/components/schemas/RoutineValidation",
+                    },
+                },
+            },
+            RoutineValidation: {
+                type: "object",
+                required: [
+                    "status",
+                    "date",
+                    "validatorId",
+                    "validatorName",
+                    "observations",
+                ],
+                properties: {
+                    status: {
+                        type: "string",
+                        enum: ROUTINE_VALIDATION_STATUSES,
+                    },
+                    date: { type: ["string", "null"], format: "date-time" },
+                    validatorId: { type: ["integer", "null"], minimum: 1 },
+                    validatorName: { type: ["string", "null"] },
+                    observations: { type: ["string", "null"] },
                 },
             },
             RoutineBlockExercise: {
@@ -504,6 +532,60 @@ export const openApiDocument = {
                 properties: {
                     parameters: {
                         $ref: "#/components/schemas/GenerationParameters",
+                    },
+                },
+            },
+            ProgramPermissions: {
+                type: "object",
+                required: ["canGenerate", "canValidate"],
+                properties: {
+                    canGenerate: { type: "boolean" },
+                    canValidate: { type: "boolean" },
+                },
+            },
+            ProgramSummary: {
+                type: "object",
+                required: [
+                    "programId",
+                    "name",
+                    "objective",
+                    "description",
+                    "active",
+                    "routineCount",
+                    "enrolledClientsCount",
+                    "permissions",
+                ],
+                properties: {
+                    programId: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    objective: { type: "string" },
+                    description: { type: "string" },
+                    active: { type: "boolean" },
+                    routineCount: { type: "integer", minimum: 0 },
+                    enrolledClientsCount: { type: "integer", minimum: 0 },
+                    permissions: {
+                        $ref: "#/components/schemas/ProgramPermissions",
+                    },
+                },
+            },
+            ProgramsListResponse: {
+                type: "object",
+                required: ["programs"],
+                properties: {
+                    programs: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/ProgramSummary" },
+                    },
+                },
+            },
+            ProgramRoutinesResponse: {
+                type: "object",
+                required: ["program", "routines"],
+                properties: {
+                    program: { $ref: "#/components/schemas/ProgramSummary" },
+                    routines: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/RoutineSummary" },
                     },
                 },
             },
