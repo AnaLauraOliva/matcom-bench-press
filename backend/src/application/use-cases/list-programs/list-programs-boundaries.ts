@@ -12,7 +12,7 @@ export interface IListProgramsResponse {
     readonly programs: IProgramSummaryResponse[];
 }
 
-export interface IListInputBoundary {
+export interface IListProgramsInputBoundary {
     execute(
         request: IListProgramsRequest,
         output: IListProgramsOutputBoundary,

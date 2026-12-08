@@ -2,13 +2,13 @@ import { ProgramAccessPolicy } from "../../../domain/policies/program-access-pol
 import { ProgramAccessDeniedError } from "../../errors/application-errors.js";
 import { IProgramGateway } from "../../gateways/program-gateway.js";
 import {
-    IListInputBoundary,
+    IListProgramsInputBoundary,
     IListProgramsOutputBoundary,
     IListProgramsRequest,
 } from "./list-programs-boundaries.js";
 import { toProgramSummaryResponse } from "../../models/program-summary-response.js";
 
-export class ListProgramsInteractor implements IListInputBoundary {
+export class ListProgramsInteractor implements IListProgramsInputBoundary {
     constructor(
         private readonly programs: IProgramGateway,
         private readonly policy: ProgramAccessPolicy,
