@@ -15,7 +15,7 @@ const VIEW_LOCATION: Readonly <Record<Role, boolean>> = {
     ADMIN: true
 }
 
-export class CreateLocationPolicy {
+export class LocationAccessPolicy {
     // Permiso para ver todos los datos de la sede,
     // crear, actualizar y eliminar una sede.
     // Por motivos de seguridad si una sede tiene clientes, no se

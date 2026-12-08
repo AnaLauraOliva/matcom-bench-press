@@ -1,11 +1,11 @@
 import { ILocation } from "../../../domain/entities/location.js";
-import { CreateLocationPolicy } from "../../../domain/policies/location-access-policy.js";
+import { LocationAccessPolicy } from "../../../domain/policies/location-access-policy.js";
 import {
     LocationAccessDeniedError,
     LocationAlreadyExistsError,
 } from "../../errors/application-errors.js";
 import { ILocationGateway } from "../../gateways/location-gateway.js";
-import { toCreateLocationResponse } from "../../models/create-location-response.js";
+import { toLocationExtendedResponse } from "../../models/create-location-response.js";
 import {
     ICreateLocationInputBoundary,
     ICreateLocationOutputBoundary,
@@ -15,7 +15,7 @@ import {
 export class CreateLocationInteractor implements ICreateLocationInputBoundary {
     constructor(
         private readonly locations: ILocationGateway,
-        private readonly policy: CreateLocationPolicy,
+        private readonly policy: LocationAccessPolicy,
     ) {}
     async execute(
         { actor, data }: ICreateLocationRequest,
@@ -25,20 +25,20 @@ export class CreateLocationInteractor implements ICreateLocationInputBoundary {
             output.presentFailure(new LocationAccessDeniedError(actor.role));
             return;
         }
-        if (await this.locations.existsByName(data.name)) {
+        if (await this.locations.findByName(data.name)) {
             output.presentFailure(new LocationAlreadyExistsError());
             return;
         }
-        let result: ILocation;
-        try {
-            result = await this.locations.create(data);
-        } catch (error) {
-            if (error instanceof LocationAlreadyExistsError) {
-                output.presentFailure(error);
-                return;
-            }
-            throw error;
+
+        const result = await this.locations.create(data);
+        if (result.status === "duplicated") {
+            // Una sede con ese nombre ya fue agregada
+            output.presentFailure(new LocationAlreadyExistsError());
+            return;
         }
-        output.presentSuccess({ location: toCreateLocationResponse(result) });
+
+        output.presentSuccess({
+            location: toLocationExtendedResponse(result.location),
+        });
     }
 }

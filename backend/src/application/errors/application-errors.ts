@@ -164,7 +164,7 @@ export class InvalidUserDataError extends ApplicationError {
 export class LocationAccessDeniedError extends ApplicationError {
     readonly code = "LOCATION_ACCESS_DENIED";
     constructor(actorRole: Role) {
-        super(`Un ${actorRole} no tiene permiso para agregar sedes`);
+        super(`Un ${actorRole} no tiene permiso para realizar esa operación sobre sedes`);
     }
 }
 
@@ -172,5 +172,12 @@ export class LocationAlreadyExistsError extends ApplicationError {
     readonly code = "LOCATION_ALREADY_EXISTS";
     constructor() {
         super("Una sede con el mismo nombre ya fue registrada.");
+    }
+}
+
+export class LocationInUseError extends ApplicationError {
+    readonly code = "LOCATION_IN_USE";
+    constructor(locationId: number){
+        super(`La sede con id ${locationId} tiene clientes aún, resuelve los conflictos y vuelve a intentar.`)
     }
 }

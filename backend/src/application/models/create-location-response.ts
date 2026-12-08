@@ -6,7 +6,7 @@ export interface ILocationExtendedResponse {
     readonly address: string;
 }
 
-export function toCreateLocationResponse(
+export function toLocationExtendedResponse(
     location: ILocation,
 ): ILocationExtendedResponse {
     return {
