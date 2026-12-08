@@ -1,4 +1,5 @@
-import { ArrowRight, Dumbbell, X } from 'lucide-react'
+import { ArrowRight, Dumbbell, Eye, EyeOff, X } from 'lucide-react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
@@ -39,6 +40,7 @@ function AuthModal({
   onContinueLater,
 }: AuthModalProps) {
   const isRegister = mode === 'register'
+  const [showPassword, setShowPassword] = useState(false)
 
   return (
     <div
@@ -233,28 +235,44 @@ function AuthModal({
 
               <label>
                 Contraseña
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  value={form.password}
-                  onChange={(event) =>
-                    onFormChange('password', event.target.value)
-                  }
-                  minLength={isRegister ? 8 : undefined}
-                  maxLength={isRegister ? 72 : undefined}
-                  pattern={
-                    isRegister
-                      ? '(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,72}'
-                      : undefined
-                  }
-                  title={
-                    isRegister
-                      ? 'Debe tener entre 8 y 72 caracteres, incluyendo una letra, un número y un símbolo.'
-                      : undefined
-                  }
-                  required
-                />
+                <span className="password-field">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete={
+                      isRegister ? 'new-password' : 'current-password'
+                    }
+                    value={form.password}
+                    onChange={(event) =>
+                      onFormChange('password', event.target.value)
+                    }
+                    minLength={isRegister ? 8 : undefined}
+                    maxLength={isRegister ? 72 : undefined}
+                    pattern={
+                      isRegister
+                        ? '(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,72}'
+                        : undefined
+                    }
+                    title={
+                      isRegister
+                        ? 'Debe tener entre 8 y 72 caracteres, incluyendo una letra, un número y un símbolo.'
+                        : undefined
+                    }
+                    required
+                  />
+
+                  <button
+                    className="password-toggle"
+                    type="button"
+                    aria-label={
+                      showPassword ? 'Ocultar contraseña' : 'Ver contraseña'
+                    }
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </span>
               </label>
 
               {message && (
@@ -286,6 +304,22 @@ function AuthModal({
                 {isRegister ? 'Inicia sesión' : 'Regístrate'}
               </button>
             </p>
+
+            {isRegister && (
+              <div className="trainer-invitation">
+                <span className="section-label">
+                  ¿QUIERES POSTULARTE COMO ENTRENADOR?
+                </span>
+
+                <p>
+                  Envía tu CV y tus datos al correo{' '}
+                  <a href="mailto:entrenadores@matcombenchpress.com">
+                    entrenadores@matcombenchpress.com
+                  </a>
+                  . Revisaremos tu perfil y te contactaremos.
+                </p>
+              </div>
+            )}
           </>
         )}
       </section>

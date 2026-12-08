@@ -466,6 +466,77 @@ display: inline-flex;
 }
 
 
+/* Invitación a postularse como entrenador */
+.trainer-section {
+width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 72px;
+  container: trainer / inline-size;
+}
+
+
+.trainer-card {
+display: grid;
+  grid-template-areas:
+    "header  action"
+    "content action";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 32px;
+  padding: 42px 48px;
+  background: #e8f5f3;
+  border: 1px solid #cbe7e2;
+  border-radius: 24px;
+}
+
+
+.trainer-card > header {
+grid-area: header;
+}
+
+
+.trainer-card h2 {
+margin: 14px 0 0;
+  font-size: clamp(1.5rem, 0.9rem + 1.6cqi, 2.1rem);
+  letter-spacing: -0.8px;
+}
+
+
+.trainer-card > p {
+grid-area: content;
+  max-inline-size: 65ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+
+.trainer-card > footer {
+grid-area: action;
+}
+
+
+.trainer-contact {
+flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+
+
+@container trainer (inline-size < 720px) {
+.trainer-card {
+grid-template-areas:
+      "header"
+      "content"
+      "action";
+    grid-template-columns: minmax(0, 1fr);
+    padding: 30px 24px;
+}
+.trainer-contact {
+width: 100%;
+}
+}
+
+
 .cta-section {
 display: flex;
   align-items: center;
@@ -552,6 +623,10 @@ grid-template-columns: 1fr;
 }
 .feature-card p {
 min-height: 0;
+}
+.trainer-section {
+width: calc(100% - 32px);
+    margin-bottom: 48px;
 }
 .cta-section {
 align-items: flex-start;

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Dumbbell,
+  Mail,
   Menu,
   ShieldCheck,
   Users,
@@ -65,13 +66,6 @@ function LandingPage({ onOpenAuth }: LandingPageProps) {
         </button>
 
         <nav className={`navigation ${menuOpen ? 'navigation-open' : ''}`}>
-          <a href="#funcionalidades" onClick={() => setMenuOpen(false)}>
-            Funcionalidades
-          </a>
-
-          <a href="#como-funciona" onClick={() => setMenuOpen(false)}>
-            Cómo funciona
-          </a>
 
           <button
             className="button button-outline"
@@ -255,6 +249,39 @@ function LandingPage({ onOpenAuth }: LandingPageProps) {
           >
             Crear mi cuenta <ArrowRight size={18} />
           </button>
+        </section>
+
+        <section
+          className="trainer-section"
+          id="entrenadores"
+          aria-labelledby="trainer-title"
+        >
+          <article className="trainer-card">
+            <header>
+              <span className="section-label">ÚNETE AL EQUIPO</span>
+
+              <h2 id="trainer-title">
+                ¿Quieres postularte como entrenador?
+              </h2>
+            </header>
+
+            <p>
+              Buscamos personas apasionadas por el entrenamiento que quieran
+              acompañar a nuestros clientes. Si deseas formar parte del equipo,
+              envíanos tu CV junto a tus datos y te contactaremos para evaluar
+              tu postulación y coordinar fecha de entrevista.
+            </p>
+
+            <footer>
+              <a
+                className="button button-outline button-large trainer-contact"
+                href="mailto:entrenadores@matcombenchpress.com?subject=Postulaci%C3%B3n%20como%20entrenador"
+              >
+                <Mail size={18} />
+                entrenadores@matcombenchpress.com
+              </a>
+            </footer>
+          </article>
         </section>
       </main>
 

@@ -82,6 +82,7 @@ function AppContent() {
 
           {authMode && (
             <AuthModal
+              key={authMode}
               mode={authMode}
               form={form}
               locations={locations}
