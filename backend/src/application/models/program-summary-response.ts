@@ -4,7 +4,7 @@ export interface IProgramSummaryResponse {
     readonly programId: number;
     readonly name: string;
     readonly active: boolean;
-    readonly objetive: string;
+    readonly objective: string;
     readonly description: string;
     readonly routineCount: number;
     readonly permissions: ITrainingProgramPermission;
@@ -16,7 +16,7 @@ export function toProgramSummaryResponse(program: ITrainingProgram): IProgramSum
         programId: program.programId,
         name: program.name,
         active: program.active,
-        objetive: program.objetive,
+        objective: program.objective,
         description: program.description,
         routineCount: program.routineCount,
         permissions: program.permissions,

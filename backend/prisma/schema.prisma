@@ -120,7 +120,7 @@ model TrainingProgram{
   idProgram                 Int                         @id @default(autoincrement()) @map("id_programa")
   name                      String                      @map("nombre")
   active                    Boolean                     @default(true) @map("activo")
-  objetive                  String                      @map("objetivo")
+  objective                  String                      @map("objetivo")
   desciption                String                      @map("descripcion")
 
   generateRoutinePermission GenerateRoutinePermission[]

@@ -32,11 +32,11 @@ export class InvalidTokenError extends ApplicationError {
 
 export class RegistrationNotAllowedError extends ApplicationError {
     readonly code = "REGISTRATION_NOT_ALLOWED";
-    constructor(actorRole: Role | null, objetive: Role) {
+    constructor(actorRole: Role | null, objective: Role) {
         super(
             actorRole === null
                 ? "Sin iniciar sesión solo es posible registrarse como cliente."
-                : `Un ${actorRole} no tiene permisos para registrar usuarios con rol ${objetive}.`,
+                : `Un ${actorRole} no tiene permisos para registrar usuarios con rol ${objective}.`,
         );
     }
 }

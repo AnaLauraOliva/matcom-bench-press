@@ -289,19 +289,19 @@ async function seedTrainingPrograms(){
                 {
                     name:"Hipertrofia inicial",
                     active:true,
-                    objetive:"Aumentar fuerza y masa muscular con progresión gradual",
+                    objective:"Aumentar fuerza y masa muscular con progresión gradual",
                     desciption:"Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
                 },
                 {
                     name:"Resistencia general",
                     active:true,
-                    objetive:"Mejorar capacidad cardiovascular y resistencia muscular",
+                    objective:"Mejorar capacidad cardiovascular y resistencia muscular",
                     desciption:"Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.",
                 },
                 {
                     name:"Movilidad y Bienestar",
                     active:true,
-                    objetive:"Mejorar movilidad articular y flexibilidad",
+                    objective:"Mejorar movilidad articular y flexibilidad",
                     desciption:"Programa basado en estiramientos y ejercicios de movilidad articular para mejorar la flexibilidad y prevenir lesiones.",
                 },
             ],
@@ -349,9 +349,9 @@ async function seedValidateRoutinePermissions(){
     if(await prisma.validateRoutinePermission.count()>0) return;
     await prisma.validateRoutinePermission.createMany({
         data:[
-            {idTrainer:6, idProgram:1},
-            {idTrainer:6, idProgram:2},
-            {idTrainer:6, idProgram:3},
+            {idHeadTrainer:6, idProgram:1},
+            {idHeadTrainer:6, idProgram:2},
+            {idHeadTrainer:6, idProgram:3},
         ],
         skipDuplicates:true,
     });

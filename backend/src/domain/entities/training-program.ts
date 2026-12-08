@@ -7,7 +7,7 @@ export interface ITrainingProgram {
     readonly programId: number;
     readonly name: string;
     readonly active: boolean;
-    readonly objetive: string;
+    readonly objective: string;
     readonly description: string;
     readonly routineCount: number;
     readonly permissions: ITrainingProgramPermission;

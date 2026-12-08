@@ -12,8 +12,8 @@ const CAN_REGISTER: Readonly<Record<Role | 'ANONYMOUS', readonly Role[]>>={
 };
 
 export class RegistrationPolicy {
-    canRegister(actor: Role | null, objetive: Role): boolean {
+    canRegister(actor: Role | null, objective: Role): boolean {
         const who = actor ?? 'ANONYMOUS';
-        return CAN_REGISTER[who].includes(objetive);
+        return CAN_REGISTER[who].includes(objective);
     }
 }
