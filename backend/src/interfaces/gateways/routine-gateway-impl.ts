@@ -1,5 +1,6 @@
 import {
     IListRoutinesPage,
+    IRoutineFilters,
     IRoutineGateway,
     IRoutineWithAccess,
 } from "../../application/gateways/routine-gateway.js";
@@ -20,11 +21,13 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         id: record.idRoutine,
         idCreator: record.idCreator,
         creatorName: record.creatorName,
+        creatorSpecialty: record.creatorSpecialty,
         date: record.date,
         programNames: record.programNames,
         parameters: record.parameters,
         name: record.name,
         assignedClientsCount: record.assignedClientsCount,
+        validation: record.validation,
     };
 }
 
@@ -40,6 +43,10 @@ export function toAccessFacts(
 
 export class RoutineGatewayImpl implements IRoutineGateway {
     constructor(private readonly dataSource: IRoutineDataSource) {}
+    async findManyByProgram(programId: number, filters: IRoutineFilters): Promise<IListRoutinesPage> {
+        const result = await this.dataSource.findManyByProgram(programId, filters);
+        return { routines: result.routines.map(toRoutineSummary) };
+    }
     async findByIdWithAccess(
         actor: IUserActor,
         routineId: number,

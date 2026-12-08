@@ -5,6 +5,7 @@ import {
     toRoutineBlockResponse,
 } from "./routine-block-response.js";
 import { IRoutineSummaryResponse } from "./routine-summary-response.js";
+import { toRoutineValidationResponse } from "./routine-validation-response.js";
 
 export interface IRoutineDetailsResponse extends IRoutineSummaryResponse {
     readonly blocks: IRoutineBlockResponse[] | null;
@@ -26,6 +27,8 @@ export function toRoutineDetailsResponse(
             parameters: summary.parameters,
             programNames: summary.programNames,
             assignedClientsCount: summary.assignedClientsCount,
+            validation: toRoutineValidationResponse(summary.validation),
+            creatorSpecialty: summary.creatorSpecialty,
             blocks: null,
             hasStructure: false,
             structureVersion: null,
@@ -39,6 +42,8 @@ export function toRoutineDetailsResponse(
         parameters: summary.parameters,
         programNames: summary.programNames,
         assignedClientsCount: summary.assignedClientsCount,
+        creatorSpecialty: summary.creatorSpecialty,
+        validation: toRoutineValidationResponse(summary.validation),
         blocks: structure.blocks.map(toRoutineBlockResponse),
         hasStructure: true,
         structureVersion: structure.version,

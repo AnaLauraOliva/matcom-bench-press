@@ -1,4 +1,24 @@
 // Representación de la rutina de la bd relacional
+
+export const ROUTINE_VALIDATION_STATUSES = [
+    "Pendiente",
+    "Aprobada",
+    "Rechazada",
+] as const;
+
+export type RoutineValidationStatus = (typeof ROUTINE_VALIDATION_STATUSES)[number]
+
+export function isRoutineValidationStatus(value: unknown): value is RoutineValidationStatus{
+    return typeof value === 'string' && (ROUTINE_VALIDATION_STATUSES as readonly string[]).includes(value);
+}
+
+export interface IRoutineValidation {
+    readonly status: RoutineValidationStatus;
+    readonly validatorId: number | null;
+    readonly validatorName: string | null;
+    readonly date: Date | null;
+    readonly observations: string | null;
+}
 export interface IGenerationParameters {
     readonly exercisesNumber: number;
     readonly strength: number;
@@ -15,4 +35,6 @@ export interface IRoutineSummary {
     readonly parameters: IGenerationParameters;
     readonly programNames: string[];
     readonly assignedClientsCount: number;
+    readonly creatorSpecialty: string;
+    readonly validation: IRoutineValidation;
 }

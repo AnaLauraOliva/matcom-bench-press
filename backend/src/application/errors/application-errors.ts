@@ -32,11 +32,11 @@ export class InvalidTokenError extends ApplicationError {
 
 export class RegistrationNotAllowedError extends ApplicationError {
     readonly code = "REGISTRATION_NOT_ALLOWED";
-    constructor(actorRole: Role | null, objetive: Role) {
+    constructor(actorRole: Role | null, objective: Role) {
         super(
             actorRole === null
                 ? "Sin iniciar sesión solo es posible registrarse como cliente."
-                : `Un ${actorRole} no tiene permisos para registrar usuarios con rol ${objetive}.`,
+                : `Un ${actorRole} no tiene permisos para registrar usuarios con rol ${objective}.`,
         );
     }
 }
@@ -126,3 +126,30 @@ export class RoutineAccessDeniedError extends ApplicationError {
     }
 }*/
 // Si se decide que estructura vacía -> error descomentar este error y cada lanzamiento del mismo
+
+export class ProgramNotFoundError extends ApplicationError {
+    readonly code = "PROGRAM_NOT_FOUND";
+    constructor(programId: number) {
+        super(`No existe el programa con id ${programId}.`);
+    }
+}
+
+export class ProgramAccessDeniedError extends ApplicationError {
+    readonly code = "PROGRAM_ACCESS_DENIED";
+    constructor(programId: number);
+    constructor();
+    constructor(programId?: number) {
+        super(
+            programId === undefined
+                ? "El usuario no tiene permiso para consultar programas."
+                : `El usuario no tiene permiso para consultar el programa ${programId}.`,
+        );
+    }
+}
+
+export class InvalidDataError extends ApplicationError {
+    readonly code = "INVALID_DATA";
+    constructor() {
+        super("Los filtros o parámetros proporcionados no son válidos.");
+    }
+}

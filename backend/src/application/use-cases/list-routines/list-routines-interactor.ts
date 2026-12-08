@@ -1,6 +1,6 @@
 import { RoutineAccessPolicy } from "../../../domain/policies/routine-access-policy.js";
 import { IRoutineGateway } from "../../gateways/routine-gateway.js";
-import { IListRoutinesRequest } from "../../models/list-routines-response.js";
+import { IListRoutinesRequest } from "../../models/list-routines-request.js";
 import { toRoutineSummaryResponse } from "../../models/routine-summary-response.js";
 import {
     IListRoutinesInputBoundary,

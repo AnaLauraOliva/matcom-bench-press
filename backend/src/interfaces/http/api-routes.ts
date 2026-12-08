@@ -4,6 +4,10 @@ import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
 import { routineBlocksQuerySchema } from "../validators/routine-schemas.js";
+import {
+    listProgramsQuerySchema,
+    programRoutinesQuerySchema,
+} from "../validators/program-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -19,7 +23,9 @@ export type ControllerName =
     | "listMuscleGroups"
     | "listRoutines"
     | "getRoutine"
-    | "getRoutineParameters";
+    | "getRoutineParameters"
+    | "listPrograms"
+    | "listProgramRoutines";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -115,6 +121,22 @@ const routineAccessDenied: ApiErrorDoc = {
     message: "El usuario no tiene permiso para consultar la rutina 42.",
     description:
         "El mensaje real incluye el identificador de la rutina. ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+};
+
+const programNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "PROGRAM_NOT_FOUND",
+    message: "No existe el programa con id 42.",
+    description:
+        "El mensaje real incluye el identificador del programa. El `programId` solicitado debe corresponder a un programa existente.",
+};
+
+const programAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "PROGRAM_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar el programa 42.",
+    description:
+        "El mensaje real incluye el identificador del programa. ADMIN ve todos; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
 };
 const commonErrors: readonly ApiErrorDoc[] = [
     {
@@ -707,6 +729,120 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             routineAccessDenied,
             routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/programs",
+        controller: "listPrograms",
+        summary: "Listar programas de entrenamiento",
+        description:
+            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él.",
+        tag: "Programas",
+        auth: "required",
+        querySchema: listProgramsQuerySchema,
+        success: {
+            status: 200,
+            description: "Lista de programas de entrenamiento.",
+            schema: { $ref: "#/components/schemas/ProgramsListResponse" },
+            example: {
+                programs: [
+                    {
+                        programId: 1,
+                        name: "Hipertrofia inicial",
+                        objective:
+                            "Aumentar fuerza y masa muscular con progresión gradual",
+                        description:
+                            "Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
+                        active: true,
+                        routineCount: 1,
+                        enrolledClientsCount: 1,
+                        permissions: {
+                            canGenerate: true,
+                            canValidate: true,
+                        },
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/programs/:id/routines",
+        controller: "listProgramRoutines",
+        summary: "Listar rutinas de un programa",
+        description:
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros y ordenamiento sobre las rutinas. No consulta MongoDB.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del programa.",
+        querySchema: programRoutinesQuerySchema,
+        success: {
+            status: 200,
+            description: "Programa y sus rutinas visibles.",
+            schema: { $ref: "#/components/schemas/ProgramRoutinesResponse" },
+            example: {
+                program: {
+                    programId: 1,
+                    name: "Hipertrofia inicial",
+                    objective:
+                        "Aumentar fuerza y masa muscular con progresión gradual",
+                    description:
+                        "Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
+                    active: true,
+                    routineCount: 1,
+                    enrolledClientsCount: 1,
+                    permissions: {
+                        canGenerate: true,
+                        canValidate: true,
+                    },
+                },
+                routines: [
+                    {
+                        id: 2,
+                        name: "Hipertrofia base",
+                        date: "2026-11-20T00:00:00.000Z",
+                        idCreator: 6,
+                        creatorName: "Satoru Gojo",
+                        parameters: {
+                            strength: 3,
+                            cardio: 1,
+                            flexibility: 1,
+                            exercisesNumber: 6,
+                        },
+                        programNames: [
+                            "Hipertrofia inicial",
+                            "Resistencia general",
+                        ],
+                        assignedClientsCount: 1,
+                        creatorSpecialty: "Fuerza e hipertrofia",
+                        validation: {
+                            status: "Aprobada",
+                            date: "2026-11-22T00:00:00.000Z",
+                            validatorId: 6,
+                            validatorName: "Satoru Gojo",
+                            observations: "Cumple con los requisitos del programa",
+                        },
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            programNotFound,
             ...commonErrors,
         ],
     },
