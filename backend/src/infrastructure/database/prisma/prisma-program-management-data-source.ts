@@ -117,8 +117,8 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
             // En BD el permiso de validar referencia a Jefe_de_sala (mismo id que el entrenador)
             if (canValidate) {
                 await tx.validateRoutinePermission.upsert({
-                    where: { idHeadTrainer_idProgram: { idHeadTrainer: idTrainer, idProgram } },
-                    create: { idHeadTrainer: idTrainer, idProgram },
+                    where: { idTrainer_idProgram: { idTrainer: idTrainer, idProgram } },
+                    create: { idTrainer: idTrainer, idProgram },
                     update: {},
                 });
             } else {

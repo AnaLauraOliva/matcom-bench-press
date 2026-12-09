@@ -10,6 +10,12 @@ export interface IProgramAccessFacts {
     readonly hasValidationPermission: boolean;
 }
 
+export type ProgramAccessScope =
+    | { kind: "all" }
+    | { kind: "generation"; idTrainer: number }
+    | { kind: "any"; idTrainer: number }
+    | { kind: "none" };
+    
 // Todos los usuarios autenticados pueden consultar el listado de programas.
 const ROLES_THAT_CAN_VIEW: readonly Role[] = [
     "ADMIN",
@@ -26,6 +32,7 @@ export class ProgramAccessPolicy {
     // Permiso para consultar las rutinas de un programa.
     canConsult(role: Role): boolean {
         return this.canView(role);
+    }
     // Solo el administrador crea, edita programas y gestiona permisos/inscripciones (al menos por ahora)
     canManage(role: Role): boolean {
         return role === "ADMIN";
