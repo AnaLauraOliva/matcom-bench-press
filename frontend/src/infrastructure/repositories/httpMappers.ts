@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
 import type { RoutineBlockKind } from '../../domain/entities/GeneratedRoutine'
+import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 
 /** Grupo muscular del API de backend. */
 export type ApiMuscleGroup = {
@@ -28,6 +29,30 @@ export type ApiExercise = {
 /** Página de ejercicios devuelta por GET /exercises. */
 export type ApiExercisePage = {
   items: ApiExercise[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+/** Programa de entrenamiento del API de backend. */
+export type ApiProgram = {
+  programId: number
+  name: string
+  active: boolean
+  objective: string
+  description: string
+  routineCount: number
+  enrolledClientsCount: number
+  permissions: {
+    canGenerate: boolean
+    canValidate: boolean
+  }
+}
+
+/** Página de programas devuelta por GET /programs. */
+export type ApiProgramPage = {
+  programs: ApiProgram[]
   page: number
   limit: number
   total: number
@@ -69,6 +94,22 @@ const intensityFromApi: Record<ApiIntensityLevel, IntensityLevel> = {
 
 export function mapMuscleGroup(group: ApiMuscleGroup): MuscleGroup {
   return { id: group.id, name: group.name }
+}
+
+/** Convierte un programa del API a la entidad del dominio. */
+export function mapProgram(program: ApiProgram): TrainingProgramSummary {
+  return {
+    id: program.programId,
+    name: program.name,
+    active: program.active,
+    objective: program.objective,
+    description: program.description,
+    enrolledClientsCount: program.enrolledClientsCount,
+    permissions: {
+      canGenerate: program.permissions.canGenerate,
+      canValidate: program.permissions.canValidate,
+    },
+  }
 }
 
 /**

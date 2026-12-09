@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MuscleGroup } from '../../domain/entities/Exercise'
-import { mapExercise, mapMuscleGroup, type ApiExercise } from './httpMappers'
+import {
+  mapExercise,
+  mapMuscleGroup,
+  mapProgram,
+  type ApiExercise,
+  type ApiProgram,
+} from './httpMappers'
 
 describe('mapeo del contrato de ejercicios', () => {
   const groups: MuscleGroup[] = [
@@ -35,6 +41,31 @@ describe('mapeo del contrato de ejercicios', () => {
     expect(mapMuscleGroup({ id: 3, name: 'Hombros' })).toEqual({
       id: 3,
       name: 'Hombros',
+    })
+  })
+})
+
+describe('mapeo del contrato de programas', () => {
+  it('mapea los campos y permisos devueltos por el backend', () => {
+    const apiProgram: ApiProgram = {
+      programId: 2,
+      name: 'Resistencia general',
+      active: true,
+      objective: 'Mejorar capacidad cardiovascular',
+      description: 'Programa centrado en actividades aeróbicas continuas.',
+      routineCount: 4,
+      enrolledClientsCount: 7,
+      permissions: { canGenerate: true, canValidate: false },
+    }
+
+    expect(mapProgram(apiProgram)).toEqual({
+      id: 2,
+      name: 'Resistencia general',
+      active: true,
+      objective: 'Mejorar capacidad cardiovascular',
+      description: 'Programa centrado en actividades aeróbicas continuas.',
+      enrolledClientsCount: 7,
+      permissions: { canGenerate: true, canValidate: false },
     })
   })
 })

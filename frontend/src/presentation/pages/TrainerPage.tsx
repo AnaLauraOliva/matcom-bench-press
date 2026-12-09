@@ -6,9 +6,12 @@ import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrai
 import { CreateExercise } from '../../application/use-cases/exercises/CreateExercise'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
+import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
+import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
+import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
@@ -16,6 +19,7 @@ import PageLayout from '../components/layout/PageLayout'
 import TrainerSidebar from '../components/trainer/TrainerSidebar'
 import type { TrainerSection } from '../components/trainer/trainerNavigation'
 import OverviewSection from '../components/trainer/OverviewSection'
+import ProgramsSection from '../components/trainer/ProgramsSection'
 import ExercisesSection from '../components/trainer/ExercisesSection'
 import GenerateSection from '../components/trainer/GenerateSection'
 import RoutinesSection from '../components/trainer/RoutinesSection'
@@ -31,6 +35,8 @@ const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
 const getMuscleGroups = new GetMuscleGroups(exerciseRepository)
 const createExercise = new CreateExercise(exerciseRepository)
+const programRepository = createProgramRepository()
+const getPrograms = new GetPrograms(programRepository)
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -44,6 +50,7 @@ function TrainerPage() {
   const [dashboard, setDashboard] = useState<TrainerDashboard | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
+  const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [reviewedRoutineIds, setReviewedRoutineIds] = useState<number[]>([])
@@ -55,8 +62,9 @@ function TrainerPage() {
       getTrainerDashboard.execute(),
       getExercises.execute(),
       getMuscleGroups.execute(),
+      getPrograms.execute(),
     ])
-      .then(([data, exercises, groups]) => {
+      .then(([data, exercises, groups, programList]) => {
         if (!isMounted) return
         setDashboard({
           ...data,
@@ -64,11 +72,12 @@ function TrainerPage() {
           summary: { ...data.summary, registeredExercises: exercises.length },
         })
         setMuscleGroups(groups)
+        setPrograms(programList)
         setExerciseLoading(false)
       })
       .catch(() => {
         if (isMounted) {
-          setLoadError('No se pudo cargar la información del panel o del banco de ejercicios.')
+          setLoadError('No se pudo cargar la información del panel, del banco de ejercicios o de los programas.')
           setExerciseLoading(false)
         }
       })
@@ -82,6 +91,10 @@ function TrainerPage() {
     overview: {
       title: 'Resumen',
       description: 'Aquí tienes un vistazo general de tu actividad.',
+    },
+    programs: {
+      title: 'Programas de entrenamiento',
+      description: 'Consulta los programas del gimnasio y sus datos.',
     },
     exercises: {
       title: 'Banco de ejercicios',
@@ -183,9 +196,9 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {section != "exercises" && section != "generate" && <WorkInProgressNotice />}
+            {section != "exercises" && section != "generate" && section != "programs" && <WorkInProgressNotice />}
             
-            {section == "generate" && <BackendIntegrationNotice /> }
+            {(section == "generate" || section == "programs") && <BackendIntegrationNotice /> }
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -217,6 +230,13 @@ function TrainerPage() {
                     isHeadTrainer={isHeadTrainer}
                     onNavigate={selectSection}
                     pendingReviews={Math.max(0, dashboard.routinesToReview.length - reviewedRoutineIds.length)}
+                  />
+                )}
+
+                {section === 'programs' && (
+                  <ProgramsSection
+                    programs={programs}
+                    onViewRoutines={() => selectSection('routines')}
                   />
                 )}
 
