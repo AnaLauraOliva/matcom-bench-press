@@ -17,7 +17,7 @@ function ProgramsSection({
   onViewRoutines,
 }: {
   programs: TrainingProgramSummary[]
-  onViewRoutines: (programId: number) => void
+  onViewRoutines: (programName: string) => void
 }) {
   const [selectedProgram, setSelectedProgram] = useState<TrainingProgramSummary | null>(null)
   const totalEnrollments = totalAttendedEnrollments(programs)
@@ -94,7 +94,7 @@ function ProgramsSection({
                         type="button"
                         disabled={!attended}
                         title={attended ? undefined : 'No atiendes este programa'}
-                        onClick={() => onViewRoutines(program.id)}
+                        onClick={() => onViewRoutines(program.name)}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
                       >
                         <Eye size={15} />

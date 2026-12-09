@@ -12,7 +12,7 @@ import type {
 } from '../../../domain/entities/Exercise'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
-import SearchField from './SearchField'
+import SearchField from '../common/SearchField'
 
 /** Permite consultar, buscar y registrar ejercicios en el banco. */
 function ExercisesSection({

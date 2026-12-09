@@ -7,11 +7,14 @@ import { CreateExercise } from '../../application/use-cases/exercises/CreateExer
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
+import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
+import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
+import type { RoutineSummary } from '../../domain/entities/Routine'
 import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
@@ -37,6 +40,8 @@ const getMuscleGroups = new GetMuscleGroups(exerciseRepository)
 const createExercise = new CreateExercise(exerciseRepository)
 const programRepository = createProgramRepository()
 const getPrograms = new GetPrograms(programRepository)
+const routineRepository = createRoutineRepository()
+const getRoutines = new GetRoutines(routineRepository)
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -51,6 +56,8 @@ function TrainerPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
   const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
+  const [routines, setRoutines] = useState<RoutineSummary[]>([])
+  const [routineSearchTerm, setRoutineSearchTerm] = useState('')
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [reviewedRoutineIds, setReviewedRoutineIds] = useState<number[]>([])
@@ -63,8 +70,9 @@ function TrainerPage() {
       getExercises.execute(),
       getMuscleGroups.execute(),
       getPrograms.execute(),
+      getRoutines.execute(),
     ])
-      .then(([data, exercises, groups, programList]) => {
+      .then(([data, exercises, groups, programList, routineList]) => {
         if (!isMounted) return
         setDashboard({
           ...data,
@@ -73,11 +81,12 @@ function TrainerPage() {
         })
         setMuscleGroups(groups)
         setPrograms(programList)
+        setRoutines(routineList)
         setExerciseLoading(false)
       })
       .catch(() => {
         if (isMounted) {
-          setLoadError('No se pudo cargar la información del panel, del banco de ejercicios o de los programas.')
+          setLoadError('No se pudo cargar la información del panel, del banco de ejercicios, de los programas o de las rutinas.')
           setExerciseLoading(false)
         }
       })
@@ -121,6 +130,10 @@ function TrainerPage() {
   const title = pageTitles[section]
 
   const selectSection = (nextSection: TrainerSection) => {
+    // La búsqueda predeterminada de rutinas solo dura la entrada desde un programa.
+    if (section === 'routines' && nextSection !== 'routines') {
+      setRoutineSearchTerm('')
+    }
     setSection(nextSection)
     setMobileMenuOpen(false)
   }
@@ -196,7 +209,7 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {section != "exercises" && section != "generate" && section != "programs" && <WorkInProgressNotice />}
+            {(section == "overview" || section == "reports" || section == "review") && <WorkInProgressNotice />}
             
             {(section == "generate" || section == "programs") && <BackendIntegrationNotice /> }
 
@@ -236,7 +249,10 @@ function TrainerPage() {
                 {section === 'programs' && (
                   <ProgramsSection
                     programs={programs}
-                    onViewRoutines={() => selectSection('routines')}
+                    onViewRoutines={(programName) => {
+                      setRoutineSearchTerm(programName)
+                      selectSection('routines')
+                    }}
                   />
                 )}
 
@@ -258,7 +274,11 @@ function TrainerPage() {
                 )}
 
                 {section === 'routines' && (
-                  <RoutinesSection routines={dashboard.recentRoutines} />
+                  <RoutinesSection
+                    routines={routines}
+                    creatorId={session?.user.idUser ?? 0}
+                    initialSearch={routineSearchTerm}
+                  />
                 )}
 
                 {section === 'reports' && <ReportsSection />}

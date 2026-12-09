@@ -17,7 +17,7 @@ import { GenerateRoutine } from '../../../application/use-cases/routines/Generat
 import { createGenerateRoutinePort } from '../../../infrastructure/repositories/generateRoutineFactory'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
-import SearchField from './SearchField'
+import SearchField from '../common/SearchField'
 import GeneratedRoutinePanel from './GeneratedRoutinePanel'
 
 const generateRoutine = new GenerateRoutine(createGenerateRoutinePort())

@@ -1,0 +1,358 @@
+import type { RoutineRepository } from '../../application/ports/RoutineRepository'
+import type { RoutineStructure, RoutineSummary } from '../../domain/entities/Routine'
+import { AUTH_SESSION_KEY } from './LocalStorageSessionRepository'
+
+/**
+ * Marca de las rutinas del mock que pertenecen al usuario con sesión activa.
+ *
+ * Al listarlas se sustituye por el id y el nombre reales de la sesión, de modo
+ * que “Tú” y el total de clientes funcionen con cualquier cuenta demo.
+ */
+const OWN_CREATOR = 0
+
+/**
+ * Rutinas de demostración alineadas con el panel y el banco de ejercicios mock.
+ * Las pendientes y rechazadas no tienen clientes asignados.
+ */
+const ROUTINES: RoutineSummary[] = [
+  {
+    id: 1,
+    name: 'Fuerza · Tren superior',
+    date: '2026-12-09T00:00:00.000Z',
+    idCreator: OWN_CREATOR,
+    creatorName: '',
+    programNames: ['Acondicionamiento físico'],
+    assignedClientsCount: 0,
+    validationStatus: 'Pendiente',
+  },
+  {
+    id: 2,
+    name: 'Movilidad y flexibilidad',
+    date: '2026-12-08T00:00:00.000Z',
+    idCreator: 2,
+    creatorName: 'María González',
+    programNames: ['Bienestar integral'],
+    assignedClientsCount: 2,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 3,
+    name: 'Resistencia cardiovascular',
+    date: '2026-11-12T00:00:00.000Z',
+    idCreator: OWN_CREATOR,
+    creatorName: '',
+    programNames: ['Acondicionamiento físico'],
+    assignedClientsCount: 0,
+    validationStatus: 'Rechazada',
+  },
+  {
+    id: 4,
+    name: 'Fuerza · Tren inferior',
+    date: '2026-12-09T00:00:00.000Z',
+    idCreator: 3,
+    creatorName: 'Carlos Pérez',
+    programNames: ['Acondicionamiento físico'],
+    assignedClientsCount: 0,
+    validationStatus: 'Pendiente',
+  },
+  {
+    id: 5,
+    name: 'Resistencia inicial',
+    date: '2026-12-07T00:00:00.000Z',
+    idCreator: 4,
+    creatorName: 'Ana Rodríguez',
+    programNames: ['Bienestar integral'],
+    assignedClientsCount: 2,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 6,
+    name: 'Potencia y velocidad',
+    date: '2026-11-28T00:00:00.000Z',
+    idCreator: OWN_CREATOR,
+    creatorName: '',
+    programNames: ['Preparación deportiva'],
+    assignedClientsCount: 4,
+    validationStatus: 'Aprobada',
+  },
+]
+
+/** Estructuras de demostración con bloques planos y anidados. */
+const STRUCTURES: Record<number, RoutineStructure> = {
+  1: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 300,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 3, exerciseName: 'Plancha', order: 1, sets: 2, repetitions: null, time: 30, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Serie',
+        order: 2,
+        duration: null,
+        repetitions: null,
+        rest: 60,
+        exercises: [
+          { exerciseId: 2, exerciseName: 'Flexiones', order: 1, sets: 4, repetitions: 10, time: null, intensity: 'Alto' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Circuito',
+        order: 3,
+        duration: null,
+        repetitions: 3,
+        rest: 90,
+        exercises: [
+          { exerciseId: 2, exerciseName: 'Flexiones', order: 1, sets: 3, repetitions: 12, time: null, intensity: 'Medio' },
+        ],
+        blocks: [
+          {
+            type: 'Serie',
+            order: 1,
+            duration: null,
+            repetitions: null,
+            rest: 45,
+            exercises: [
+              { exerciseId: 1, exerciseName: 'Sentadilla', order: 1, sets: 3, repetitions: 15, time: null, intensity: 'Medio' },
+            ],
+            blocks: [],
+          },
+        ],
+      },
+    ],
+  },
+  2: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 240,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 120, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Serie',
+        order: 2,
+        duration: null,
+        repetitions: 2,
+        rest: 30,
+        exercises: [
+          { exerciseId: 5, exerciseName: 'Estiramiento de isquiotibiales', order: 1, sets: 3, repetitions: null, time: 45, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Descanso',
+        order: 3,
+        duration: 120,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      },
+    ],
+  },
+  3: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 300,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 180, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Circuito',
+        order: 2,
+        duration: null,
+        repetitions: 4,
+        rest: 60,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 240, intensity: 'Medio' },
+          { exerciseId: 1, exerciseName: 'Sentadilla', order: 2, sets: 3, repetitions: 20, time: null, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Descanso',
+        order: 3,
+        duration: 180,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      },
+    ],
+  },
+  4: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 300,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 120, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Serie',
+        order: 2,
+        duration: null,
+        repetitions: null,
+        rest: 90,
+        exercises: [
+          { exerciseId: 1, exerciseName: 'Sentadilla', order: 1, sets: 4, repetitions: 12, time: null, intensity: 'Alto' },
+          { exerciseId: 3, exerciseName: 'Plancha', order: 2, sets: 3, repetitions: null, time: 40, intensity: 'Medio' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Descanso',
+        order: 3,
+        duration: 120,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      },
+    ],
+  },
+  5: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 240,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 120, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Circuito',
+        order: 2,
+        duration: null,
+        repetitions: 3,
+        rest: 60,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 300, intensity: 'Medio' },
+          { exerciseId: 3, exerciseName: 'Plancha', order: 2, sets: 2, repetitions: null, time: 30, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Descanso',
+        order: 3,
+        duration: 120,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      },
+    ],
+  },
+  6: {
+    hasStructure: true,
+    blocks: [
+      {
+        type: 'Calentamiento',
+        order: 1,
+        duration: 360,
+        repetitions: null,
+        rest: null,
+        exercises: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', order: 1, sets: null, repetitions: null, time: 180, intensity: 'Bajo' },
+        ],
+        blocks: [],
+      },
+      {
+        type: 'Circuito',
+        order: 2,
+        duration: null,
+        repetitions: 4,
+        rest: 90,
+        exercises: [
+          { exerciseId: 1, exerciseName: 'Sentadilla', order: 1, sets: 4, repetitions: 6, time: null, intensity: 'Alto' },
+          { exerciseId: 2, exerciseName: 'Flexiones', order: 2, sets: 3, repetitions: 10, time: null, intensity: 'Alto' },
+        ],
+        blocks: [
+          {
+            type: 'Serie',
+            order: 1,
+            duration: null,
+            repetitions: null,
+            rest: 60,
+            exercises: [
+              { exerciseId: 3, exerciseName: 'Plancha', order: 1, sets: 3, repetitions: null, time: 45, intensity: 'Alto' },
+            ],
+            blocks: [],
+          },
+        ],
+      },
+      {
+        type: 'Descanso',
+        order: 3,
+        duration: 180,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      },
+    ],
+  },
+}
+
+/** Proporciona rutinas y estructuras de demostración sin backend. */
+export class MockRoutineRepository implements RoutineRepository {
+  async getAll(): Promise<RoutineSummary[]> {
+    const sessionUser = this.currentUser()
+
+    return ROUTINES.map((routine) =>
+      routine.idCreator === OWN_CREATOR && sessionUser
+        ? { ...routine, idCreator: sessionUser.idUser, creatorName: sessionUser.name }
+        : routine,
+    )
+  }
+
+  /** Usuario guardado por el login mock; las rutinas propias se le atribuyen. */
+  private currentUser(): { idUser: number; name: string } | null {
+    try {
+      const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) ?? 'null') as {
+        user?: { idUser: number; name: string }
+      } | null
+
+      return session?.user ?? null
+    } catch {
+      return null
+    }
+  }
+
+  async getStructure(routineId: number): Promise<RoutineStructure> {
+    return STRUCTURES[routineId] ?? { blocks: [], hasStructure: false }
+  }
+}

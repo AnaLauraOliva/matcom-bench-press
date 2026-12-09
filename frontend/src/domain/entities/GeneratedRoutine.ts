@@ -1,22 +1,9 @@
 import type { TrainingProgram } from './TrainerDashboard'
 import type { Exercise, ExerciseType, IntensityLevel } from './Exercise'
+import type { RoutineStructureBlock } from './Routine'
 
-/** Tipo de bloque estructural que puede componer una rutina. */
-export type RoutineBlockKind = 'CALIENTAMIENTO' | 'CIRCUITO' | 'SERIES' | 'DESCANSO'
-
-/** Ejercicio dentro de un bloque de rutina. */
-export type RoutineBlockExercise = {
-  id: number
-  repetitions?: number
-  restSeconds?: number
-}
-
-/** Bloque estructural de una rutina: calentamiento, circuito, series o descanso. */
-export type GeneratedRoutineBlock = {
-  kind: RoutineBlockKind
-  title: string
-  exercises: RoutineBlockExercise[]
-}
+/** Bloque generado con la misma forma que se guarda en MongoDB. */
+export type GeneratedRoutineBlock = RoutineStructureBlock
 
 /** Rutina generada, lista para mostrar o conectar al backend. */
 export type GeneratedRoutine = {

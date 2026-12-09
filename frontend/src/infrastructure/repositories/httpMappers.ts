@@ -1,5 +1,12 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
-import type { RoutineBlockKind } from '../../domain/entities/GeneratedRoutine'
+import type {
+  RoutineBlockType,
+  RoutineIntensity,
+  RoutineStructure,
+  RoutineStructureBlock,
+  RoutineSummary,
+  RoutineValidationStatus,
+} from '../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 
 /** Grupo muscular del API de backend. */
@@ -59,13 +66,6 @@ export type ApiProgramPage = {
   totalPages: number
 }
 
-/** Bloque estructural del API de backend. */
-export type ApiRoutineBlock = {
-  kind: RoutineBlockKind
-  title: string
-  exercises: { idExercise: number; repetitions?: number; restSeconds?: number }[]
-}
-
 /** Mapeo inverso del tipo de ejercicio. */
 export const typeToApi: Record<ExerciseType, ApiExerciseType> = {
   Fuerza: 'FUERZA',
@@ -94,6 +94,105 @@ const intensityFromApi: Record<ApiIntensityLevel, IntensityLevel> = {
 
 export function mapMuscleGroup(group: ApiMuscleGroup): MuscleGroup {
   return { id: group.id, name: group.name }
+}
+
+/** Rutina del listado del API de backend. */
+export type ApiRoutineSummary = {
+  id: number
+  name: string
+  date: string
+  idCreator: number
+  creatorName: string
+  programNames: string[]
+  assignedClientsCount: number
+  validation: {
+    status: RoutineValidationStatus
+  }
+}
+
+/** Página de rutinas devuelta por GET /routines. */
+export type ApiRoutinePage = {
+  routines: ApiRoutineSummary[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+/** Ejercicio de un bloque estructural del API de backend. */
+export type ApiStructureExercise = {
+  exerciseId: number
+  exerciseName: string | null
+  order: number
+  sets: number | null
+  repetitions: number | null
+  time: number | null
+  intensity: RoutineIntensity
+}
+
+/** Bloque estructural del API de backend. */
+export type ApiStructureBlock = {
+  type: RoutineBlockType
+  order: number
+  duration: number | null
+  repetitions: number | null
+  rest: number | null
+  exercises: ApiStructureExercise[]
+  blocks: ApiStructureBlock[]
+}
+
+/** Detalle de rutina devuelto por GET /routines/:id. */
+export type ApiRoutineDetail = ApiRoutineSummary & {
+  blocks: ApiStructureBlock[] | null
+  hasStructure: boolean
+  structureVersion: number | null
+}
+
+/** Convierte una rutina del listado del API a la entidad del dominio. */
+export function mapRoutine(routine: ApiRoutineSummary): RoutineSummary {
+  return {
+    id: routine.id,
+    name: routine.name,
+    date: routine.date,
+    idCreator: routine.idCreator,
+    creatorName: routine.creatorName,
+    programNames: routine.programNames,
+    assignedClientsCount: routine.assignedClientsCount,
+    validationStatus: routine.validation.status,
+  }
+}
+
+function mapStructureBlock(block: ApiStructureBlock): RoutineStructureBlock {
+  return {
+    type: block.type,
+    order: block.order,
+    duration: block.duration,
+    repetitions: block.repetitions,
+    rest: block.rest,
+    exercises: block.exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      exerciseName: exercise.exerciseName,
+      order: exercise.order,
+      sets: exercise.sets,
+      repetitions: exercise.repetitions,
+      time: exercise.time,
+      intensity: exercise.intensity,
+    })),
+    blocks: block.blocks.map(mapStructureBlock),
+  }
+}
+
+/** Convierte una lista de bloques del API a la estructura del dominio. */
+export function mapStructureBlocks(blocks: ApiStructureBlock[]): RoutineStructureBlock[] {
+  return blocks.map(mapStructureBlock)
+}
+
+/** Convierte el detalle de una rutina a su estructura de bloques. */
+export function mapRoutineStructure(routine: ApiRoutineDetail): RoutineStructure {
+  return {
+    blocks: mapStructureBlocks(routine.blocks ?? []),
+    hasStructure: routine.hasStructure,
+  }
 }
 
 /** Convierte un programa del API a la entidad del dominio. */

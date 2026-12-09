@@ -4,15 +4,8 @@ import type {
   GeneratedRoutine,
   GeneratedRoutineBlock,
 } from '../../domain/entities/GeneratedRoutine'
+import type { RoutineStructureExercise } from '../../domain/entities/Routine'
 import type { Exercise, ExerciseType, IntensityLevel } from '../../domain/entities/Exercise'
-
-/** Títulos de los bloques del mock. */
-const BLOCK_TITLES: Record<GeneratedRoutineBlock['kind'], string> = {
-  CALIENTAMIENTO: 'Calentamiento',
-  CIRCUITO: 'Circuitos',
-  SERIES: 'Series',
-  DESCANSO: 'Descanso',
-}
 
 /** Repeticiones sugeridas por intensidad en el mock. */
 const REPETITIONS: Record<IntensityLevel, number> = {
@@ -27,8 +20,9 @@ const EXERCISE_TYPES: ExerciseType[] = ['Fuerza', 'Cardio', 'Flexibilidad']
  * Genera una rutina en memoria a partir de los parámetros de creación.
  *
  * El mock distribuye los ejercicios seleccionados respetando la proporción
- * de ejercicios por tipo y devuelve la estructura estándar de bloques:
- * calentamiento, circuitos, series y descansos.
+ * de ejercicios por tipo y devuelve la estructura que MongoDB guarda para una
+ * rutina: calentamiento, bloque principal (serie o circuitos anidados) y
+ * descanso, con la misma forma que muestra la sección de Rutinas.
  */
 export class MockGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
@@ -82,32 +76,99 @@ export class MockGenerateRoutine implements GenerateRoutinePort {
     }
   }
 
-  /** Arma la estructura de bloques: calentamiento, circuitos, series y descanso final. */
+  /** Convierte ejercicios a la forma que tienen dentro de un bloque en MongoDB. */
+  private toBlockExercises(exercises: Exercise[]): RoutineStructureExercise[] {
+    return exercises.map((exercise, index) => ({
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      order: index + 1,
+      sets: 3,
+      repetitions: REPETITIONS[exercise.intensity],
+      time: null,
+      intensity: exercise.intensity,
+    }))
+  }
+
+  /**
+   * Arma la estructura con la misma forma que se guarda en MongoDB:
+   * calentamiento, serie o circuito principal y descanso final.
+   *
+   * Con más de dos ejercicios principales, el bloque principal es un circuito
+   * que anida circuitos de dos ejercicios, igual que las rutinas del seed.
+   */
   private buildBlocks(selected: Exercise[]): GeneratedRoutineBlock[] {
-    const warmup = selected.slice(0, 2)
+    const warmup = selected.length > 1 ? selected.slice(0, 1) : []
     const main = selected.slice(warmup.length)
     const blocks: GeneratedRoutineBlock[] = []
 
     if (warmup.length > 0) {
       blocks.push({
-        kind: 'CALIENTAMIENTO',
-        title: BLOCK_TITLES.CALIENTAMIENTO,
-        exercises: warmup.map((exercise) => ({ id: exercise.id, repetitions: 10 })),
+        type: 'Calentamiento',
+        order: 1,
+        duration: 5,
+        repetitions: null,
+        rest: null,
+        exercises: warmup.map((exercise) => ({
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          order: 1,
+          sets: null,
+          repetitions: null,
+          time: 5,
+          intensity: 'Bajo',
+        })),
+        blocks: [],
       })
     }
 
     if (main.length > 0) {
+      const mainOrder = blocks.length + 1
+
+      if (main.length <= 2) {
+        blocks.push({
+          type: 'Serie',
+          order: mainOrder,
+          duration: null,
+          repetitions: null,
+          rest: 1,
+          exercises: this.toBlockExercises(main),
+          blocks: [],
+        })
+      } else {
+        const nested: GeneratedRoutineBlock[] = []
+        for (let index = 0; index < main.length; index += 2) {
+          nested.push({
+            type: 'Circuito',
+            order: nested.length + 1,
+            duration: null,
+            repetitions: 3,
+            rest: 1,
+            exercises: this.toBlockExercises(main.slice(index, index + 2)),
+            blocks: [],
+          })
+        }
+
+        blocks.push({
+          type: 'Circuito',
+          order: mainOrder,
+          duration: null,
+          repetitions: 3,
+          rest: null,
+          exercises: [],
+          blocks: nested,
+        })
+      }
+
       blocks.push({
-        kind: 'CIRCUITO',
-        title: BLOCK_TITLES.CIRCUITO,
-        exercises: main.map((exercise) => ({
-          id: exercise.id,
-          repetitions: REPETITIONS[exercise.intensity],
-        })),
+        type: 'Descanso',
+        order: blocks.length + 1,
+        duration: 3,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
       })
     }
-
-    blocks.push({ kind: 'DESCANSO', title: BLOCK_TITLES.DESCANSO, exercises: [] })
 
     return blocks
   }

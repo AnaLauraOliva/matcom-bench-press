@@ -27,7 +27,7 @@ export default function RoutineTable({ routines }: { routines: TrainingRoutine[]
             <th className="px-3 py-3 font-bold">Programa</th>
             <th className="px-3 py-3 font-bold">Creador</th>
             <th className="px-3 py-3 font-bold">Estado</th>
-            <th className="px-3 py-3 font-bold">Actualización</th>
+            <th className="px-3 py-3 font-bold">Fecha</th>
           </tr>
         </thead>
         <tbody>
