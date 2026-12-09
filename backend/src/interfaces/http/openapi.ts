@@ -579,36 +579,30 @@ export const openApiDocument = {
                     },
                 },
             },
-            ProgramPermissions: {
-                type: "object",
-                required: ["canGenerate", "canValidate"],
-                properties: {
-                    canGenerate: { type: "boolean" },
-                    canValidate: { type: "boolean" },
-                },
-            },
             ProgramSummary: {
                 type: "object",
                 required: [
                     "programId",
                     "name",
-                    "objective",
                     "description",
+                    "objective",
                     "active",
                     "routineCount",
                     "enrolledClientsCount",
-                    "permissions",
+                    "attends",
                 ],
                 properties: {
                     programId: { type: "integer", minimum: 1 },
                     name: { type: "string" },
-                    objective: { type: "string" },
                     description: { type: "string" },
+                    objective: { type: "string" },
                     active: { type: "boolean" },
                     routineCount: { type: "integer", minimum: 0 },
                     enrolledClientsCount: { type: "integer", minimum: 0 },
-                    permissions: {
-                        $ref: "#/components/schemas/ProgramPermissions",
+                    attends: {
+                        type: "boolean",
+                        description:
+                            "Verdadero solo para TRAINER y HEAD_TRAINER con permiso de generación o de validación sobre el programa. ADMIN y CLIENT siempre reciben false.",
                     },
                 },
             },
@@ -624,7 +618,7 @@ export const openApiDocument = {
                         type: "integer",
                         minimum: 0,
                         description:
-                            "Total de programas visibles para el actor, sin paginar.",
+                            "Total de programas, sin paginar.",
                     },
                     page: {
                         type: "integer",

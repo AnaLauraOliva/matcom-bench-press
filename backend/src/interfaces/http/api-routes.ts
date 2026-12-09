@@ -1081,7 +1081,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listPrograms",
         summary: "Listar programas de entrenamiento",
         description:
-            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve todos los programas de entrenamiento. Todos los usuarios autenticados (ADMIN, TRAINER, HEAD_TRAINER y CLIENT) pueden consultar el listado completo. Cada programa incluye `attends`, verdadero solo para TRAINER y HEAD_TRAINER con permiso de generación o de validación; para ADMIN y CLIENT siempre es false. Acepta búsqueda, filtro por estado activo, filtros de permiso, `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Programas",
         auth: "required",
         querySchema: listProgramsQuerySchema,
@@ -1101,10 +1101,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                         active: true,
                         routineCount: 1,
                         enrolledClientsCount: 1,
-                        permissions: {
-                            canGenerate: true,
-                            canValidate: true,
-                        },
+                        attends: true,
                     },
                 ],
             },
@@ -1114,7 +1111,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidToken,
             inactiveUser,
             userDeleted,
-            programAccessDenied,
             ...commonErrors,
         ],
     },
@@ -1124,7 +1120,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Para listar las rutinas se mantiene la política de acceso por programa: ADMIN accede a todos; TRAINER y HEAD_TRAINER acceden si tienen permiso de generación o de validación. Acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -1144,10 +1140,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                     active: true,
                     routineCount: 1,
                     enrolledClientsCount: 1,
-                    permissions: {
-                        canGenerate: true,
-                        canValidate: true,
-                    },
+                    attends: true,
                 },
                 routines: [
                     {

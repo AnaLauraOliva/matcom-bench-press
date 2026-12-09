@@ -17,24 +17,19 @@ export const BLOCK_TYPE_MAP = {
     descanso: "Descanso",
 } as const;
 
-export const INTENSITY_LEVEL_MAP = {
-    bajo: "Bajo",
-    medio: "Medio",
-    alto: "Alto",
-} as const;
-
 export function toExercise(
     record: IRoutineBlockExerciseRecord,
 ): IRoutineBlockExercises {
     return {
         exerciseId: record.id_ejercicio,
-        // El nombre vive en PostgreSQL; se completa después de leer la estructura.
+        // El nombre y la intensidad viven en PostgreSQL; se completan después
+        // de leer la estructura.
         exerciseName: null,
         order: record.orden,
         sets: record.series,
         repetitions: record.repeticiones,
         time: record.tiempo,
-        intensity: INTENSITY_LEVEL_MAP[record.nivel_intensidad],
+        intensity: "Medio",
     };
 }
 

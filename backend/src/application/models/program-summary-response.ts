@@ -1,25 +1,27 @@
-import { ITrainingProgram, ITrainingProgramPermission } from "../../domain/entities/training-program.js";
+import { ITrainingProgram } from "../../domain/entities/training-program.js";
 
 export interface IProgramSummaryResponse {
     readonly programId: number;
     readonly name: string;
-    readonly active: boolean;
-    readonly objective: string;
     readonly description: string;
+    readonly objective: string;
+    readonly active: boolean;
     readonly routineCount: number;
-    readonly permissions: ITrainingProgramPermission;
     readonly enrolledClientsCount: number;
+    readonly attends: boolean;
 }
 
-export function toProgramSummaryResponse(program: ITrainingProgram): IProgramSummaryResponse {
+export function toProgramSummaryResponse(
+    program: ITrainingProgram,
+): IProgramSummaryResponse {
     return {
         programId: program.programId,
         name: program.name,
-        active: program.active,
-        objective: program.objective,
         description: program.description,
+        objective: program.objective,
+        active: program.active,
         routineCount: program.routineCount,
-        permissions: program.permissions,
         enrolledClientsCount: program.enrolledClientsCount,
+        attends: program.attends,
     };
 }

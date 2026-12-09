@@ -325,7 +325,9 @@ describe("GET /api/routines/:id", () => {
             const firstExercise = firstBlock.exercises[0];
             assert.equal(typeof firstExercise.exerciseId, "number");
             assert.equal(firstExercise.exerciseName, "Plancha Abdominal");
-            assert.equal(typeof firstExercise.intensity, "string");
+            // La intensidad ya no vive en MongoDB: se resuelve desde el
+            // ejercicio en PostgreSQL (MEDIA) y se mapea al nivel de dominio.
+            assert.equal(firstExercise.intensity, "Medio");
         }
     });
 

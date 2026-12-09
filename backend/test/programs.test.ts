@@ -175,17 +175,15 @@ describe("API de rutinas por programa", () => {
             assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
         });
 
-        test("el admin tiene permiso de generar y validar en todos", async () => {
+        test("el admin ve todos los programas pero no atiende ninguno", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.admin,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
             for (const program of response.body.programs) {
-                assert.deepEqual(program.permissions, {
-                    canGenerate: true,
-                    canValidate: true,
-                });
+                assert.equal(program.attends, false);
             }
         });
 
@@ -198,64 +196,65 @@ describe("API de rutinas por programa", () => {
             assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
         });
 
-        test("el HEAD_TRAINER 6 genera en 1 y valida en 1, 2 y 3", async () => {
+        test("el HEAD_TRAINER 6 atiende los programas 1, 2 y 3", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.headTrainer,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
 
-            const program1 = findProgram(response, 1);
-            assert.deepEqual(program1.permissions, {
-                canGenerate: true,
-                canValidate: true,
-            });
-
-            for (const programId of [2, 3]) {
+            for (const programId of [1, 2, 3]) {
                 const program = findProgram(response, programId);
-                assert.deepEqual(program.permissions, {
-                    canGenerate: false,
-                    canValidate: true,
-                });
+                assert.equal(program.attends, true);
             }
         });
 
-        test("el trainer 7 ve solo el programa 2", async () => {
+        test("el trainer 7 ve todos los programas pero solo atiende el 2", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.trainer7,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [2]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
 
-            const program = findProgram(response, 2);
-            assert.deepEqual(program.permissions, {
-                canGenerate: true,
-                canValidate: false,
-            });
+            for (const programId of [1, 2, 3]) {
+                const program = findProgram(response, programId);
+                assert.equal(
+                    program.attends,
+                    programId === 2,
+                    `atiende del programa ${programId}`,
+                );
+            }
         });
 
-        test("el trainer 8 ve solo el programa 3", async () => {
+        test("el trainer 8 ve todos los programas pero solo atiende el 3", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.trainer8,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
 
-            const program = findProgram(response, 3);
-            assert.deepEqual(program.permissions, {
-                canGenerate: true,
-                canValidate: false,
-            });
+            for (const programId of [1, 2, 3]) {
+                const program = findProgram(response, programId);
+                assert.equal(
+                    program.attends,
+                    programId === 3,
+                    `atiende del programa ${programId}`,
+                );
+            }
         });
 
-        test("el cliente 9 recibe 403 PROGRAM_ACCESS_DENIED", async () => {
+        test("el cliente 9 ve los 3 programas pero no atiende ninguno", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.client9,
             });
 
-            assertError(response, 403, "PROGRAM_ACCESS_DENIED");
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            for (const program of response.body.programs) {
+                assert.equal(program.attends, false);
+            }
         });
 
         test("rechaza la petición sin token", async () => {
@@ -334,7 +333,29 @@ describe("API de rutinas por programa", () => {
             assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
         });
 
-        test("canGenerate=false con admin devuelve lista vacía", async () => {
+        test("canGenerate=true con admin devuelve lista vacía", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs?canGenerate=true",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(response.body.programs, []);
+        });
+
+        test("canValidate=true con admin devuelve lista vacía", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs?canValidate=true",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(response.body.programs, []);
+        });
+
+        test("canGenerate=false con admin devuelve los 3 programas", async () => {
             const response = await request(
                 "GET",
                 "/api/programs?canGenerate=false",
@@ -342,7 +363,18 @@ describe("API de rutinas por programa", () => {
             );
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(response.body.programs, []);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+        });
+
+        test("canValidate=false con admin devuelve los 3 programas", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs?canValidate=false",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
         });
 
         test("incluye routineCount y enrolledClientsCount correctos", async () => {
@@ -373,6 +405,28 @@ describe("API de rutinas por programa", () => {
                     `enrolledClientsCount del programa ${programIdText}`,
                 );
             }
+        });
+
+        test("cada programa incluye los campos del contrato", async () => {
+            const response = await request("GET", "/api/programs", {
+                token: sessions.admin,
+            });
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+
+            const program = findProgram(response, 1);
+            assert.equal(program.name, "Hipertrofia inicial");
+            assert.equal(
+                program.objective,
+                "Aumentar fuerza y masa muscular con progresión gradual",
+            );
+            assert.equal(typeof program.description, "string");
+            assert.equal(program.description.length > 0, true);
+            assert.equal(program.active, true);
+            assert.equal(typeof program.routineCount, "number");
+            assert.equal(typeof program.enrolledClientsCount, "number");
+            assert.equal(program.attends, false);
+            assert.equal(program.permissions, undefined);
         });
 
         test("incluye metadatos de paginación", async () => {

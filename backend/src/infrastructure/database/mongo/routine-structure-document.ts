@@ -7,7 +7,6 @@
 // ejercicios, otros bloques, o ambos.
 
 export type BlockTypeDocument = 'calentamiento' | 'circuito' | 'serie' | 'descanso';
-export type IntensityDocument = 'bajo' | 'medio' | 'alto';
 
 export interface IExerciseDocument {
     id_ejercicio: number;
@@ -15,7 +14,6 @@ export interface IExerciseDocument {
     series: number | null;
     repeticiones: number | null;
     tiempo: number | null;
-    nivel_intensidad: IntensityDocument;
 }
 
 export interface IBlockDocument {
