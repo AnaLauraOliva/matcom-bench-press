@@ -17,13 +17,12 @@ export class ListProgramsInteractor implements IListProgramsInputBoundary {
         request: IListProgramsRequest,
         output: IListProgramsOutputBoundary,
     ): Promise<void> {
-        if (!this.policy.canConsult(request.actor.role)) {
+        if (!this.policy.canView(request.actor.role)) {
             output.presentFailure(new ProgramAccessDeniedError());
             return;
         }
-        const scope = this.policy.scopeFor(request.actor);
-        const result = await this.programs.findManyByScope(
-            scope,
+        const result = await this.programs.findMany(
+            request.actor,
             request.filters,
             { page: request.page, limit: request.limit },
         );

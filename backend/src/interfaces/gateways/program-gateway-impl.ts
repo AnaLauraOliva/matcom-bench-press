@@ -5,22 +5,33 @@ import {
     IProgramPagination,
     IProgramWithAccess,
 } from "../../application/gateways/program-gateway.js";
-import {
-    ITrainingProgram,
-    ITrainingProgramPermission,
-} from "../../domain/entities/training-program.js";
+import { ITrainingProgram } from "../../domain/entities/training-program.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
-import {
-    ProgramAccessScope,
-} from "../../domain/policies/program-access-policy.js";
 import {
     IProgramDataSource,
     IProgramRecord,
 } from "../data-sources/program-data-source.js";
 
+// Solo los entrenadores y jefes de sala "atienden" un programa: es verdadero
+// cuando están en la tabla de permiso de generación o en la de validación.
+// El admin y el cliente siempre reciben false.
+export function attends(actor: IUserActor, record: IProgramRecord): boolean {
+    switch (actor.role) {
+        case "TRAINER":
+        case "HEAD_TRAINER":
+            return (
+                record.hasGenerationPermission ||
+                record.hasValidationPermission
+            );
+        case "ADMIN":
+        case "CLIENT":
+            return false;
+    }
+}
+
 export function toTrainingProgram(
     record: IProgramRecord,
-    permissions: ITrainingProgramPermission,
+    programAttends: boolean,
 ): ITrainingProgram {
     return {
         programId: record.idProgram,
@@ -30,69 +41,25 @@ export function toTrainingProgram(
         active: record.active,
         routineCount: record.routineCount,
         enrolledClientsCount: record.enrolledClientsCount,
-        permissions: permissions,
+        attends: programAttends,
     };
 }
 
-export function permissionsForScope(
-    scope: ProgramAccessScope,
-    record: IProgramRecord,
-): ITrainingProgramPermission {
-    switch (scope.kind) {
-        case "all":
-            return {
-                canGenerate: true,
-                canValidate: true,
-            };
-        case "generation":
-            return {
-                canGenerate: true,
-                canValidate: record.hasValidationPermission,
-            };
-        case "any":
-            return {
-                canGenerate: record.hasGenerationPermission,
-                canValidate: record.hasValidationPermission,
-            };
-        case "none":
-            return {
-                canGenerate: false,
-                canValidate: false,
-            };
-    }
-}
-function permissionsForActor(
-    actor: IUserActor,
-    record: IProgramRecord,
-): ITrainingProgramPermission {
-    switch (actor.role) {
-        case "ADMIN":
-            return { canGenerate: true, canValidate: true };
-        case "TRAINER":
-        case "HEAD_TRAINER":
-            return {
-                canGenerate: record.hasGenerationPermission,
-                canValidate: record.hasValidationPermission,
-            };
-        case "CLIENT":
-            return { canGenerate: false, canValidate: false };
-    }
-}
 export class ProgramGatewayImpl implements IProgramGateway {
     constructor(private readonly dataSource: IProgramDataSource) {}
-    async findManyByScope(
-        scope: ProgramAccessScope,
+    async findMany(
+        actor: IUserActor,
         filters: IProgramFilters,
         pagination: IProgramPagination,
     ): Promise<IProgramPage> {
-        const result = await this.dataSource.findManyByScope(
-            scope,
+        const result = await this.dataSource.findMany(
+            actor,
             filters,
             pagination,
         );
         return {
             programs: result.records.map((record) =>
-                toTrainingProgram(record, permissionsForScope(scope, record)),
+                toTrainingProgram(record, attends(actor, record)),
             ),
             total: result.total,
         };
@@ -102,14 +69,14 @@ export class ProgramGatewayImpl implements IProgramGateway {
         programId: number,
     ): Promise<IProgramWithAccess | null> {
         const record = await this.dataSource.findByIdWithAccess(
-            programId,
             actor,
+            programId,
         );
         return record
             ? {
                   program: toTrainingProgram(
                       record,
-                      permissionsForActor(actor, record),
+                      attends(actor, record),
                   ),
                   facts: {
                       hasGenerationPermission: record.hasGenerationPermission,

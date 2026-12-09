@@ -3,7 +3,6 @@ import {
     IProgramPagination,
 } from "../../application/gateways/program-gateway.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
-import { ProgramAccessScope } from "../../domain/policies/program-access-policy.js";
 
 export interface IProgramRecord {
     readonly idProgram: number;
@@ -23,13 +22,13 @@ export interface IProgramRecordPage {
 }
 
 export interface IProgramDataSource {
-    findManyByScope(
-        scope: ProgramAccessScope,
+    findMany(
+        actor: IUserActor,
         filters: IProgramFilters,
         pagination: IProgramPagination,
     ): Promise<IProgramRecordPage>;
     findByIdWithAccess(
-        idProgram: number,
         actor: IUserActor,
+        programId: number,
     ): Promise<IProgramRecord | null>;
 }

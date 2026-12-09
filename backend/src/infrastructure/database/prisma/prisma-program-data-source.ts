@@ -3,7 +3,6 @@ import {
     IProgramPagination,
 } from "../../../application/gateways/program-gateway.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
-import { ProgramAccessScope } from "../../../domain/policies/program-access-policy.js";
 import {
     IProgramDataSource,
     IProgramRecord,
@@ -34,16 +33,26 @@ const programListSelectBase = (actorId: number) =>
         },
         validateRoutinePermission: {
             where: {
-                idHeadTrainer: actorId,
+                idTrainer: actorId,
             },
             select: {
-                idHeadTrainer: true,
+                idTrainer: true,
             },
         },
     }) satisfies Prisma.TrainingProgramSelect;
 
+// El admin y el cliente no existen en Puede_Generar_Rutina ni en
+// Puede_Validar_Rutina, así que se usa -1 para dejar ambos arreglos vacíos.
+function actorTrainerId(actor: IUserActor): number {
+    return actor.role === "TRAINER" || actor.role === "HEAD_TRAINER"
+        ? actor.idUser
+        : -1;
+}
+
+// Todos los usuarios ven todos los programas. Los filtros de permiso se
+// resuelven contra las tablas reales de permisos del actor.
 function programWhere(
-    scope: ProgramAccessScope,
+    actor: IUserActor,
     filters: IProgramFilters,
 ): Prisma.TrainingProgramWhereInput {
     const conditions: Prisma.TrainingProgramWhereInput[] = [];
@@ -70,86 +79,48 @@ function programWhere(
         conditions.push({ active: filters.active });
     }
 
-    switch (scope.kind) {
-        case "all":
-            //ADMIN: solo puede suceder que el filtro contradiga el permiso real del rol
-            if (
-                filters.canGenerate === false ||
-                filters.canValidate === false
-            ) {
-                conditions.push({ idProgram: { lt: 0 } });
-            }
-            break;
-        case "generation":
+    if (actor.role === "ADMIN") {
+        // El admin no tiene ninguno de los dos permisos en todos los programas: pedir que
+        // los tenga es imposible.
+        if (filters.canGenerate === true || filters.canValidate === true) {
+            conditions.push({ idProgram: { lt: 0 } });
+        }
+    } else if (actor.role === "CLIENT") {
+        // El cliente no tiene ninguno de los dos permisos.
+        if (filters.canGenerate === true || filters.canValidate === true) {
+            conditions.push({ idProgram: { lt: 0 } });
+        }
+    } else {
+        // TRAINER y HEAD_TRAINER: ambos roles pueden aparecer tanto en la
+        // tabla de generación como en la de validación.
+        if (filters.canGenerate === true) {
             conditions.push({
                 generateRoutinePermission: {
-                    some: { idTrainer: scope.idTrainer },
+                    some: { idTrainer: actor.idUser },
                 },
             });
-            if (filters.canGenerate === false) {
-                conditions.push({ idProgram: { lt: 0 } });
-            }
-            if (filters.canValidate === true) {
-                conditions.push({
-                    validateRoutinePermission: {
-                        some: { idHeadTrainer: scope.idTrainer },
-                    },
-                });
-            } else if (filters.canValidate === false) {
-                conditions.push({
-                    validateRoutinePermission: {
-                        none: { idHeadTrainer: scope.idTrainer },
-                    },
-                });
-            }
-            break;
-        case "any":
-            // El scope ya exige generar o validar
+        } else if (filters.canGenerate === false) {
             conditions.push({
-                OR: [
-                    {
-                        generateRoutinePermission: {
-                            some: { idTrainer: scope.idTrainer },
-                        },
-                    },
-                    {
-                        validateRoutinePermission: {
-                            some: { idHeadTrainer: scope.idTrainer },
-                        },
-                    },
-                ],
+                generateRoutinePermission: {
+                    none: { idTrainer: actor.idUser },
+                },
             });
-            if (filters.canGenerate === true) {
-                conditions.push({
-                    generateRoutinePermission: {
-                        some: { idTrainer: scope.idTrainer },
-                    },
-                });
-            } else if (filters.canGenerate === false) {
-                conditions.push({
-                    generateRoutinePermission: {
-                        none: { idTrainer: scope.idTrainer },
-                    },
-                });
-            }
-            if (filters.canValidate === true) {
-                conditions.push({
-                    validateRoutinePermission: {
-                        some: { idHeadTrainer: scope.idTrainer },
-                    },
-                });
-            } else if (filters.canValidate === false) {
-                conditions.push({
-                    validateRoutinePermission: {
-                        none: { idHeadTrainer: scope.idTrainer },
-                    },
-                });
-            }
-            break;
-        case "none":
-            conditions.push({ idProgram: { lt: 0 } });
-            break;
+        }
+        if (filters.canValidate === true) {
+            conditions.push({
+                validateRoutinePermission: {
+                    some: { idTrainer: actor.idUser },
+                },
+            });
+        } else if (filters.canValidate === false) {
+            conditions.push({
+                validateRoutinePermission: {
+                    none: { idTrainer: actor.idUser },
+                },
+            });
+        }
     }
+
     return conditions.length === 0 ? {} : { AND: conditions };
 }
 
@@ -164,25 +135,25 @@ function toProgramRecord(
         objective: row.objective,
         description: row.description,
         active: row.active,
-        routineCount: row._count.routineBelongPrograms, // cantidad de rutinas por programa
-        enrolledClientsCount: row._count.programEnrollments, // cantidad de clientes inscritos al programa
+        routineCount: row._count.routineBelongPrograms,
+        enrolledClientsCount: row._count.programEnrollments,
         hasGenerationPermission: row.generateRoutinePermission.length > 0,
         hasValidationPermission: row.validateRoutinePermission.length > 0,
     };
 }
+
 export class PrismaProgramDataSource implements IProgramDataSource {
     constructor(private readonly prisma: PrismaClient) {}
-    async findManyByScope(
-        scope: ProgramAccessScope,
+    async findMany(
+        actor: IUserActor,
         filters: IProgramFilters,
         { page, limit }: IProgramPagination,
     ): Promise<IProgramRecordPage> {
-        const actorId = "idTrainer" in scope ? scope.idTrainer : -1;
-        const where = programWhere(scope, filters);
+        const where = programWhere(actor, filters);
         const [rows, total] = await Promise.all([
             this.prisma.trainingProgram.findMany({
                 where,
-                select: programListSelectBase(actorId),
+                select: programListSelectBase(actorTrainerId(actor)),
                 orderBy: [{ active: "desc" }, { name: "asc" }],
                 skip: (page - 1) * limit,
                 take: limit,
@@ -195,13 +166,13 @@ export class PrismaProgramDataSource implements IProgramDataSource {
         };
     }
     async findByIdWithAccess(
-        idProgram: number,
         actor: IUserActor,
+        idProgram: number,
     ): Promise<IProgramRecord | null> {
         const row = await this.prisma.trainingProgram.findUnique({
-            where: {idProgram},
-            select: programListSelectBase(actor.idUser),
+            where: { idProgram },
+            select: programListSelectBase(actorTrainerId(actor)),
         });
-        return row? toProgramRecord(row) : null;
+        return row ? toProgramRecord(row) : null;
     }
 }
