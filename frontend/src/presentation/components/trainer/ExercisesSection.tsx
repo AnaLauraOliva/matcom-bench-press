@@ -1,11 +1,12 @@
-
 import { useMemo, useState, type FormEvent } from 'react'
 import { BookOpen, Plus, X } from 'lucide-react'
 
 import CustomSelect from '../common/CustomSelect'
+import { INTENSITY_LEVELS } from '../../../domain/entities/Exercise'
 import type {
   CreateExerciseInput,
   Exercise,
+  IntensityLevel,
   MuscleGroup,
 } from '../../../domain/entities/Exercise'
 
@@ -27,7 +28,8 @@ function ExercisesSection({
   const [searchTerm, setSearchTerm] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [name, setName] = useState('')
-  const [type, setType] = useState<Exercise['type']>('Fuerza')
+  const [type, setType] = useState<Exercise['types'][number]>('Fuerza')
+  const [intensity, setIntensity] = useState<IntensityLevel>('Bajo')
   const [description, setDescription] = useState('')
   const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([])
   const [isSaving, setIsSaving] = useState(false)
@@ -41,7 +43,7 @@ function ExercisesSection({
     if (!normalizedSearch) return exercises
 
     return exercises.filter((exercise) =>
-      `${exercise.name} ${exercise.muscleGroups.map((group) => group.name).join(' ')} ${exercise.type}`
+      `${exercise.name} ${exercise.muscleGroups.map((group) => group.name).join(' ')} ${exercise.types.join(' ')}`
         .toLocaleLowerCase()
         .includes(normalizedSearch),
     )
@@ -68,12 +70,14 @@ function ExercisesSection({
       await onAddExercise({
         name: trimmedName,
         description,
-        type,
+        types: [type],
+        intensity,
         muscleGroupIds: selectedGroupIds,
       })
       setName('')
       setDescription('')
       setType('Fuerza')
+      setIntensity('Bajo')
       setSelectedGroupIds([])
       setShowForm(false)
     } catch {
@@ -116,7 +120,7 @@ function ExercisesSection({
         <form onSubmit={handleSubmit} className="mb-6 grid gap-y-4 gap-x-4 rounded-xl border border-[#dce8e7] bg-[#f8fbfa] p-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-[#52716d] sm:col-span-2">
             Nombre del ejercicio
-            <input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Press de banca" className="mt-2 w-full rounded-lg border border-[#dce8e7] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#00a699]" />
+            <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Press de banca" className="mt-2 w-full rounded-lg border border-[#dce8e7] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#00a699]" />
           </label>
 
           <label className="text-xs font-semibold text-[#52716d] sm:col-span-2">
@@ -137,7 +141,7 @@ function ExercisesSection({
             </span>
           </label>
 
-          <label className="text-xs font-semibold text-[#52716d] sm:col-span-2">
+          <label className="text-xs font-semibold text-[#52716d]">
             Tipo de ejercicio
 
             <div className="mt-2">
@@ -149,7 +153,20 @@ function ExercisesSection({
                   { value: 'Flexibilidad', label: 'Flexibilidad' },
                 ]}
                 placeholder="Selecciona un tipo"
-                onChange={(value) => setType(value as Exercise['type'])}
+                onChange={(value) => setType(value as Exercise['types'][number])}
+              />
+            </div>
+          </label>
+
+          <label className="text-xs font-semibold text-[#52716d]">
+            Intensidad
+
+            <div className="mt-2">
+              <CustomSelect
+                value={intensity}
+                options={INTENSITY_LEVELS.map((level) => ({ value: level, label: level }))}
+                placeholder="Selecciona una intensidad"
+                onChange={(value) => setIntensity(value as IntensityLevel)}
               />
             </div>
           </label>
@@ -194,8 +211,9 @@ function ExercisesSection({
               <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
                 <th className="px-3 py-3 font-bold">Ejercicio</th>
                 <th className="px-3 py-3 font-bold">Descripción</th>
+                <th className="px-3 py-3 font-bold">Intensidad</th>
                 <th className="px-3 py-3 font-bold">Grupos musculares</th>
-                <th className="px-3 py-3 font-bold">Tipo</th>
+                <th className="px-3 py-3 font-bold">Tipos</th>
               </tr>
             </thead>
             <tbody>
@@ -212,12 +230,13 @@ function ExercisesSection({
                       Leer descripción
                     </button>
                   </td>
+                  <td className="px-3 py-4 text-[#718783]">{exercise.intensity}</td>
                   <td className="px-3 py-4 text-[#718783]">
                     <div className="flex flex-wrap gap-1.5">
                       {exercise.muscleGroups.map((group) => <span key={group.id} className="rounded-full bg-[#edf7f5] px-2.5 py-1 text-xs text-[#39716b]">{group.name}</span>)}
                     </div>
                   </td>
-                  <td className="px-3 py-4 text-[#718783]">{exercise.type}</td>
+                  <td className="px-3 py-4 text-[#718783]">{exercise.types.join(' · ')}</td>
                 </tr>
               ))}
             </tbody>

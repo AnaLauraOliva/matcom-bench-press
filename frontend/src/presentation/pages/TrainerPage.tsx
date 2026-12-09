@@ -182,11 +182,11 @@ function TrainerPage() {
 
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-            {section != "exercises" && section != "generate" ? (
-              <WorkInProgressNotice />
-            ) : (
-              <BackendIntegrationNotice />
-            )}
+
+            {section != "exercises" && section != "generate" && <WorkInProgressNotice />}
+            
+            {section == "generate" && <BackendIntegrationNotice /> }
+
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
             </p>

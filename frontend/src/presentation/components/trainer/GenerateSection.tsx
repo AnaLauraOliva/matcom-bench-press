@@ -52,7 +52,7 @@ function GenerateSection({
     const term = searchTerm.trim().toLocaleLowerCase()
     if (!term) return exercises
     return exercises.filter((exercise) =>
-      `${exercise.name} ${exercise.type} ${exercise.muscleGroups.map((group) => group.name).join(' ')}`
+      `${exercise.name} ${exercise.types.join(' ')} ${exercise.muscleGroups.map((group) => group.name).join(' ')}`
         .toLocaleLowerCase()
         .includes(term),
     )
@@ -73,18 +73,6 @@ function GenerateSection({
         ? current.filter((item) => item.id !== exerciseId)
         : [...current, exercise],
     )
-  }
-
-  const setExerciseIntensity = (exerciseId: number, level: IntensityLevel) => {
-    const exercise = exercises.find((item) => item.id === exerciseId)
-    if (!exercise) return
-    setSelectedExercises((current) => {
-      const existing = current.find((item) => item.id === exerciseId)
-      if (existing) {
-        return current.map((item) => (item.id === exerciseId ? { ...item, intensity: level } : item))
-      }
-      return [...current, { ...exercise, intensity: level }]
-    })
   }
 
   const toggleMuscleGroup = (groupId: number) => {
@@ -254,7 +242,6 @@ function GenerateSection({
         <div className={`mt-4 space-y-3 rounded-xl border border-[#dce8e7] bg-white p-3 ${filteredExercises.length > 5 ? 'max-h-100 overflow-y-auto' : ''}`}>
           {filteredExercises.map((exercise) => {
             const selected = selectedExercises.some((item) => item.id === exercise.id)
-            const selectedIntensity = selectedExercises.find((item) => item.id === exercise.id)?.intensity ?? exercise.intensity
             return (
               <label
                 key={exercise.id}
@@ -262,15 +249,10 @@ function GenerateSection({
               >
                 <input type="checkbox" checked={selected} onChange={() => toggleExercise(exercise.id)} className="size-4 accent-[#008d82]" />
                 <span className="flex-1">{exercise.name}</span>
-                <span className="text-xs text-[#718783]">{exercise.type}</span>
-                <div className="w-45">
-                  <CustomSelect
-                    value={selectedIntensity}
-                    options={INTENSITY_LEVELS.map((level) => ({ value: level, label: level }))}
-                    placeholder="Intensidad"
-                    onChange={(value) => setExerciseIntensity(exercise.id, value as IntensityLevel)}
-                  />
-                </div>
+                <span className="rounded-full bg-[#edf7f5] px-2 py-0.5 text-xs font-semibold text-[#39716b]">
+                  {exercise.intensity}
+                </span>
+                <span className="text-xs text-[#718783]">{exercise.types.join(' · ')}</span>
               </label>
             )
           })}

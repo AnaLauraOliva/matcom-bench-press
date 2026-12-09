@@ -3,7 +3,7 @@ import type { RoutineBlockKind } from '../../domain/entities/GeneratedRoutine'
 
 /** Grupo muscular del API de backend. */
 export type ApiMuscleGroup = {
-  idGroup: number
+  id: number
   name: string
 }
 
@@ -15,12 +15,23 @@ export type ApiIntensityLevel = 'BAJA' | 'MEDIA' | 'ALTA'
 
 /** Ejercicio del banco del API de backend. */
 export type ApiExercise = {
-  idExercise: number
+  id: number
   name: string
   description: string
-  type: ApiExerciseType
   intensity: ApiIntensityLevel
-  muscleGroups: ApiMuscleGroup[]
+  types: ApiExerciseType[]
+  muscleGroupIds: number[]
+  date: string
+  creatorId: number
+}
+
+/** Página de ejercicios devuelta por GET /exercises. */
+export type ApiExercisePage = {
+  items: ApiExercise[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
 }
 
 /** Bloque estructural del API de backend. */
@@ -57,17 +68,27 @@ const intensityFromApi: Record<ApiIntensityLevel, IntensityLevel> = {
 }
 
 export function mapMuscleGroup(group: ApiMuscleGroup): MuscleGroup {
-  return { id: group.idGroup, name: group.name }
+  return { id: group.id, name: group.name }
 }
 
-/** Convierte un ejercicio del API a la entidad del dominio. */
-export function mapExercise(exercise: ApiExercise): Exercise {
+/**
+ * Convierte un ejercicio del API a la entidad del dominio.
+ *
+ * El listado del backend solo devuelve `muscleGroupIds`, por lo que el catálogo
+ * de grupos musculares se recibe aparte para resolver los nombres.
+ */
+export function mapExercise(exercise: ApiExercise, groups: MuscleGroup[] = []): Exercise {
+  const groupsById = new Map(groups.map((group) => [group.id, group]))
+
   return {
-    id: exercise.idExercise,
+    id: exercise.id,
     name: exercise.name,
     description: exercise.description,
-    type: typeFromApi[exercise.type],
+    types: exercise.types.map((type) => typeFromApi[type]),
     intensity: intensityFromApi[exercise.intensity],
-    muscleGroups: exercise.muscleGroups.map(mapMuscleGroup),
+    muscleGroups: exercise.muscleGroupIds.flatMap((id) => {
+      const group = groupsById.get(id)
+      return group ? [group] : []
+    }),
   }
 }

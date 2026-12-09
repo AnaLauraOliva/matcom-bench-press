@@ -45,7 +45,7 @@ export class MockGenerateRoutine implements GenerateRoutinePort {
     // Distribuye la cantidad total respetando la proporción por tipo.
     for (const type of EXERCISE_TYPES) {
       const share = Math.round(count * proportions[type])
-      for (const exercise of request.exercises.filter((item) => item.type === type)) {
+      for (const exercise of request.exercises.filter((item) => item.types.includes(type))) {
         if (selected.length >= share) break
         add(exercise)
       }

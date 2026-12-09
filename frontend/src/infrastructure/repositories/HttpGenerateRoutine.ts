@@ -46,7 +46,7 @@ export class HttpGenerateRoutine implements GenerateRoutinePort {
 
     return {
       ...routine,
-      exercises: routine.exercises.map(mapExercise),
+      exercises: routine.exercises.map((exercise) => mapExercise(exercise)),
       blocks: routine.blocks.map((block) => ({
         kind: block.kind,
         title: block.title,
