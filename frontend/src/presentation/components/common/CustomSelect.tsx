@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 
-// Define la estructura de cada opción del selector.
+/** Opción seleccionable del selector personalizado. */
 export type SelectOption = {
   value: string
   label: string
 }
 
-// Propiedades que recibe el componente.
+/** Propiedades del selector: controlado, como un `<select>` nativo. */
 type CustomSelectProps = {
   value: string
   options: SelectOption[]
@@ -17,6 +17,12 @@ type CustomSelectProps = {
   disabled?: boolean
 }
 
+/**
+ * Selector accesible con listbox propia.
+ *
+ * Reemplaza al `<select>` nativo para respetar el diseño visual. Soporta ratón
+ * y teclado (flechas, Enter, Home, End y Escape) y se cierra al pulsar fuera.
+ */
 function CustomSelect({
   value,
   options,

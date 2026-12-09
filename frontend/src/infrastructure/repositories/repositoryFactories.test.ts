@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { createAuthRepository } from './authRepositoryFactory'
+import { createLocationRepository } from './locationRepositoryFactory'
+import { createExerciseRepository } from './exerciseRepositoryFactory'
+import { createGenerateRoutinePort } from './generateRoutineFactory'
+
+import { HttpAuthRepository } from './HttpAuthRepository'
+import { MockAuthRepository } from './MockAuthRepository'
+import { HttpLocationRepository } from './HttpLocationRepository'
+import { MockLocationRepository } from './MockLocationRepository'
+import { HttpExerciseRepository } from './HttpExerciseRepository'
+import { MockExerciseRepository } from './MockExerciseRepository'
+import { HttpGenerateRoutine } from './HttpGenerateRoutine'
+import { MockGenerateRoutine } from './MockGenerateRoutine'
+
+// `stubEnv` modifica `import.meta.env` durante la prueba; se restaura aquí.
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+// Comprueba el interruptor de mocks en todas las factories de repositorio.
+describe.each([
+  ['auth', createAuthRepository, MockAuthRepository, HttpAuthRepository],
+  [
+    'locations',
+    createLocationRepository,
+    MockLocationRepository,
+    HttpLocationRepository,
+  ],
+  [
+    'exercises',
+    createExerciseRepository,
+    MockExerciseRepository,
+    HttpExerciseRepository,
+  ],
+  [
+    'generate routine',
+    createGenerateRoutinePort,
+    MockGenerateRoutine,
+    HttpGenerateRoutine,
+  ],
+] as const)(
+  'factory de %s',
+  (_name, create, MockAdapter, HttpAdapter) => {
+    it('usa el mock cuando VITE_USE_MOCK es true', () => {
+      vi.stubEnv('VITE_USE_MOCK', 'true')
+
+      expect(create()).toBeInstanceOf(MockAdapter)
+    })
+
+    it('usa HTTP cuando VITE_USE_MOCK es false o no vale true', () => {
+      vi.stubEnv('VITE_USE_MOCK', 'false')
+      expect(create()).toBeInstanceOf(HttpAdapter)
+
+      vi.stubEnv('VITE_USE_MOCK', '')
+      expect(create()).toBeInstanceOf(HttpAdapter)
+    })
+  },
+)

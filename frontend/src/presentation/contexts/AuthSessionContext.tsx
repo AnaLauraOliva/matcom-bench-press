@@ -9,6 +9,7 @@ import {
 
 type AuthSessionProviderProps = {
   children: ReactNode
+  /** Persistencia de la sesión; permite sustituir localStorage en pruebas. */
   sessionRepository: SessionRepository
 }
 
@@ -19,7 +20,8 @@ export function AuthSessionProvider({
   children,
   sessionRepository,
 }: AuthSessionProviderProps) {
-  // Recuperamos la sesión al iniciar la aplicación.
+  // Recuperamos la sesión al iniciar la aplicación; se hace en el inicializador
+  // perezoso para leer localStorage una sola vez.
   const [session, setCurrentSession] = useState<AuthSession | null>(
     () => sessionRepository.getSession(),
   )

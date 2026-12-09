@@ -14,6 +14,7 @@ import { APP_PATHS } from './paths'
 import type { ReactNode } from 'react'
 
 type AppRouterProps = {
+  /** Página pública que se renderiza en la raíz. */
   homePage: ReactNode
 }
 

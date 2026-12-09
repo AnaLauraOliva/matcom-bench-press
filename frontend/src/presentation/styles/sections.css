@@ -1,6 +1,10 @@
-/* Secciones principales de la landing page */
+/*
+ * Secciones de la landing: hero, funcionalidades, CTA e invitación a
+ * entrenadores. La cabecera del sitio y las utilidades viven en layout.css.
+ */
 
 
+/* Rejilla de dos columnas: texto y tarjeta ilustrativa del panel. */
 .hero {
 position: relative;
   display: grid;
@@ -323,50 +327,7 @@ display: flex;
 }
 
 
-.floating-note {
-position: absolute;
-  right: -10px;
-  bottom: 21px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 14px 17px;
-  background: white;
-  border: 1px solid #e5eeed;
-  border-radius: 15px;
-  box-shadow: 0 12px 35px rgb(0 76 76 / 12%);
-}
-
-
-.floating-note-icon {
-display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  color: var(--accent);
-  background: #e7f5f3;
-  border-radius: 11px;
-}
-
-
-.floating-note > span:last-child {
-display: grid;
-  gap: 4px;
-}
-
-
-.floating-note strong {
-font-size: 0.79rem;
-}
-
-
-.floating-note small {
-color: var(--muted);
-  font-size: 0.7rem;
-}
-
-
+/* Tarjetas de funcionalidades en tres columnas; pasan a una en móvil. */
 .features-section {
 padding: 83px 24px 91px;
   background: white;
@@ -466,7 +427,11 @@ display: inline-flex;
 }
 
 
-/* Invitación a postularse como entrenador */
+/*
+ * Invitación a postularse como entrenador: sección secundaria tras la
+ * conversión de clientes. Usa grid con áreas y container query para apilarse
+ * según su propio ancho, no según la ventana.
+ */
 .trainer-section {
 width: min(1180px, calc(100% - 48px));
   margin: 0 auto 72px;
@@ -568,6 +533,7 @@ max-width: 620px;
 }
 
 
+/* Ajustes progresivos para tablet y móvil. */
 @media (max-width: 1000px) {
 .hero {
 grid-template-columns: 1fr 0.9fr;
@@ -582,9 +548,6 @@ min-height: 410px;
 }
 .dashboard-card {
 padding: 21px;
-}
-.floating-note {
-right: -3px;
 }
 }
 
@@ -609,10 +572,6 @@ min-height: 450px;
 }
 .dashboard-card {
 width: min(100%, 440px);
-}
-.floating-note {
-right: max(0px, calc((100% - 420px) / 2));
-    bottom: 0;
 }
 .features-section {
 padding: 68px 24px;
@@ -701,9 +660,5 @@ font-size: 0.75rem;
 }
 .mini-copy span {
 font-size: 0.66rem;
-}
-.floating-note {
-right: 0;
-    padding: 11px;
 }
 }

@@ -6,6 +6,12 @@ import NumberField from '../common/NumberField'
 import type { Location } from '../../../domain/entities/Location'
 import type { AuthForm, AuthMode } from '../../types/auth'
 
+/**
+ * Propiedades del modal de autenticación.
+ *
+ * El componente es controlado: el formulario, los mensajes y el envío viven en
+ * `useAuth`; aquí solo se renderizan y se emiten los cambios.
+ */
 type AuthModalProps = {
   mode: AuthMode
   form: AuthForm
@@ -23,6 +29,13 @@ type AuthModalProps = {
   onContinueLater: () => void
 }
 
+/**
+ * Modal de inicio de sesión, registro y confirmación de alta.
+ *
+ * La misma vista sirve a los dos modos; `mode` decide qué campos mostrar.
+ * Cuando `registrationCompleted` es verdadero, el formulario se sustituye por
+ * la pantalla de éxito con el acceso al panel.
+ */
 function AuthModal({
   mode,
   form,
@@ -40,9 +53,11 @@ function AuthModal({
   onContinueLater,
 }: AuthModalProps) {
   const isRegister = mode === 'register'
+  // Estado local: la visibilidad de la contraseña es puramente visual.
   const [showPassword, setShowPassword] = useState(false)
 
   return (
+    // Cierra solo al pulsar el fondo, no al arrastrar desde el contenido.
     <div
       className="modal-backdrop"
       onMouseDown={(event) => {
@@ -188,6 +203,7 @@ function AuthModal({
 
                   <label>
                     Sede del gimnasio
+                    {/* Sin sedes disponibles el selector queda bloqueado. */}
                     <CustomSelect
                       value={form.idLocation}
                       placeholder={
@@ -306,6 +322,8 @@ function AuthModal({
             </p>
 
             {isRegister && (
+              // La postulación de entrenadores se hace por correo, no con este
+              // formulario; por eso solo se muestra al registrarse como cliente.
               <div className="trainer-invitation">
                 <span className="section-label">
                   ¿QUIERES POSTULARTE COMO ENTRENADOR?

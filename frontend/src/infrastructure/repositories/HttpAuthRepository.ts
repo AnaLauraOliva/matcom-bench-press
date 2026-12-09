@@ -9,6 +9,7 @@ import type {
   RegisterResponse,
 } from '../../application/dtos/auth'
 
+/** Adaptador que consume los endpoints de autenticación del backend. */
 export class HttpAuthRepository implements AuthRepository {
   async login(data: LoginData): Promise<LoginResponse> {
     const response = await apiClient.post('/auth/login', data)

@@ -1,7 +1,10 @@
-/* Variables, estilos base y elementos compartidos */
+/*
+ * Estilos globales: variables de color, botones compartidos y preferencias
+ * del sistema.
+ */
 
 
-/* Variables globales del sistema de diseño */
+/* Paleta y superficies del proyecto, usadas por todas las secciones. */
 :root {
 --primary: #004c4c;
   --accent: #00a699;
@@ -13,7 +16,7 @@
 }
 
 
-/* Contenedor principal de la aplicación */
+/* Envoltorio de la página: altura completa y sin desbordes laterales. */
 .app {
 min-height: 100vh;
   overflow: hidden;
@@ -21,6 +24,10 @@ min-height: 100vh;
 }
 
 
+/*
+ * Botones compartidos. Las variantes (`button-primary`, `button-outline`,
+ * `button-light`) cambian colores; tamaño, transición y foco viven aquí.
+ */
 .button {
 display: inline-flex;
   align-items: center;
@@ -46,6 +53,7 @@ transform: translateY(-2px);
 }
 
 
+/* Anillo de foco compartido por los enlaces y botones más importantes. */
 .button:focus-visible,
 .navigation a:focus-visible,
 .text-link:focus-visible,
@@ -111,12 +119,12 @@ font-size: 0.65rem;
 }
 
 
+/* En pantallas muy estrechas, las acciones del hero ocupan todo el ancho. */
 @media (max-width: 420px) {
 .hero-actions .button {
 width: 100%;
 }
 }
-
 
 @media (prefers-reduced-motion: reduce) {
 *,

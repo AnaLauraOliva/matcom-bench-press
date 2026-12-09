@@ -1,5 +1,7 @@
-/* Modal y controles de autenticación */
-
+/*
+ * Estilos del modal de autenticación, sus campos personalizados y los mensajes
+ * de estado. Depende de las variables de color definidas en global.css.
+ */
 
 .modal-backdrop {
 position: fixed;
@@ -93,6 +95,7 @@ display: grid;
 }
 
 
+/* Estilo base de los campos; los controles propios lo anulan más abajo. */
 .auth-form input,
 .auth-form select {
 width: 100%;
@@ -273,15 +276,6 @@ text-decoration: underline;
 }
 
 
-.auth-note {
-margin: 19px 0 0;
-  color: #879b98;
-  text-align: center;
-  font-size: 0.72rem;
-  line-height: 1.5;
-}
-
-
 @media (max-width: 420px) {
 .auth-modal {
 padding: 28px 22px;
@@ -292,7 +286,7 @@ padding: 12px;
 }
 
 
-/* Selector personalizado de género */
+/* Selector propio que sustituye al `<select>` nativo (CustomSelect.tsx). */
 .custom-select {
 position: relative;
   width: 100%;
@@ -444,6 +438,11 @@ border-color: var(--accent);
 }
 
 
+/*
+ * Especificidad deliberada: `.auth-form input` (0,1,1) también alcanza al input
+ * interno; con `.number-control .number-input` (0,2,0) se anulan su borde,
+ * fondo y radio para que solo se vea el contenedor.
+ */
 .number-control .number-input {
 flex: 1;
   width: 0;
@@ -520,7 +519,6 @@ color: #a9bfbc;
   background: #f4f8f7;
   cursor: not-allowed;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
 .custom-select-chevron,
