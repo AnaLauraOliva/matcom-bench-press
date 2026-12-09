@@ -245,6 +245,46 @@ export const openApiDocument = {
                     name: { type: "string" },
                 },
             },
+            LocationWithClients: {
+                type: "object",
+                required: ["idLocation", "name", "address", "clientsCount"],
+                properties: {
+                    idLocation: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    address: { type: "string" },
+                    clientsCount: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad de clientes asociados a la sede.",
+                    },
+                },
+            },
+            LocationResponse: {
+                type: "object",
+                required: ["location"],
+                properties: {
+                    location: {
+                        $ref: "#/components/schemas/LocationWithClients",
+                    },
+                },
+            },
+            LocationsPageResponse: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: {
+                    items: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/LocationWithClients",
+                        },
+                    },
+                    page: { type: "integer", minimum: 1 },
+                    limit: { type: "integer", minimum: 1 },
+                    total: { type: "integer", minimum: 0 },
+                    totalPages: { type: "integer", minimum: 0 },
+                },
+            },
             UserSummary: {
                 type: "object",
                 required: [

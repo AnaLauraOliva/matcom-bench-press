@@ -78,7 +78,7 @@ export async function createContainer() {
                 passwordHasher,
                 sessions,
             }),
-            ...createLocationControllers({ locationGateway }),
+            ...createLocationControllers({ locationGateway, sessions }),
             ...createRoutineControllers({
                 routines: routineGateway,
                 routineStructures: routineStructureGateway,

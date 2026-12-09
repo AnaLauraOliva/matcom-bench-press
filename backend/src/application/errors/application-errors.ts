@@ -55,13 +55,6 @@ export class PhoneAlreadyExistsError extends ApplicationError {
     }
 }
 
-export class LocationNotFoundError extends ApplicationError {
-    readonly code = "LOCATION_NOT_FOUND";
-    constructor(idLocation: number) {
-        super(`La sede con el ID ${idLocation} no fue encontrada.`);
-    }
-}
-
 export class UserNotFoundError extends ApplicationError {
     readonly code = "USER_NOT_FOUND";
 
@@ -179,5 +172,21 @@ export class LocationInUseError extends ApplicationError {
     readonly code = "LOCATION_IN_USE";
     constructor(locationId: number){
         super(`La sede con id ${locationId} tiene clientes aún, resuelve los conflictos y vuelve a intentar.`)
+    }
+}
+
+// La sede referenciada por los datos de un usuario no existe.
+export class InvalidLocationError extends ApplicationError {
+    readonly code = "INVALID_LOCATION";
+    constructor(idLocation: number) {
+        super(`La sede con el ID ${idLocation} no fue encontrada.`);
+    }
+}
+
+// La sede solicitada en una operación de administración no existe.
+export class LocationNotFoundError extends ApplicationError {
+    readonly code = "LOCATION_NOT_FOUND";
+    constructor(idLocation: number) {
+        super(`La sede con el ID ${idLocation} no fue encontrada.`);
     }
 }

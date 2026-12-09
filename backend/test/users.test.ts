@@ -297,7 +297,7 @@ describe("API de usuarios", () => {
                 },
             );
 
-            assertError(response, 422, "LOCATION_NOT_FOUND");
+            assertError(response, 422, "INVALID_LOCATION");
         });
 
         test("devuelve 404 si el usuario no existe", async () => {

@@ -1,6 +1,6 @@
 import type { IUser } from "../../../domain/entities/user.js";
 import type { RegistrationPolicy } from "../../../domain/policies/registration-policy.js";
-import { EmailAlreadyExistsError, LocationNotFoundError, RegistrationNotAllowedError, PhoneAlreadyExistsError } from "../../errors/application-errors.js";
+import { EmailAlreadyExistsError, InvalidLocationError, RegistrationNotAllowedError, PhoneAlreadyExistsError } from "../../errors/application-errors.js";
 import type { ILocationGateway } from "../../gateways/location-gateway.js";
 import type { IPasswordHashGateway } from "../../gateways/password-hash-gateway.js";
 import type { IUserGateway } from "../../gateways/user-gateway.js";
@@ -27,7 +27,7 @@ export class RegisterUserInteractor implements IRegisterUserInputBoundary {
         }
 
         if ( data.role === 'CLIENT' && !(await this.locations.existsById(data.idLocation))){
-            output.presentFailure(new LocationNotFoundError(data.idLocation));
+            output.presentFailure(new InvalidLocationError(data.idLocation));
             return;
         }
 

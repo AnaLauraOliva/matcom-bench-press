@@ -1,4 +1,3 @@
-import { ILocation } from "../../../domain/entities/location.js";
 import { LocationAccessPolicy } from "../../../domain/policies/location-access-policy.js";
 import {
     LocationAccessDeniedError,
@@ -31,7 +30,7 @@ export class CreateLocationInteractor implements ICreateLocationInputBoundary {
         }
 
         const result = await this.locations.create(data);
-        if (result.status === "duplicated") {
+        if (result.status === "duplicate") {
             // Una sede con ese nombre ya fue agregada
             output.presentFailure(new LocationAlreadyExistsError());
             return;

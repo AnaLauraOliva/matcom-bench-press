@@ -258,7 +258,7 @@ describe("API de autenticación", () => {
                     idLocation: 999,
                 },
             });
-            assertError(response, 422, "LOCATION_NOT_FOUND");
+            assertError(response, 422, "INVALID_LOCATION");
         });
 
         test("un cliente sin edad no se puede registrar", async () => {

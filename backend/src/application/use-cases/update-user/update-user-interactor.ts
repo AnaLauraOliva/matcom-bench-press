@@ -6,8 +6,8 @@ import type { Role } from "../../../domain/entities/role.js";
 import type { IUserChanges } from "../../../domain/entities/user.js";
 import {
     EmailAlreadyExistsError,
+    InvalidLocationError,
     InvalidUserDataError,
-    LocationNotFoundError,
     PhoneAlreadyExistsError,
     UserNotFoundError,
 } from "../../errors/application-errors.js";
@@ -53,7 +53,7 @@ export class UpdateUserInteractor implements IUpdateUserInputBoundary {
             changes.idLocation !== undefined &&
             !(await this.locations.existsById(changes.idLocation))
         ) {
-            output.presentFailure(new LocationNotFoundError(changes.idLocation));
+            output.presentFailure(new InvalidLocationError(changes.idLocation));
             return;
         }
 
