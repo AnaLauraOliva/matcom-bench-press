@@ -2,9 +2,13 @@ import type { ExerciseRepository } from '../../application/ports/ExerciseReposit
 import { HttpExerciseRepository } from './HttpExerciseRepository'
 import { MockExerciseRepository } from './MockExerciseRepository'
 
-/** Selecciona el adaptador del banco según la configuración de entorno. */
+/**
+ * Selecciona el adaptador del banco de ejercicios según `VITE_USE_MOCK`.
+ *
+ * Solo el valor exacto `true` activa los mocks; cualquier otro usa el backend.
+ */
 export function createExerciseRepository(): ExerciseRepository {
-  return import.meta.env.VITE_USE_MOCK === 'false'
-    ? new HttpExerciseRepository()
-    : new MockExerciseRepository()
+  return import.meta.env.VITE_USE_MOCK === 'true'
+    ? new MockExerciseRepository()
+    : new HttpExerciseRepository()
 }

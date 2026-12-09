@@ -1,5 +1,7 @@
-/* Modal y controles de autenticación */
-
+/*
+ * Estilos del modal de autenticación, sus campos personalizados y los mensajes
+ * de estado. Depende de las variables de color definidas en global.css.
+ */
 
 .modal-backdrop {
 position: fixed;
@@ -93,6 +95,7 @@ display: grid;
 }
 
 
+/* Estilo base de los campos; los controles propios lo anulan más abajo. */
 .auth-form input,
 .auth-form select {
 width: 100%;
@@ -150,6 +153,50 @@ color: #ffffff;
 }
 
 
+/* Campo de contraseña con botón para mostrarla */
+.password-field {
+position: relative;
+  display: flex;
+  align-items: center;
+}
+
+
+.password-field input {
+padding-right: 50px;
+}
+
+
+.password-toggle {
+position: absolute;
+  right: 7px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+color: var(--primary);
+  background: #e8f5f3;
+  outline: none;
+}
+
+
+.password-toggle:focus-visible {
+box-shadow: 0 0 0 2px var(--accent);
+}
+
+
 .auth-submit {
 width: 100%;
   min-height: 49px;
@@ -193,12 +240,39 @@ text-decoration: underline;
 }
 
 
-.auth-note {
-margin: 19px 0 0;
-  color: #879b98;
-  text-align: center;
-  font-size: 0.72rem;
-  line-height: 1.5;
+/* Invitación para postularse como entrenador */
+.trainer-invitation {
+margin-top: 22px;
+  padding: 16px 18px;
+  background: #e8f5f3;
+  border: 1px solid #cbe7e2;
+  border-radius: 12px;
+}
+
+
+.trainer-invitation .section-label {
+color: #007f75;
+  font-size: 0.68rem;
+}
+
+
+.trainer-invitation p {
+margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+
+.trainer-invitation a {
+color: #008a7f;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+
+.trainer-invitation a:hover {
+text-decoration: underline;
 }
 
 
@@ -212,7 +286,7 @@ padding: 12px;
 }
 
 
-/* Selector personalizado de género */
+/* Selector propio que sustituye al `<select>` nativo (CustomSelect.tsx). */
 .custom-select {
 position: relative;
   width: 100%;
@@ -364,7 +438,12 @@ border-color: var(--accent);
 }
 
 
-.number-input {
+/*
+ * Especificidad deliberada: `.auth-form input` (0,1,1) también alcanza al input
+ * interno; con `.number-control .number-input` (0,2,0) se anulan su borde,
+ * fondo y radio para que solo se vea el contenedor.
+ */
+.number-control .number-input {
 flex: 1;
   width: 0;
   min-width: 0;
@@ -380,15 +459,15 @@ flex: 1;
 }
 
 
-.number-input:focus {
+.number-control .number-input:focus {
 border: 0;
   box-shadow: none;
 }
 
 
 /* Ocultar las flechas nativas del input numérico */
-.number-input::-webkit-inner-spin-button,
-.number-input::-webkit-outer-spin-button {
+.number-control .number-input::-webkit-inner-spin-button,
+.number-control .number-input::-webkit-outer-spin-button {
 margin: 0;
   -webkit-appearance: none;
 }
@@ -440,7 +519,6 @@ color: #a9bfbc;
   background: #f4f8f7;
   cursor: not-allowed;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
 .custom-select-chevron,

@@ -27,6 +27,12 @@ type UseAuthDependencies = {
   onLoginSuccess: (session: AuthSession) => void
 }
 
+/**
+ * Estado y acciones del modal de autenticación.
+ *
+ * Carga las sedes al montar, valida género y sede antes de registrar, ejecuta
+ * el caso de uso correspondiente y expone mensajes y banderas para la vista.
+ */
 export function useAuth({
   loginUseCase,
   registerClientUseCase,
@@ -44,6 +50,8 @@ export function useAuth({
   const [locationsError, setLocationsError] = useState('')
 
   useEffect(() => {
+    // `getLocationsUseCase` debe ser estable (creado fuera del render); si
+    // cambiara de identidad, la carga de sedes se repetiría indefinidamente.
     async function loadLocations() {
       try {
         setIsLoadingLocations(true)
