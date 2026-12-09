@@ -22,6 +22,10 @@ export class ProgramAccessPolicy {
             role === "ADMIN" || role === "TRAINER" || role === "HEAD_TRAINER"
         );
     }
+    // Solo el administrador crea, edita programas y gestiona permisos/inscripciones (al menos por ahora)
+    canManage(role: Role): boolean {
+        return role === "ADMIN";
+    }
     scopeFor(actor: IUserActor): ProgramAccessScope {
         switch (actor.role) {
             case "ADMIN":
