@@ -17,19 +17,17 @@ export class ListRoutinesInteractor implements IListRoutinesInputBoundary {
         output: IListRoutinesOutputBoundary,
     ): Promise<void> {
         const scope = this.accessPolicy.scopeFor(request.actor);
-        const result = await this.routines.findManyByScope(
-            scope,
-            //{ page: request.page },
-            //{ limit: request.limit },
-        );
+        const result = await this.routines.findManyByScope(scope, {
+            page: request.page,
+            limit: request.limit,
+        });
 
         output.presentSuccess({
             routines: result.routines.map(toRoutineSummaryResponse),
-            //total: result.total,
-            //page: request.page,
-            //limit: request.limit
+            total: result.total,
+            page: request.page,
+            limit: request.limit,
+            totalPages: Math.ceil(result.total / request.limit),
         });
     }
 }
-
-// Para agregar paginación descomentar el código

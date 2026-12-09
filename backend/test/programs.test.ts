@@ -375,19 +375,60 @@ describe("API de rutinas por programa", () => {
             }
         });
 
-        test("no incluye paginación", async () => {
+        test("incluye metadatos de paginación", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.admin,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            for (const field of ["page", "limit", "total", "totalPages"]) {
-                assert.equal(
-                    response.body[field],
-                    undefined,
-                    `La respuesta no debe incluir ${field}`,
-                );
-            }
+            assert.equal(response.body.page, 1);
+            assert.equal(response.body.limit, 20);
+            assert.equal(response.body.total, 3);
+            assert.equal(response.body.totalPages, 1);
+        });
+
+        test("page=2&limit=2 devuelve el tercer programa", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs?page=2&limit=2",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(programIds(response.body.programs), [2]);
+            assert.equal(response.body.total, 3);
+            assert.equal(response.body.page, 2);
+            assert.equal(response.body.limit, 2);
+            assert.equal(response.body.totalPages, 2);
+        });
+
+        test("una página fuera de rango devuelve lista vacía", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs?page=99&limit=2",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(response.body.programs, []);
+            assert.equal(response.body.total, 3);
+            assert.equal(response.body.totalPages, 2);
+        });
+
+        test("page=0 devuelve 400 INVALID_DATA", async () => {
+            const response = await request("GET", "/api/programs?page=0", {
+                token: sessions.admin,
+            });
+
+            assertError(response, 400, "INVALID_DATA");
+        });
+
+        test("limit=101 devuelve 400 INVALID_DATA", async () => {
+            const response = await request("GET", "/api/programs?limit=101", {
+                token: sessions.admin,
+            });
+
+            assertError(response, 400, "INVALID_DATA");
         });
     });
 
@@ -401,6 +442,78 @@ describe("API de rutinas por programa", () => {
             assert.ok(response.body.program, "La respuesta incluye el programa");
             assert.equal(idOfProgram(response.body.program), 2);
             assert.deepEqual(routineIds(response.body.routines), [1, 2]);
+        });
+
+        test("incluye metadatos de paginación", async () => {
+            const response = await request("GET", "/api/programs/2/routines", {
+                token: sessions.admin,
+            });
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.equal(response.body.page, 1);
+            assert.equal(response.body.limit, 20);
+            assert.equal(response.body.total, 2);
+            assert.equal(response.body.totalPages, 1);
+        });
+
+        test("page=2&limit=1 devuelve la rutina 1", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs/2/routines?page=2&limit=1",
+                { token: sessions.admin },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(routineIds(response.body.routines), [1]);
+            assert.equal(response.body.total, 2);
+            assert.equal(response.body.page, 2);
+            assert.equal(response.body.limit, 1);
+            assert.equal(response.body.totalPages, 2);
+        });
+
+        test("pagina correctamente con sortBy=validationDate", async () => {
+            const firstPage = await request(
+                "GET",
+                "/api/programs/2/routines?sortBy=validationDate&sortOrder=asc&page=1&limit=1",
+                { token: sessions.admin },
+            );
+            const secondPage = await request(
+                "GET",
+                "/api/programs/2/routines?sortBy=validationDate&sortOrder=asc&page=2&limit=1",
+                { token: sessions.admin },
+            );
+
+            assert.equal(
+                firstPage.status,
+                200,
+                JSON.stringify(firstPage.body),
+            );
+            assert.equal(
+                secondPage.status,
+                200,
+                JSON.stringify(secondPage.body),
+            );
+            assert.equal(firstPage.body.total, 2);
+            assert.equal(firstPage.body.totalPages, 2);
+            assert.equal(firstPage.body.routines.length, 1);
+            assert.equal(secondPage.body.routines.length, 1);
+            assert.deepEqual(
+                routineIds([
+                    ...firstPage.body.routines,
+                    ...secondPage.body.routines,
+                ]),
+                [1, 2],
+            );
+        });
+
+        test("limit=0 devuelve 400 INVALID_DATA", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs/2/routines?limit=0",
+                { token: sessions.admin },
+            );
+
+            assertError(response, 400, "INVALID_DATA");
         });
 
         test("el HEAD_TRAINER 6 ve las rutinas 1 y 2 del programa 2", async () => {

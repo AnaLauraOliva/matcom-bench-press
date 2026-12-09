@@ -14,6 +14,17 @@ export const listProgramsQuerySchema = z.object({
     active: booleanQuery.optional(),
     canGenerate: booleanQuery.optional(),
     canValidate: booleanQuery.optional(),
+    page: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .default(1),
+    limit: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(100)
+        .default(20),
 });
 
 export const ROUTINE_SORT_FIELDS = [
@@ -56,6 +67,17 @@ export const programRoutinesQuerySchema = z
         validationDateTo: isoDateEnd.optional(),
         sortBy: z.enum(ROUTINE_SORT_FIELDS).optional(),
         sortOrder: z.enum(["asc", "desc"]).optional(),
+        page: z.coerce
+            .number()
+            .int()
+            .min(1)
+            .default(1),
+        limit: z.coerce
+            .number()
+            .int()
+            .min(1)
+            .max(100)
+            .default(20),
     })
     .superRefine((data, ctx) => {
         // ─── Pares min / max numéricos ───

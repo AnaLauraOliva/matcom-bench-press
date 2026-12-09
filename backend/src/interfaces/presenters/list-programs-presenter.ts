@@ -9,6 +9,12 @@ export class ListProgramsPresenter
     implements IListProgramsOutputBoundary
 {
     presentSuccess(response: IListProgramsResponse): void {
-        this.respond(ok({ programs: response.programs }));
+        this.respond(ok({
+            programs: response.programs,
+            total: response.total,
+            page: response.page,
+            limit: response.limit,
+            totalPages: response.totalPages,
+        }));
     }
 }

@@ -1,6 +1,8 @@
 import {
     IProgramFilters,
     IProgramGateway,
+    IProgramPage,
+    IProgramPagination,
     IProgramWithAccess,
 } from "../../application/gateways/program-gateway.js";
 import {
@@ -81,11 +83,19 @@ export class ProgramGatewayImpl implements IProgramGateway {
     async findManyByScope(
         scope: ProgramAccessScope,
         filters: IProgramFilters,
-    ): Promise<ITrainingProgram[]> {
-        const results = await this.dataSource.findManyByScope(scope, filters);
-        return results.map((record) =>
-            toTrainingProgram(record, permissionsForScope(scope, record)),
+        pagination: IProgramPagination,
+    ): Promise<IProgramPage> {
+        const result = await this.dataSource.findManyByScope(
+            scope,
+            filters,
+            pagination,
         );
+        return {
+            programs: result.records.map((record) =>
+                toTrainingProgram(record, permissionsForScope(scope, record)),
+            ),
+            total: result.total,
+        };
     }
     async findByIdWithAccess(
         actor: IUserActor,

@@ -1,9 +1,13 @@
-import { IProgramFilters } from "../../../application/gateways/program-gateway.js";
+import {
+    IProgramFilters,
+    IProgramPagination,
+} from "../../../application/gateways/program-gateway.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { ProgramAccessScope } from "../../../domain/policies/program-access-policy.js";
 import {
     IProgramDataSource,
     IProgramRecord,
+    IProgramRecordPage,
 } from "../../../interfaces/data-sources/program-data-source.js";
 import { Prisma, PrismaClient } from "../generated/client.js";
 
@@ -171,14 +175,24 @@ export class PrismaProgramDataSource implements IProgramDataSource {
     async findManyByScope(
         scope: ProgramAccessScope,
         filters: IProgramFilters,
-    ): Promise<IProgramRecord[]> {
+        { page, limit }: IProgramPagination,
+    ): Promise<IProgramRecordPage> {
         const actorId = "idTrainer" in scope ? scope.idTrainer : -1;
-        const rows = await this.prisma.trainingProgram.findMany({
-            where: programWhere(scope, filters),
-            select: programListSelectBase(actorId),
-            orderBy: [{ active: "desc" }, { name: "asc" }],
-        });
-        return rows.map(toProgramRecord);
+        const where = programWhere(scope, filters);
+        const [rows, total] = await Promise.all([
+            this.prisma.trainingProgram.findMany({
+                where,
+                select: programListSelectBase(actorId),
+                orderBy: [{ active: "desc" }, { name: "asc" }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.trainingProgram.count({ where }),
+        ]);
+        return {
+            records: rows.map(toProgramRecord),
+            total,
+        };
     }
     async findByIdWithAccess(
         idProgram: number,

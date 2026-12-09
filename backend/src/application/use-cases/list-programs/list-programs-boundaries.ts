@@ -6,10 +6,16 @@ import { IProgramSummaryResponse } from "../../models/program-summary-response.j
 export interface IListProgramsRequest {
     readonly actor: IUserActor;
     readonly filters: IProgramFilters;
+    readonly page: number;
+    readonly limit: number;
 }
 
 export interface IListProgramsResponse {
     readonly programs: IProgramSummaryResponse[];
+    readonly total: number;
+    readonly page: number;
+    readonly limit: number;
+    readonly totalPages: number;
 }
 
 export interface IListProgramsInputBoundary {

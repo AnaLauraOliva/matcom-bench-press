@@ -3,7 +3,10 @@ import type { IHttpController } from "./http-types.js";
 import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
-import { routineBlocksQuerySchema } from "../validators/routine-schemas.js";
+import {
+    routineBlocksQuerySchema,
+    routineListQuerySchema,
+} from "../validators/routine-schemas.js";
 import {
     listProgramsQuerySchema,
     programRoutinesQuerySchema,
@@ -665,9 +668,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutines",
         summary: "Listar rutinas",
         description:
-            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true.",
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Rutinas",
         auth: "required",
+        querySchema: routineListQuerySchema,
         success: {
             status: 200,
             description: "Lista de rutinas.",
@@ -805,7 +809,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listPrograms",
         summary: "Listar programas de entrenamiento",
         description:
-            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él.",
+            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Programas",
         auth: "required",
         querySchema: listProgramsQuerySchema,
@@ -848,7 +852,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros y ordenamiento sobre las rutinas. No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",

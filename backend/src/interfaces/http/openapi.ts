@@ -493,7 +493,7 @@ export const openApiDocument = {
             },
             RoutinesListResponse: {
                 type: "object",
-                required: ["routines"],
+                required: ["routines", "total", "page", "limit", "totalPages"],
                 properties: {
                     routines: {
                         type: "array",
@@ -503,19 +503,23 @@ export const openApiDocument = {
                         type: "integer",
                         minimum: 0,
                         description:
-                            "Total de rutinas; presente cuando la paginación está habilitada.",
+                            "Total de rutinas visibles para el actor, sin paginar.",
                     },
                     page: {
                         type: "integer",
                         minimum: 1,
-                        description:
-                            "Página actual; presente cuando la paginación está habilitada.",
+                        description: "Página actual.",
                     },
                     limit: {
                         type: "integer",
                         minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
                         description:
-                            "Rutinas por página; presente cuando la paginación está habilitada.",
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
                     },
                 },
             },
@@ -570,22 +574,73 @@ export const openApiDocument = {
             },
             ProgramsListResponse: {
                 type: "object",
-                required: ["programs"],
+                required: ["programs", "total", "page", "limit", "totalPages"],
                 properties: {
                     programs: {
                         type: "array",
                         items: { $ref: "#/components/schemas/ProgramSummary" },
                     },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de programas visibles para el actor, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Programas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
+                    },
                 },
             },
             ProgramRoutinesResponse: {
                 type: "object",
-                required: ["program", "routines"],
+                required: [
+                    "program",
+                    "routines",
+                    "total",
+                    "page",
+                    "limit",
+                    "totalPages",
+                ],
                 properties: {
                     program: { $ref: "#/components/schemas/ProgramSummary" },
                     routines: {
                         type: "array",
                         items: { $ref: "#/components/schemas/RoutineSummary" },
+                    },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de rutinas del programa que cumplen los filtros, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
                     },
                 },
             },

@@ -3,6 +3,7 @@ import { IRoutineValidation } from "../../../domain/entities/routine-summary.js"
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
 import {
+    IListRoutinesPagination,
     IListRoutinesRecordPage,
     IRoutineBaseRecord,
     IRoutineDataSource,
@@ -372,55 +373,101 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
     }
     async findManyByScope(
         scope: RoutineAccessScope,
+        { page, limit }: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage> {
-        const rows = await this.prisma.routine.findMany({
-            where: routineWhere(scope),
-            select: routineListSelect(),
-            orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
-        });
+        const where = routineWhere(scope);
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: routineListSelect(),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
         return {
             routines: rows.map((row) => toBaseRecord(row)),
+            total,
         };
     }
     async findManyByProgram(
         programId: number,
         filters: IRoutineFilters,
+        { page, limit }: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage> {
         const where = routineProgramWhere(programId, filters);
-        // Se hacen dos consultas, una por los valores no nulos que se ordenan por fecha y una para los nulos
+        // Se hacen dos consultas, una por los valores no nulos que se ordenan
+        // por fecha y una para los nulos. La paginación se reparte entre ambos
+        // grupos para respetar el orden concatenado.
         if (filters.sortBy === "validationDate") {
             const sortOrder = filters.sortOrder ?? "desc";
+            const validatedWhere: Prisma.RoutineWhereInput = {
+                AND: [where, { validateRoutine: { isNot: null } }],
+            };
+            const pendingWhere: Prisma.RoutineWhereInput = {
+                AND: [where, { validateRoutine: null }],
+            };
+            const [validatedTotal, pendingTotal] = await Promise.all([
+                this.prisma.routine.count({ where: validatedWhere }),
+                this.prisma.routine.count({ where: pendingWhere }),
+            ]);
+
+            const offset = (page - 1) * limit;
+            const validatedTake = Math.max(
+                0,
+                Math.min(limit, validatedTotal - offset),
+            );
+            const pendingSkip = Math.max(0, offset - validatedTotal);
+            const pendingTake = limit - validatedTake;
+
+            const validatedPromise: Promise<RoutineBaseRow[]> =
+                validatedTake === 0
+                    ? Promise.resolve([])
+                    : this.prisma.routine.findMany({
+                          where: validatedWhere,
+                          select: routineListSelect(),
+                          orderBy: [
+                              { validateRoutine: { date: sortOrder } },
+                              { idRoutine: "desc" },
+                          ],
+                          skip: Math.min(offset, validatedTotal),
+                          take: validatedTake,
+                      });
+            const pendingPromise: Promise<RoutineBaseRow[]> =
+                pendingTake === 0
+                    ? Promise.resolve([])
+                    : this.prisma.routine.findMany({
+                          where: pendingWhere,
+                          select: routineListSelect(),
+                          orderBy: [{ idRoutine: "desc" }],
+                          skip: pendingSkip,
+                          take: pendingTake,
+                      });
+
             const [validated, pending] = await Promise.all([
-                this.prisma.routine.findMany({
-                    where: {
-                        AND: [where, {validateRoutine: {isNot: null}}],
-                    },
-                    select: routineListSelect(),
-                    orderBy: [
-                        {validateRoutine: {date: sortOrder}},
-                        {idRoutine: "desc"},
-                    ],
-                }),
-                this.prisma.routine.findMany({
-                    where: {
-                        AND: [where, {validateRoutine: null}],
-                    },
-                    select: routineListSelect(),
-                    orderBy: [{idRoutine: "desc"}],
-                }),
+                validatedPromise,
+                pendingPromise,
             ]);
             return {
                 routines: [...validated, ...pending].map(toBaseRecord),
+                total: validatedTotal + pendingTotal,
             };
         }
 
-        const rows = await this.prisma.routine.findMany({
-            where,
-            select: routineListSelect(),
-            orderBy: routineOrderBy(filters),
-        });
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: routineListSelect(),
+                orderBy: routineOrderBy(filters),
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
         return {
             routines: rows.map((row) => toBaseRecord(row)),
+            total,
         };
     }
 }

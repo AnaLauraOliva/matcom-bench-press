@@ -9,10 +9,14 @@ export interface IRoutineWithAccess {
     readonly routine: IRoutineSummary;
     readonly facts: IRoutineAccessFacts;
 }
-// Comentado el elemento necesario para paginación
+export interface IRoutinePagination {
+    readonly page: number;
+    readonly limit: number;
+}
+
 export interface IListRoutinesPage {
     readonly routines: readonly IRoutineSummary[];
-    // readonly total: number;
+    readonly total: number;
 }
 
 // Filtros de rutina por programa
@@ -61,10 +65,11 @@ export interface IRoutineGateway {
     ): Promise<IRoutineWithAccess | null>;
     findManyByScope(
         scope: RoutineAccessScope,
-        // pagination: { page: number; limit: number },
+        pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage>;
     findManyByProgram(
         programId: number,
         filters: IRoutineFilters,
+        pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage>;
 }

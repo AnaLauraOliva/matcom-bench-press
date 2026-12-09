@@ -22,9 +22,10 @@ export class ListProgramRoutinesController extends AuthenticatedController {
         if (!params.success) return validationError(params.error);
         const query = await programRoutinesQuerySchema.safeParse(request.query);
         if (!query.success) return validationError(query.error);
+        const { page, limit, ...filters } = query.data;
         const presenter = new ListProgramRoutinesPresenter();
         await this.listProgramRoutines.execute(
-            { actor, programId: params.data.id, filters: query.data },
+            { actor, programId: params.data.id, filters, page, limit },
             presenter,
         );
         return presenter.getViewModel();

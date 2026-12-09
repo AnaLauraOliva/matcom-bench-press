@@ -31,15 +31,14 @@ export interface IRoutineAccessRecord {
 
 export interface IRoutineWithAccessRecord
     extends IRoutineBaseRecord, IRoutineAccessRecord {}
-// Descomentar si se agrega paginación
-/*export interface IListRoutinesPagination {
+export interface IListRoutinesPagination {
     readonly page: number;
-    readonly limit: number
-}*/
+    readonly limit: number;
+}
 
 export interface IListRoutinesRecordPage {
     readonly routines: IRoutineBaseRecord[];
-    //readonly total: number;
+    readonly total: number;
 }
 
 export interface IRoutineDataSource {
@@ -49,10 +48,11 @@ export interface IRoutineDataSource {
     ): Promise<IRoutineWithAccessRecord | null>;
     findManyByScope(
         scope: RoutineAccessScope,
-        //pagination: IListRoutinePagination
+        pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage>;
     findManyByProgram(
         programId: number,
         filters: IRoutineFilters,
+        pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage>;
 }

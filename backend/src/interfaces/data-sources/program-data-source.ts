@@ -1,4 +1,7 @@
-import { IProgramFilters } from "../../application/gateways/program-gateway.js";
+import {
+    IProgramFilters,
+    IProgramPagination,
+} from "../../application/gateways/program-gateway.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import { ProgramAccessScope } from "../../domain/policies/program-access-policy.js";
 
@@ -14,11 +17,17 @@ export interface IProgramRecord {
     readonly hasValidationPermission: boolean;
 }
 
+export interface IProgramRecordPage {
+    readonly records: readonly IProgramRecord[];
+    readonly total: number;
+}
+
 export interface IProgramDataSource {
     findManyByScope(
         scope: ProgramAccessScope,
         filters: IProgramFilters,
-    ): Promise<IProgramRecord[]>;
+        pagination: IProgramPagination,
+    ): Promise<IProgramRecordPage>;
     findByIdWithAccess(
         idProgram: number,
         actor: IUserActor,

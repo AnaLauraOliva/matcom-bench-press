@@ -5,33 +5,23 @@ export const routineIdParamsSchema = z.object({
         .number()
         .int()
         .positive()
-        .describe("Identificador entero positivo de la rutina."),
 });
 
 export const routineBlocksQuerySchema = z.object({
     blocks: z
         .enum(["true", "false"])
-        .optional()
-        .describe(
-            'Si es "true", incluye la estructura de bloques desde MongoDB; por defecto no se incluye.',
-        ),
+        .optional(),
 });
-/*
 export const routineListQuerySchema = z.object({
     page: z.coerce
         .number()
         .int()
-        .positive()
-        .default(1)
-        .describe("Número de página (entero positivo). Por defecto 1."),
+        .min(1)
+        .default(1),
     limit: z.coerce
         .number()
         .int()
-        .positive()
+        .min(1)
         .max(100)
-        .default(20)
-        .describe(
-            "Cantidad de rutinas por página (entero positivo, máximo 100). Por defecto 20.",
-        ),
+        .default(20),
 });
-*/
