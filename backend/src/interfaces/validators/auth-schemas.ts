@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { GENDERS } from "../../domain/entities/gender.js";
 
-const email = z
+export const email = z
     .string()
     .trim()
     .toLowerCase()
     .email("Email inválido")
     .describe("Email de la cuenta; se quitan espacios y se convierte a minúsculas.");
-const newPassword = z
+export const newPassword = z
     .string()
     .min(8, "La contraseña debe tener al menos 8 caracteres")
     .max(72, "La contraseña no puede superar 72 caracteres")

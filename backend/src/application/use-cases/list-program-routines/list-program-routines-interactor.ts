@@ -15,10 +15,18 @@ export class ListProgramRoutinesInteractor implements IProgramRoutinesInputBound
             output.presentFailure(access.failure);
             return;
         }
-        const result = await this.routines.findManyByProgram(request.programId, request.filters);
+        const result = await this.routines.findManyByProgram(
+            request.programId,
+            request.filters,
+            { page: request.page, limit: request.limit },
+        );
         output.presentSuccess({
             program: toProgramSummaryResponse(access.program),
-            routines: result.routines.map(toRoutineSummaryResponse)
+            routines: result.routines.map(toRoutineSummaryResponse),
+            total: result.total,
+            page: request.page,
+            limit: request.limit,
+            totalPages: Math.ceil(result.total / request.limit),
         })
     }
     

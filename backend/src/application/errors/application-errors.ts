@@ -55,13 +55,6 @@ export class PhoneAlreadyExistsError extends ApplicationError {
     }
 }
 
-export class LocationNotFoundError extends ApplicationError {
-    readonly code = "LOCATION_NOT_FOUND";
-    constructor(idLocation: number) {
-        super(`La sede con el ID ${idLocation} no fue encontrada.`);
-    }
-}
-
 export class UserNotFoundError extends ApplicationError {
     readonly code = "USER_NOT_FOUND";
 
@@ -151,5 +144,49 @@ export class InvalidDataError extends ApplicationError {
     readonly code = "INVALID_DATA";
     constructor() {
         super("Los filtros o parámetros proporcionados no son válidos.");
+    }
+}
+
+export class InvalidUserDataError extends ApplicationError {
+    readonly code = "INVALID_USER_DATA";
+    constructor(problems: readonly string[]) {
+        super(problems.join(" "));
+    }
+}
+
+export class LocationAccessDeniedError extends ApplicationError {
+    readonly code = "LOCATION_ACCESS_DENIED";
+    constructor(actorRole: Role) {
+        super(`Un ${actorRole} no tiene permiso para realizar esa operación sobre sedes`);
+    }
+}
+
+export class LocationAlreadyExistsError extends ApplicationError {
+    readonly code = "LOCATION_ALREADY_EXISTS";
+    constructor() {
+        super("Una sede con el mismo nombre ya fue registrada.");
+    }
+}
+
+export class LocationInUseError extends ApplicationError {
+    readonly code = "LOCATION_IN_USE";
+    constructor(locationId: number){
+        super(`La sede con id ${locationId} tiene clientes aún, resuelve los conflictos y vuelve a intentar.`)
+    }
+}
+
+// La sede referenciada por los datos de un usuario no existe.
+export class InvalidLocationError extends ApplicationError {
+    readonly code = "INVALID_LOCATION";
+    constructor(idLocation: number) {
+        super(`La sede con el ID ${idLocation} no fue encontrada.`);
+    }
+}
+
+// La sede solicitada en una operación de administración no existe.
+export class LocationNotFoundError extends ApplicationError {
+    readonly code = "LOCATION_NOT_FOUND";
+    constructor(idLocation: number) {
+        super(`La sede con el ID ${idLocation} no fue encontrada.`);
     }
 }

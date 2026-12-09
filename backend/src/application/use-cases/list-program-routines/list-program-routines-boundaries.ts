@@ -8,11 +8,17 @@ export interface IListProgramRoutinesRequest {
     readonly actor: IUserActor;
     readonly programId: number;
     readonly filters: IRoutineFilters;
+    readonly page: number;
+    readonly limit: number;
 }
 
 export interface IProgramRoutinesResponse {
     readonly program: IProgramSummaryResponse;
     readonly routines: IRoutineSummaryResponse[];
+    readonly total: number;
+    readonly page: number;
+    readonly limit: number;
+    readonly totalPages: number;
 }
 
 export interface IProgramRoutinesInputBoundary {

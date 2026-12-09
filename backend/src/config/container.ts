@@ -71,8 +71,14 @@ export async function createContainer() {
                 tokenGateway,
                 sessions,
             }),
-            ...createUserControllers({ userProfileGateway, sessions }),
-            ...createLocationControllers({ locationGateway }),
+            ...createUserControllers({
+                userGateway,
+                userProfileGateway,
+                locationGateway,
+                passwordHasher,
+                sessions,
+            }),
+            ...createLocationControllers({ locationGateway, sessions }),
             ...createRoutineControllers({
                 routines: routineGateway,
                 routineStructures: routineStructureGateway,

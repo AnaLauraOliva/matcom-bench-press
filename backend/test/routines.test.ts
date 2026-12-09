@@ -207,6 +207,61 @@ describe("GET /api/routines", () => {
         assert.deepEqual(ids(response.body.routines), [2]);
     });
 
+    test("incluye metadatos de paginación", async () => {
+        const response = await request("GET", "/api/routines", {
+            token: sessions.admin,
+        });
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.page, 1);
+        assert.equal(response.body.limit, 20);
+        assert.equal(response.body.total, 3);
+        assert.equal(response.body.totalPages, 1);
+    });
+
+    test("page=2&limit=2 devuelve una rutina", async () => {
+        const response = await request(
+            "GET",
+            "/api/routines?page=2&limit=2",
+            { token: sessions.admin },
+        );
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.routines.length, 1);
+        assert.equal(response.body.routines[0].id, 1);
+        assert.equal(response.body.total, 3);
+        assert.equal(response.body.page, 2);
+        assert.equal(response.body.limit, 2);
+        assert.equal(response.body.totalPages, 2);
+    });
+
+    test("pagina respetando el alcance del trainer 7", async () => {
+        const response = await request(
+            "GET",
+            "/api/routines?page=2&limit=1",
+            { token: sessions.trainer7 },
+        );
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.routines.length, 1);
+        assert.equal(response.body.total, 2);
+        assert.equal(response.body.totalPages, 2);
+    });
+
+    test("page=0 devuelve 400 INVALID_DATA", async () => {
+        const response = await request("GET", "/api/routines?page=0", {
+            token: sessions.admin,
+        });
+        assertError(response, 400, "INVALID_DATA");
+    });
+
+    test("limit=101 devuelve 400 INVALID_DATA", async () => {
+        const response = await request("GET", "/api/routines?limit=101", {
+            token: sessions.admin,
+        });
+        assertError(response, 400, "INVALID_DATA");
+    });
+
     test("rechaza la petición sin token", async () => {
         const response = await request("GET", "/api/routines");
         assertError(response, 401, "AUTHENTICATION_REQUIRED");

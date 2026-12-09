@@ -20,9 +20,10 @@ export class ListProgramsController extends AuthenticatedController {
     ): Promise<IHttpResponse> {
         const parsed = listProgramsQuerySchema.safeParse(_request.query);
         if (!parsed.success) return validationError(parsed.error);
+        const { page, limit, ...filters } = parsed.data;
         const presenter = new ListProgramsPresenter();
         await this.listPrograms.execute(
-            { actor, filters: parsed.data },
+            { actor, filters, page, limit },
             presenter,
         );
         return presenter.getViewModel();

@@ -2,6 +2,7 @@ import {
     IListRoutinesPage,
     IRoutineFilters,
     IRoutineGateway,
+    IRoutinePagination,
     IRoutineWithAccess,
 } from "../../application/gateways/routine-gateway.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
@@ -43,9 +44,20 @@ export function toAccessFacts(
 
 export class RoutineGatewayImpl implements IRoutineGateway {
     constructor(private readonly dataSource: IRoutineDataSource) {}
-    async findManyByProgram(programId: number, filters: IRoutineFilters): Promise<IListRoutinesPage> {
-        const result = await this.dataSource.findManyByProgram(programId, filters);
-        return { routines: result.routines.map(toRoutineSummary) };
+    async findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
+        pagination: IRoutinePagination,
+    ): Promise<IListRoutinesPage> {
+        const result = await this.dataSource.findManyByProgram(
+            programId,
+            filters,
+            pagination,
+        );
+        return {
+            routines: result.routines.map(toRoutineSummary),
+            total: result.total,
+        };
     }
     async findByIdWithAccess(
         actor: IUserActor,
@@ -62,12 +74,15 @@ export class RoutineGatewayImpl implements IRoutineGateway {
               }
             : null;
     }
-    // Si se agrega la paginación este método tiene que implementarse correctamente
     async findManyByScope(
         scope: RoutineAccessScope,
+        pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage> {
-        const page = await this.dataSource.findManyByScope(scope);
-        return { routines: page.routines.map(toRoutineSummary) };
+        const page = await this.dataSource.findManyByScope(scope, pagination);
+        return {
+            routines: page.routines.map(toRoutineSummary),
+            total: page.total,
+        };
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }

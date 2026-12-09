@@ -11,7 +11,11 @@ export class ListProgramRoutinesPresenter
     presentSuccess(response: IProgramRoutinesResponse): void {
         this.respond(ok({
             program: response.program,
-            routines: response.routines
+            routines: response.routines,
+            total: response.total,
+            page: response.page,
+            limit: response.limit,
+            totalPages: response.totalPages,
         }))
     }
 }

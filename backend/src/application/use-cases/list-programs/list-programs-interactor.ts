@@ -25,9 +25,14 @@ export class ListProgramsInteractor implements IListProgramsInputBoundary {
         const result = await this.programs.findManyByScope(
             scope,
             request.filters,
+            { page: request.page, limit: request.limit },
         );
         output.presentSuccess({
-            programs: result.map(toProgramSummaryResponse),
+            programs: result.programs.map(toProgramSummaryResponse),
+            total: result.total,
+            page: request.page,
+            limit: request.limit,
+            totalPages: Math.ceil(result.total / request.limit),
         });
     }
 }

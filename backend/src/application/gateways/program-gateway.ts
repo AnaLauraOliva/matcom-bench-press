@@ -14,7 +14,21 @@ export interface IProgramWithAccess {
     readonly facts: IProgramAccessFacts;
 }
 
+export interface IProgramPagination {
+    readonly page: number;
+    readonly limit: number;
+}
+
+export interface IProgramPage {
+    readonly programs: readonly ITrainingProgram[];
+    readonly total: number;
+}
+
 export interface IProgramGateway {
-    findManyByScope(scope: ProgramAccessScope, filters: IProgramFilters): Promise<ITrainingProgram[]>;
+    findManyByScope(
+        scope: ProgramAccessScope,
+        filters: IProgramFilters,
+        pagination: IProgramPagination,
+    ): Promise<IProgramPage>;
     findByIdWithAccess(actor: IUserActor, programId: number): Promise<IProgramWithAccess | null>;
 }

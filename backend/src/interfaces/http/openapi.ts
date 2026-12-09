@@ -183,7 +183,7 @@ export const openApiDocument = {
     tags: [
         { name: "Autenticación", description: "Inicio de sesión y registro." },
         { name: "Sedes", description: "Sedes disponibles para los clientes." },
-        { name: "Usuarios", description: "Consulta, desactivación y eliminación de usuarios." },
+        { name: "Usuarios", description: "Consulta, actualización, desactivación y eliminación de usuarios." },
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
     ],
@@ -243,6 +243,46 @@ export const openApiDocument = {
                 properties: {
                     idLocation: { type: "integer", minimum: 1 },
                     name: { type: "string" },
+                },
+            },
+            LocationWithClients: {
+                type: "object",
+                required: ["idLocation", "name", "address", "clientsCount"],
+                properties: {
+                    idLocation: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    address: { type: "string" },
+                    clientsCount: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad de clientes asociados a la sede.",
+                    },
+                },
+            },
+            LocationResponse: {
+                type: "object",
+                required: ["location"],
+                properties: {
+                    location: {
+                        $ref: "#/components/schemas/LocationWithClients",
+                    },
+                },
+            },
+            LocationsPageResponse: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: {
+                    items: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/LocationWithClients",
+                        },
+                    },
+                    page: { type: "integer", minimum: 1 },
+                    limit: { type: "integer", minimum: 1 },
+                    total: { type: "integer", minimum: 0 },
+                    totalPages: { type: "integer", minimum: 0 },
                 },
             },
             UserSummary: {
@@ -493,7 +533,7 @@ export const openApiDocument = {
             },
             RoutinesListResponse: {
                 type: "object",
-                required: ["routines"],
+                required: ["routines", "total", "page", "limit", "totalPages"],
                 properties: {
                     routines: {
                         type: "array",
@@ -503,19 +543,23 @@ export const openApiDocument = {
                         type: "integer",
                         minimum: 0,
                         description:
-                            "Total de rutinas; presente cuando la paginación está habilitada.",
+                            "Total de rutinas visibles para el actor, sin paginar.",
                     },
                     page: {
                         type: "integer",
                         minimum: 1,
-                        description:
-                            "Página actual; presente cuando la paginación está habilitada.",
+                        description: "Página actual.",
                     },
                     limit: {
                         type: "integer",
                         minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
                         description:
-                            "Rutinas por página; presente cuando la paginación está habilitada.",
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
                     },
                 },
             },
@@ -570,22 +614,73 @@ export const openApiDocument = {
             },
             ProgramsListResponse: {
                 type: "object",
-                required: ["programs"],
+                required: ["programs", "total", "page", "limit", "totalPages"],
                 properties: {
                     programs: {
                         type: "array",
                         items: { $ref: "#/components/schemas/ProgramSummary" },
                     },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de programas visibles para el actor, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Programas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
+                    },
                 },
             },
             ProgramRoutinesResponse: {
                 type: "object",
-                required: ["program", "routines"],
+                required: [
+                    "program",
+                    "routines",
+                    "total",
+                    "page",
+                    "limit",
+                    "totalPages",
+                ],
                 properties: {
                     program: { $ref: "#/components/schemas/ProgramSummary" },
                     routines: {
                         type: "array",
                         items: { $ref: "#/components/schemas/RoutineSummary" },
+                    },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de rutinas del programa que cumplen los filtros, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
                     },
                 },
             },

@@ -3,17 +3,31 @@ import type { IHttpController } from "./http-types.js";
 import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
-import { routineBlocksQuerySchema } from "../validators/routine-schemas.js";
+import {
+    routineBlocksQuerySchema,
+    routineListQuerySchema,
+} from "../validators/routine-schemas.js";
 import {
     listProgramsQuerySchema,
     programRoutinesQuerySchema,
 } from "../validators/program-schemas.js";
+import { updateUserBodySchema } from "../validators/user-schemas.js";
+import {
+    createLocationBodySchema,
+    listLocationQuerySchema,
+    updateLocationBodySchema,
+} from "../validators/location-schemas.js";
 
 export type ControllerName =
     | "login"
     | "registerUser"
     | "listLocations"
+    | "listLocationsWithAccess"
+    | "createLocation"
+    | "updateLocation"
+    | "deleteLocation"
     | "getUser"
+    | "updateUser"
     | "deleteUser"
     | "deactivateUser"
     | "createExercise"
@@ -100,11 +114,49 @@ const notFound: ApiErrorDoc = {
     description: "El mensaje real incluye el identificador solicitado.",
 };
 
-const locationNotFound: ApiErrorDoc = {
+const invalidLocation: ApiErrorDoc = {
     status: 422,
-    code: "LOCATION_NOT_FOUND",
+    code: "INVALID_LOCATION",
     message: "La sede con el ID 99 no fue encontrada.",
     description: "El mensaje real incluye el identificador de sede. El `idLocation` del cliente debe corresponder a una sede existente.",
+};
+
+const locationAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "LOCATION_ACCESS_DENIED",
+    message: "Un CLIENT no tiene permiso para administrar sedes.",
+    description:
+        "Solo ADMIN puede crear, actualizar o eliminar sedes. El listado con acceso está disponible para cualquier sesión activa.",
+};
+
+const locationAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "LOCATION_ALREADY_EXISTS",
+    message: "Una sede con el mismo nombre ya fue registrada.",
+    description:
+        "El nombre de la sede debe ser único, sin distinguir mayúsculas de minúsculas.",
+};
+
+const locationInUse: ApiErrorDoc = {
+    status: 409,
+    code: "LOCATION_IN_USE",
+    message: "La sede con id 2 tiene clientes aún, resuelve los conflictos y vuelve a intentar.",
+    description:
+        "No se puede eliminar una sede que todavía tiene clientes asociados.",
+};
+
+const locationNotFoundCrud: ApiErrorDoc = {
+    status: 404,
+    code: "LOCATION_NOT_FOUND",
+    message: "La sede con el ID 99 no fue encontrada.",
+    description: "El mensaje real incluye el identificador de sede solicitado.",
+};
+
+const invalidUserData: ApiErrorDoc = {
+    status: 400,
+    code: "INVALID_USER_DATA",
+    message: "Solo los clientes pueden tener edad, género o sede.",
+    description: "Los campos enviados no corresponden al rol actual del usuario. El rol no se puede cambiar desde este endpoint.",
 };
 
 const routineNotFound: ApiErrorDoc = {
@@ -160,6 +212,14 @@ const authenticationRequiredDoc: ApiErrorDoc = {
     message: "Debes iniciar sesión.",
     description: "Falta el encabezado Authorization.",
 };
+
+// Errores de sesión que comparten las rutas protegidas de sedes.
+const locationSessionErrors: readonly ApiErrorDoc[] = [
+    authenticationRequiredDoc,
+    invalidToken,
+    inactiveUser,
+    userDeleted,
+];
 
 const exerciseForbidden: ApiErrorDoc = {
     status: 403,
@@ -329,7 +389,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                 message: "Ya existe un usuario registrado con ese número telefónico.",
                 description: "El teléfono ya está asociado a una cuenta.",
             },
-            locationNotFound,
+            invalidLocation,
             ...commonErrors,
         ],
     },
@@ -353,6 +413,129 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             },
         },
         errors: commonErrors,
+    },
+    {
+        method: "get",
+        path: "/api/locations/manage",
+        controller: "listLocationsWithAccess",
+        summary: "Listar sedes con cantidad de clientes",
+        description:
+            "Devuelve las sedes paginadas junto con la cantidad de clientes de cada una. Disponible para cualquier usuario autenticado. Acepta `search`, `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+        tag: "Sedes",
+        auth: "required",
+        querySchema: listLocationQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de sedes.",
+            schema: { $ref: "#/components/schemas/LocationsPageResponse" },
+            example: {
+                items: [
+                    {
+                        idLocation: 1,
+                        name: "Sede Centro",
+                        address: "Calle 23, esquina a L, Plaza",
+                        clientsCount: 2,
+                    },
+                    {
+                        idLocation: 2,
+                        name: "Sede Este",
+                        address: "Avenida del Puerto 120, Habana del Este",
+                        clientsCount: 1,
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 2,
+                totalPages: 1,
+            },
+        },
+        errors: [...locationSessionErrors, invalidData, ...commonErrors],
+    },
+    {
+        method: "post",
+        path: "/api/locations/manage",
+        controller: "createLocation",
+        summary: "Crear sede",
+        description:
+            "Crea una sede. Solo un ADMIN puede realizar esta operación.",
+        tag: "Sedes",
+        auth: "required",
+        requestSchema: createLocationBodySchema,
+        success: {
+            status: 201,
+            description: "Sede creada.",
+            schema: { $ref: "#/components/schemas/LocationResponse" },
+            example: {
+                location: {
+                    idLocation: 3,
+                    name: "Sede Oeste",
+                    address: "Calle 10, Vedado",
+                    clientsCount: 0,
+                },
+            },
+        },
+        errors: [
+            ...locationSessionErrors,
+            invalidData,
+            locationAccessDenied,
+            locationAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/locations/manage/:id",
+        controller: "updateLocation",
+        summary: "Actualizar sede",
+        description:
+            "Actualiza parcialmente una sede. Solo un ADMIN puede realizar esta operación.",
+        tag: "Sedes",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la sede.",
+        requestSchema: updateLocationBodySchema,
+        success: {
+            status: 200,
+            description: "Sede actualizada.",
+            schema: { $ref: "#/components/schemas/LocationResponse" },
+            example: {
+                location: {
+                    idLocation: 3,
+                    name: "Sede Oeste Actualizada",
+                    address: "Calle 10, Vedado",
+                    clientsCount: 0,
+                },
+            },
+        },
+        errors: [
+            ...locationSessionErrors,
+            invalidData,
+            locationAccessDenied,
+            locationNotFoundCrud,
+            locationAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "delete",
+        path: "/api/locations/manage/:id",
+        controller: "deleteLocation",
+        summary: "Eliminar sede",
+        description:
+            "Elimina una sede que no tenga clientes asociados. Solo un ADMIN puede realizar esta operación.",
+        tag: "Sedes",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la sede.",
+        success: {
+            status: 204,
+            description: "Sede eliminada.",
+        },
+        errors: [
+            ...locationSessionErrors,
+            locationAccessDenied,
+            locationNotFoundCrud,
+            locationInUse,
+            ...commonErrors,
+        ],
     },
     {
         method: "get",
@@ -394,6 +577,64 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             accessDenied,
             notFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/users/:id",
+        controller: "updateUser",
+        summary: "Actualizar usuario",
+        description: "Modifica parcialmente los datos de un usuario al que el actor tenga acceso. Sigue la misma política que el registro y la consulta: el propio perfil o los roles que el actor puede gestionar. Requiere sesión, por lo que el anónimo no puede actualizar. No cambia el rol ni el estado de la cuenta.",
+        tag: "Usuarios",
+        auth: "required",
+        requestSchema: updateUserBodySchema,
+        success: {
+            status: 200,
+            description: "Usuario actualizado.",
+            schema: { $ref: "#/components/schemas/UserDetailsResponse" },
+            example: {
+                user: {
+                    idUser: 12,
+                    name: "Ana Pérez Actualizada",
+                    email: "ana@example.com",
+                    phone: "+5355551234",
+                    role: "CLIENT",
+                    active: true,
+                    registerDate: "2026-11-16T00:00:00.000Z",
+                    age: 29,
+                    gender: "FEMENINO",
+                    location: { idLocation: 2, name: "Sede Norte" },
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            {
+                status: 401,
+                code: "AUTHENTICATION_REQUIRED",
+                message: "Debes iniciar sesión.",
+                description: "Falta el encabezado Authorization.",
+            },
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            accessDenied,
+            notFound,
+            {
+                status: 409,
+                code: "EMAIL_ALREADY_EXISTS",
+                message: "Ya existe un usuario registrado con ese email.",
+                description: "El email ya está asociado a otra cuenta.",
+            },
+            {
+                status: 409,
+                code: "PHONE_ALREADY_EXISTS",
+                message: "Ya existe un usuario registrado con ese número telefónico.",
+                description: "El teléfono ya está asociado a otra cuenta.",
+            },
+            invalidUserData,
+            invalidLocation,
             ...commonErrors,
         ],
     },
@@ -598,9 +839,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutines",
         summary: "Listar rutinas",
         description:
-            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true.",
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Rutinas",
         auth: "required",
+        querySchema: routineListQuerySchema,
         success: {
             status: 200,
             description: "Lista de rutinas.",
@@ -738,7 +980,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listPrograms",
         summary: "Listar programas de entrenamiento",
         description:
-            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él.",
+            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Programas",
         auth: "required",
         querySchema: listProgramsQuerySchema,
@@ -781,7 +1023,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros y ordenamiento sobre las rutinas. No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
