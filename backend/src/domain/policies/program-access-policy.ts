@@ -26,6 +26,21 @@ export class ProgramAccessPolicy {
     // Permiso para consultar las rutinas de un programa.
     canConsult(role: Role): boolean {
         return this.canView(role);
+    // Solo el administrador crea, edita programas y gestiona permisos/inscripciones (al menos por ahora)
+    canManage(role: Role): boolean {
+        return role === "ADMIN";
+    }
+    scopeFor(actor: IUserActor): ProgramAccessScope {
+        switch (actor.role) {
+            case "ADMIN":
+                return { kind: "all" };
+            case "TRAINER":
+                return { kind: "generation", idTrainer: actor.idUser };
+            case "HEAD_TRAINER":
+                return { kind: "any", idTrainer: actor.idUser };
+            default:
+                return { kind: "none" };
+        }
     }
     // Se mantiene para listar rutinas por programa
     canAccess(actor: IUserActor, facts: IProgramAccessFacts): boolean {

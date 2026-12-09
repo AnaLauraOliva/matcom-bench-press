@@ -8,8 +8,12 @@ import {
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
 import {
+    createProgramBodySchema,
+    enrollClientBodySchema,
     listProgramsQuerySchema,
     programRoutinesQuerySchema,
+    trainerPermissionsBodySchema,
+    updateProgramBodySchema,
 } from "../validators/program-schemas.js";
 import { updateUserBodySchema } from "../validators/user-schemas.js";
 import {
@@ -39,7 +43,12 @@ export type ControllerName =
     | "getRoutine"
     | "getRoutineParameters"
     | "listPrograms"
-    | "listProgramRoutines";
+    | "listProgramRoutines"
+    | "getProgram"
+    | "createProgram"
+    | "updateProgram"
+    | "setTrainerPermissions"
+    | "enrollClient";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -190,6 +199,51 @@ const programAccessDenied: ApiErrorDoc = {
     description:
         "El mensaje real incluye el identificador del programa. ADMIN ve todos; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
 };
+
+const programManageDenied: ApiErrorDoc = {
+    status: 403,
+    code: "PROGRAM_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para esta operación sobre el programa.",
+    description:
+        "Crear, editar programas, gestionar permisos de entrenadores e inscribir clientes es exclusivo de ADMIN. Para consultar un programa rigen las reglas de acceso del listado.",
+};
+
+const programNameAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "PROGRAM_NAME_ALREADY_EXISTS",
+    message: "Ya existe un programa de entrenamiento con el nombre \"Hipertrofia inicial\".",
+    description: "El nombre del programa debe ser único, sin distinguir mayúsculas de minúsculas.",
+};
+
+const programInactive: ApiErrorDoc = {
+    status: 409,
+    code: "PROGRAM_INACTIVE",
+    message: "El programa con id 3 está inactivo.",
+    description: "No se puede inscribir (estado Activo) a un cliente en un programa inactivo.",
+};
+
+const trainerNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "TRAINER_NOT_FOUND",
+    message: "No existe el entrenador con id 7.",
+    description: "El `trainerId` de la ruta debe corresponder a un entrenador existente.",
+};
+
+const clientNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "CLIENT_NOT_FOUND",
+    message: "No existe el cliente con id 12.",
+    description: "El `clientId` debe corresponder a un cliente existente y con la cuenta activa.",
+};
+
+const invalidProgramPermission: ApiErrorDoc = {
+    status: 422,
+    code: "INVALID_PROGRAM_PERMISSION",
+    message: "Solo un jefe de sala puede validar rutinas.",
+    description:
+        "`canValidate` solo puede ser true para jefes de sala, y no se otorgan permisos a entrenadores inactivos.",
+};
+
 const commonErrors: readonly ApiErrorDoc[] = [
     {
         status: 400,
@@ -295,6 +349,53 @@ const exerciseExample = {
     muscleGroupIds: [2, 8],
     date: "2026-12-06T00:00:00.000Z",
     creatorId: 5,
+};
+
+const programDetailJsonSchema = {
+    type: "object",
+    required: [
+        "programId", "name", "objective", "description", "active",
+        "routineCount", "enrolledClientsCount", "permissions", "muscleGroups",
+    ],
+    properties: {
+        programId: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        objective: { type: "string" },
+        description: { type: "string" },
+        active: { type: "boolean" },
+        routineCount: { type: "integer", minimum: 0 },
+        enrolledClientsCount: { type: "integer", minimum: 0 },
+        permissions: {
+            type: "object",
+            required: ["canGenerate", "canValidate"],
+            properties: { canGenerate: { type: "boolean" }, canValidate: { type: "boolean" } },
+        },
+        muscleGroups: {
+            type: "array",
+            description: "Grupos musculares que cubre el ciclo del programa.",
+            items: {
+                type: "object",
+                required: ["id", "name"],
+                properties: { id: { type: "integer", minimum: 1 }, name: { type: "string" } },
+            },
+        },
+    },
+} as const;
+
+const programDetailExample = {
+    programId: 1,
+    name: "Hipertrofia inicial",
+    objective: "Aumentar fuerza y masa muscular con progresión gradual",
+    description:
+        "Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 1,
+    permissions: { canGenerate: true, canValidate: true },
+    muscleGroups: [
+        { id: 1, name: "Pectorales" },
+        { id: 2, name: "Espalda" },
+    ],
 };
 
 export const API_ROUTES: readonly ApiRouteDoc[] = [
@@ -1081,5 +1182,183 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             ...commonErrors,
         ],
     },
+    {
+        method: "get",
+        path: "/api/programs/:id",
+        controller: "getProgram",
+        summary: "Obtener programa de entrenamiento",
+        description:
+            "Devuelve el detalle de un programa, incluidos los grupos musculares que cubre el ciclo. Aplica la misma matriz de acceso que el listado de programas.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del programa.",
+        success: {
+            status: 200,
+            description: "Detalle del programa.",
+            schema: { type: "object", required: ["program"], properties: { program: programDetailJsonSchema } },
+            example: { program: programDetailExample },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/programs",
+        controller: "createProgram",
+        summary: "Crear programa de entrenamiento",
+        description:
+            "Crea un programa con su nombre, objetivo, descripción y los grupos musculares a cubrir (al menos uno, sin repetidos). Solo ADMIN. El nombre no puede repetirse (sin distinguir mayúsculas).",
+        tag: "Programas",
+        auth: "required",
+        requestSchema: createProgramBodySchema,
+        success: {
+            status: 201,
+            description: "Programa creado.",
+            schema: { type: "object", required: ["program"], properties: { program: programDetailJsonSchema } },
+            example: {
+                program: { ...programDetailExample, routineCount: 0, enrolledClientsCount: 0 },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programManageDenied,
+            programNameAlreadyExists,
+            muscleGroupNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/programs/:id",
+        controller: "updateProgram",
+        summary: "Editar programa de entrenamiento",
+        description:
+            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico). Solo ADMIN.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del programa.",
+        requestSchema: updateProgramBodySchema,
+        success: {
+            status: 200,
+            description: "Programa actualizado.",
+            schema: { type: "object", required: ["program"], properties: { program: programDetailJsonSchema } },
+            example: { program: { ...programDetailExample, name: "Hipertrofia intermedia" } },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programManageDenied,
+            programNotFound,
+            programNameAlreadyExists,
+            muscleGroupNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/programs/:id/trainers/:trainerId",
+        controller: "setTrainerPermissions",
+        summary: "Fijar permisos de un entrenador en un programa",
+        description:
+            "Establece si el entrenador puede generar y/o validar rutinas del programa (operación idempotente). Con ambos en false se revocan sus permisos. Solo un jefe de sala puede tener `canValidate`. Solo ADMIN.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "`id`: identificador del programa. `trainerId`: identificador del entrenador.",
+        requestSchema: trainerPermissionsBodySchema,
+        success: {
+            status: 200,
+            description: "Permisos establecidos.",
+            schema: {
+                type: "object",
+                required: ["permissions"],
+                properties: {
+                    permissions: {
+                        type: "object",
+                        required: ["programId", "trainerId", "canGenerate", "canValidate"],
+                        properties: {
+                            programId: { type: "integer", minimum: 1 },
+                            trainerId: { type: "integer", minimum: 1 },
+                            canGenerate: { type: "boolean" },
+                            canValidate: { type: "boolean" },
+                        },
+                    },
+                },
+            },
+            example: { permissions: { programId: 1, trainerId: 7, canGenerate: true, canValidate: false } },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programManageDenied,
+            programNotFound,
+            trainerNotFound,
+            invalidProgramPermission,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/programs/:id/clients",
+        controller: "enrollClient",
+        summary: "Inscribir cliente en un programa",
+        description:
+            "Inscribe a un cliente en el programa o, si ya estaba inscrito, cambia el estado de su inscripción (`Activo`, `Inactivo` o `Completado`; por defecto `Activo`). Nunca se borra la inscripción, para conservar el histórico. Solo ADMIN.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del programa.",
+        requestSchema: enrollClientBodySchema,
+        success: {
+            status: 200,
+            description: "Inscripción registrada o actualizada.",
+            schema: {
+                type: "object",
+                required: ["enrollment"],
+                properties: {
+                    enrollment: {
+                        type: "object",
+                        required: ["programId", "clientId", "state", "registrationDate"],
+                        properties: {
+                            programId: { type: "integer", minimum: 1 },
+                            clientId: { type: "integer", minimum: 1 },
+                            state: { type: "string", enum: ["Activo", "Inactivo", "Completado"] },
+                            registrationDate: { type: "string", format: "date-time" },
+                        },
+                    },
+                },
+            },
+            example: {
+                enrollment: {
+                    programId: 1,
+                    clientId: 12,
+                    state: "Activo",
+                    registrationDate: "2026-12-09T00:00:00.000Z",
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programManageDenied,
+            programNotFound,
+            programInactive,
+            clientNotFound,
+            ...commonErrors,
+        ],
+    },
 ];
-
