@@ -1,4 +1,6 @@
+import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
+import { IRegisterRoutineValidationResult } from "../../domain/entities/routine-validation-result.js";
 import {
     IGenerationParameters,
     IRoutineSummary,
@@ -28,6 +30,11 @@ export interface IRoutinePagination {
 
 export interface IListRoutinesPage {
     readonly routines: readonly IRoutineSummary[];
+    readonly total: number;
+}
+
+export interface IListPendingRoutinesPage {
+    readonly routines: readonly IPendingRoutine[];
     readonly total: number;
 }
 
@@ -84,6 +91,16 @@ export interface IRoutineGateway {
         filters: IRoutineFilters,
         pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage>;
+    findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IRoutinePagination,
+    ): Promise<IListPendingRoutinesPage>;
+    registerRoutineValidation(
+        idRoutine: number,
+        idTrainer: number,
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationResult>;
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],

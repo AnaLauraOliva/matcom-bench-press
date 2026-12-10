@@ -20,8 +20,10 @@ import { RoutineGenerator } from "../src/domain/services/routine-generator.js";
 import type { ExerciseGateway } from "../src/application/gateways/exercise-gateway.js";
 import type { MuscleGroupGateway } from "../src/application/gateways/muscle-group-gateway.js";
 import type {
+    IListPendingRoutinesPage,
     INewRoutineData,
     IRoutineGateway,
+    IRoutinePagination,
 } from "../src/application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
 import { MuscleGroupChecker } from "../src/application/services/muscle-group-checker.js";
@@ -29,6 +31,7 @@ import { GenerateRoutineInteractor } from "../src/application/use-cases/generate
 import { CachedRoutineStructureGateway } from "../src/interfaces/gateways/cached-routine-structure-gateway.js";
 import { GenerateRoutinePresenter } from "../src/interfaces/presenters/generate-routine-presenter.js";
 import { generateRoutineBodySchema } from "../src/interfaces/validators/routine-schemas.js";
+import { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
 
 const SAMPLE_EXERCISES: readonly Exercise[] = [
     {
@@ -353,8 +356,7 @@ function createFakes(options?: {
         findByIdWithAccess: async () => null,
         findManyByScope: async () => ({ routines: [], total: 0 }),
         findManyByProgram: async () => ({ routines: [], total: 0 }),
-        findProgramsForGeneration: async () =>
-            options?.programs ?? SAMPLE_PROGRAMS,
+        findProgramsForGeneration: async () => options?.programs ?? SAMPLE_PROGRAMS,
         create: async (data): Promise<IRoutineSummary> => {
             savedInPostgres.push(data);
             const id = nextId++;
@@ -380,6 +382,13 @@ function createFakes(options?: {
         deleteById: async (routineId) => {
             deletedFromPostgres.push(routineId);
         },
+        // En el test no se usan as'i que no hay port que implementarlas aun
+        findPendingByValidationPermission: function (idTrainer: number, pagination: IRoutinePagination): Promise<IListPendingRoutinesPage> {
+            throw new Error("Function not implemented.");
+        },
+        registerRoutineValidation: function (idRoutine: number, idTrainer: number, approved: boolean, observations: string): Promise<IRegisterRoutineValidationResult> {
+            throw new Error("Function not implemented.");
+        }
     };
 
     const innerStructures: IRoutineStructureGateway = {

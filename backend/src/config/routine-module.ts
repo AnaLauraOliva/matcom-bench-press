@@ -1,21 +1,28 @@
 import { MuscleGroupChecker } from "../application/services/muscle-group-checker.js";
 import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
 import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
+import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
+import { ListValidationRoutinesInteractor } from "../application/use-cases/list-validation-routines/list-validation-routines-interactor.js";
+import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
+import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
 import { RoutineGenerationPolicy } from "../domain/policies/routine-generation-policy.js";
 import { RoutineGenerator } from "../domain/services/routine-generator.js";
 import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
 import type { MuscleGroupGateway } from "../application/gateways/muscle-group-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
+import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
+import { ListValidationRoutinesController } from "../interfaces/controllers/list-validation-routines-controller.js";
+import { RejectRoutineController } from "../interfaces/controllers/reject-routine-controller.js";
 import type { SessionResolver } from "../interfaces/http/session-resolver.js";
 
 export interface RoutineModuleDependencies {
@@ -36,6 +43,7 @@ export function createRoutineControllers({
 }: RoutineModuleDependencies) {
     // Círculo 1: las reglas de negocio.
     const accessPolicy = new RoutineAccessPolicy();
+    const validationPolicy = new ValidationAccessPolicy();
     const generationPolicy = new RoutineGenerationPolicy();
     const generator = new RoutineGenerator();
 
@@ -52,6 +60,18 @@ export function createRoutineControllers({
         generator,
     );
     const listRoutines = new ListRoutinesInteractor(routines, accessPolicy);
+    const listValidationRoutines = new ListValidationRoutinesInteractor(
+        routines,
+        validationPolicy,
+    );
+    const acceptRoutine = new AcceptRoutineInteractor(
+        routines,
+        validationPolicy,
+    );
+    const rejectRoutine = new RejectRoutineInteractor(
+        routines,
+        validationPolicy,
+    );
     const getRoutine = new GetRoutineInteractor(
         accessChecker,
         routineStructures,
@@ -63,6 +83,12 @@ export function createRoutineControllers({
     return {
         generateRoutine: new GenerateRoutineController(sessions, generateRoutine),
         listRoutines: new ListRoutinesController(sessions, listRoutines),
+        listValidationRoutines: new ListValidationRoutinesController(
+            sessions,
+            listValidationRoutines,
+        ),
+        acceptRoutine: new AcceptRoutineController(sessions, acceptRoutine),
+        rejectRoutine: new RejectRoutineController(sessions, rejectRoutine),
         getRoutine: new GetRoutineController(sessions, getRoutine),
         getRoutineParameters: new GetRoutineParametersController(
             sessions,

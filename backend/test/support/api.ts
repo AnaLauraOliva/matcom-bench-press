@@ -96,6 +96,7 @@ export function assertError(
     response: ApiResponse,
     status: number,
     code: string,
+    message?: string,
 ): void {
     assert.equal(
         response.status,
@@ -107,6 +108,13 @@ export function assertError(
         code,
         `Se esperaba el código ${code}: ${JSON.stringify(response.body)}`,
     );
+    if (message !== undefined) {
+        assert.equal(
+            response.body?.error?.message,
+            message,
+            `Se esperaba el mensaje "${message}": ${JSON.stringify(response.body)}`,
+        );
+    }
 }
 
 let sequence = 0;

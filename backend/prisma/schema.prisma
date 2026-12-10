@@ -187,6 +187,8 @@ model Routine{
   adjustmentRequests   AdjustmentRequest[]
   includesExercises    IncludesExercise[]
   assignedRoutines     AssignedRoutine[]
+  isModificationOld    IsModification[]       @relation("OriginalRoutine")
+  isModificationNew    IsModification[]       @relation("ModifiedRoutine")
 
   @@map("Rutina")
 }
@@ -292,6 +294,7 @@ model AdjustmentRequest{
   idClient   Int      @map("id_cliente")
   idTrainer  Int      @map("id_entrenador")
   idRoutine  Int      @map("id_rutina")
+  // Resultado refleja de qué rutina salió a qué rutina paso, con la forma id_viejo -> id_nuevo
   result     String   @map("resultado")
   state      String   @map("estado")
   date       DateTime @default(now()) @map("fecha") @db.Date
@@ -341,4 +344,19 @@ model Session{
   
   @@id([idSession,idClient,idRoutine])
   @@map("Sesion")
+}
+
+// Flujo para solicitud de ajuste. Cuando se aprueba un ajuste, se crea una nueva rutina a partir de la 
+// original y el cliente en cuestión pasa de tener la rutina original a tener la rutina modificada. Si
+// se vuelve a solicitar un ajuste sobre la rutina ya ajustada, esta tabla lo reflejará. La llave la com-
+// ponen ambas rutinas (no tiene sentido que la misma rutina sea una modificación de la misma rutina ori-
+// ginal, si un cliente solicita un ajuste y dicho ajuste coincide con uno ya hecho, lo que pasa es que
+// se le asigna esa misma rutina)
+model IsModification{
+  originalRoutineId    Int     @map("id_rutina_original")
+  modificatedRoutineId Int     @map("id_rutina_modificada")
+  old                  Routine @relation("OriginalRoutine", fields: [originalRoutineId], references: [idRoutine])
+  new                  Routine @relation("ModifiedRoutine", fields: [modificatedRoutineId], references: [idRoutine])
+  @@map("Es_Modificacion")
+  @@id([originalRoutineId, modificatedRoutineId])
 }

@@ -1,4 +1,8 @@
 import {
+    IRoutineValidationResult,
+    RoutineValidationOutcome,
+} from "../../domain/entities/routine-validation-result.js";
+import {
     INewRoutineData,
     IRoutineFilters,
 } from "../../application/gateways/routine-gateway.js";
@@ -31,6 +35,7 @@ export interface IRoutineAccessRecord {
     readonly isAssigned: boolean;
     readonly hasGenerationPermission: boolean;
     readonly hasValidationPermission: boolean;
+    readonly hasValidationPermissionInAllPrograms: boolean;
 }
 
 export interface IRoutineWithAccessRecord
@@ -43,6 +48,36 @@ export interface IListRoutinesPagination {
 export interface IListRoutinesRecordPage {
     readonly routines: IRoutineBaseRecord[];
     readonly total: number;
+}
+
+export interface IPendingRoutineRecord {
+    readonly idRoutine: number;
+    readonly name: string;
+    readonly date: Date;
+    readonly idCreator: number;
+    readonly creatorName: string;
+    readonly idProgram: number;
+    readonly programName: string;
+}
+
+export interface IListPendingRoutinesRecordPage {
+    readonly routines: IPendingRoutineRecord[];
+    readonly total: number;
+}
+
+export interface IRoutineValidationRecord {
+    readonly idRoutine: number;
+    readonly name: string;
+    readonly validationDate: Date;
+    readonly idValidator: number;
+    readonly validatorName: string;
+    readonly approved: boolean;
+    readonly observations: string;
+}
+
+export interface IRegisterRoutineValidationRecordResult {
+    readonly outcome: RoutineValidationOutcome;
+    readonly routine: IRoutineValidationRecord | null;
 }
 
 export interface IRoutineDataSource {
@@ -59,6 +94,16 @@ export interface IRoutineDataSource {
         filters: IRoutineFilters,
         pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage>;
+    findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IListRoutinesPagination,
+    ): Promise<IListPendingRoutinesRecordPage>;
+    registerRoutineValidation(
+        idRoutine: number,
+        idTrainer: number,
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationRecordResult>;
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],

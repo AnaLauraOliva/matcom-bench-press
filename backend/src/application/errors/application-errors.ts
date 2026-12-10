@@ -140,6 +140,36 @@ export class ProgramAccessDeniedError extends ApplicationError {
     }
 }
 
+export class ValidationAccessDeniedError extends ApplicationError {
+    readonly code = "VALIDATION_ACCESS_DENIED";
+    constructor(
+        message = "No tienes permiso para realizar esta acción de validación.",
+    ) {
+        super(message);
+    }
+}
+
+export class RoutineAlreadyAcceptedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_ACCEPTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya fue aceptada.`);
+    }
+}
+
+export class RoutineAlreadyRejectedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_REJECTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya fue rechazada.`);
+    }
+}
+
+export class RoutineAlreadyValidatedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_VALIDATED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya tiene una validación registrada.`);
+    }
+}
+
 export class InvalidDataError extends ApplicationError {
     readonly code = "INVALID_DATA";
     constructor() {
