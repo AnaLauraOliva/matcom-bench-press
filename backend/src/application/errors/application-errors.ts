@@ -142,10 +142,31 @@ export class ProgramAccessDeniedError extends ApplicationError {
 
 export class ValidationAccessDeniedError extends ApplicationError {
     readonly code = "VALIDATION_ACCESS_DENIED";
-    constructor() {
-        super(
-            "No tienes permiso para consultar las rutinas pendientes de validación.",
-        );
+    constructor(
+        message = "No tienes permiso para consultar las rutinas pendientes de validación.",
+    ) {
+        super(message);
+    }
+}
+
+export class RoutineAlreadyAcceptedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_ACCEPTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya fue aceptada y no puede volver a aceptarse.`);
+    }
+}
+
+export class RoutineAlreadyRejectedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_REJECTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} fue rechazada y no puede aceptarse.`);
+    }
+}
+
+export class RoutineAlreadyValidatedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_VALIDATED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya tiene una validación registrada.`);
     }
 }
 

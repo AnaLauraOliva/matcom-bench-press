@@ -1,3 +1,7 @@
+import {
+    AcceptRoutineOutcome,
+    IAcceptedRoutine,
+} from "../../domain/entities/accepted-routine.js";
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
@@ -23,6 +27,11 @@ export interface IListRoutinesPage {
 export interface IListPendingRoutinesPage {
     readonly routines: readonly IPendingRoutine[];
     readonly total: number;
+}
+
+export interface IAcceptRoutineResult {
+    readonly outcome: AcceptRoutineOutcome;
+    readonly routine: IAcceptedRoutine | null;
 }
 
 // Filtros de rutina por programa
@@ -82,4 +91,8 @@ export interface IRoutineGateway {
         idTrainer: number,
         pagination: IRoutinePagination,
     ): Promise<IListPendingRoutinesPage>;
+    acceptRoutine(
+        idRoutine: number,
+        idTrainer: number,
+    ): Promise<IAcceptRoutineResult>;
 }
