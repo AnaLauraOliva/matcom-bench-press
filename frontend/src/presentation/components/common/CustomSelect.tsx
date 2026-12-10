@@ -157,7 +157,7 @@ function CustomSelect({
       </button>
 
       {isOpen && (
-        <div className="custom-select-menu" role="listbox">
+        <div className="custom-select-menu scroll-area" role="listbox">
           {options.map((option, index) => (
             <div
               key={option.value}

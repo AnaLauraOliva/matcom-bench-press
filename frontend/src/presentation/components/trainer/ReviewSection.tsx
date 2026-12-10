@@ -3,6 +3,7 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 
 import ConfirmDialog from '../common/ConfirmDialog'
 import SearchField from '../common/SearchField'
+import SectionCard from '../common/SectionCard'
 import {
   routineMatchesSearch,
   type RoutineSummary,
@@ -104,7 +105,7 @@ function ReviewSection({
   const confirmation = pendingDecision ? CONFIRMATIONS[pendingDecision] : null
 
   return (
-    <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+    <SectionCard>
       <div className="mb-4">
         <h2 className="font-bold text-[#214c48]">Rutinas pendientes de validación</h2>
         <p className="mt-1 text-xs text-[#91a29f]">
@@ -208,7 +209,7 @@ function ReviewSection({
           onCancel={() => setPendingDecision(null)}
         />
       )}
-    </section>
+    </SectionCard>
   )
 }
 

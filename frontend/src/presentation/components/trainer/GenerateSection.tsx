@@ -17,6 +17,7 @@ import { GenerateRoutine } from '../../../application/use-cases/routines/Generat
 import { createGenerateRoutinePort } from '../../../infrastructure/repositories/generateRoutineFactory'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
+import ScrollArea from '../common/ScrollArea'
 import SearchField from '../common/SearchField'
 import GeneratedRoutinePanel from './GeneratedRoutinePanel'
 
@@ -239,7 +240,7 @@ function GenerateSection({
           placeholder="Buscar por nombre, grupo muscular o tipo"
           ariaLabel="Buscar ejercicios de la rutina"
         />
-        <div className={`mt-4 space-y-3 rounded-xl border border-[#dce8e7] bg-white p-3 ${filteredExercises.length > 5 ? 'max-h-100 overflow-y-auto' : ''}`}>
+        <ScrollArea className={`mt-4 space-y-3 rounded-xl border border-[#dce8e7] bg-white p-3 ${filteredExercises.length > 5 ? 'max-h-100 overflow-y-auto' : ''}`}>
           {filteredExercises.map((exercise) => {
             const selected = selectedExercises.some((item) => item.id === exercise.id)
             return (
@@ -264,7 +265,7 @@ function GenerateSection({
               El banco está vacío. Regístralos primero en el apartado de ejercicios.
             </p>
           )}
-        </div>
+        </ScrollArea>
       </aside>
     </div>
   )

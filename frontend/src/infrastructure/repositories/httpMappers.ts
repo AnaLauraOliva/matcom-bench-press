@@ -204,6 +204,7 @@ export function mapProgram(program: ApiProgram): TrainingProgramSummary {
     objective: program.objective,
     description: program.description,
     enrolledClientsCount: program.enrolledClientsCount,
+    routineCount: program.routineCount,
     permissions: {
       canGenerate: program.permissions.canGenerate,
       canValidate: program.permissions.canValidate,

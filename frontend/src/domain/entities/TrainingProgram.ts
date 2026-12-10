@@ -12,6 +12,7 @@ export type TrainingProgramSummary = {
   objective: string
   description: string
   enrolledClientsCount: number
+  routineCount: number
   permissions: ProgramPermissions
 }
 

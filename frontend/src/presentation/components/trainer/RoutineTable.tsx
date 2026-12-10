@@ -1,5 +1,6 @@
 
 import type { TrainingRoutine } from '../../../domain/entities/TrainerDashboard'
+import ScrollArea from '../common/ScrollArea'
 
 /** Convierte el estado de una rutina en una etiqueta visual consistente. */
 export function RoutineStatus({ status }: { status: TrainingRoutine['status'] }) {
@@ -19,7 +20,7 @@ export function RoutineStatus({ status }: { status: TrainingRoutine['status'] })
 /** Tabla reutilizable para mostrar las rutinas recientes o disponibles. */
 export default function RoutineTable({ routines }: { routines: TrainingRoutine[] }) {
   return (
-    <div className="overflow-x-auto">
+    <ScrollArea className="overflow-x-auto">
       <table className="w-full min-w-170 text-left text-sm">
         <thead>
           <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
@@ -42,6 +43,6 @@ export default function RoutineTable({ routines }: { routines: TrainingRoutine[]
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }

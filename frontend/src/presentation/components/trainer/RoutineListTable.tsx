@@ -2,6 +2,8 @@ import { ClipboardCheck, Eye } from 'lucide-react'
 
 import type { RoutineSummary, RoutineValidationStatus } from '../../../domain/entities/Routine'
 
+import ScrollArea from '../common/ScrollArea'
+
 const STATUS_STYLES: Record<RoutineValidationStatus, string> = {
   Aprobada: 'bg-emerald-50 text-emerald-700',
   Pendiente: 'bg-amber-50 text-amber-700',
@@ -42,7 +44,7 @@ function RoutineListTable({
   const showAction = Boolean(onViewStructure || onValidate)
 
   return (
-    <div className="overflow-x-auto">
+    <ScrollArea className="overflow-x-auto">
       <table className="w-full min-w-200 text-left text-sm">
         <thead>
           <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
@@ -111,7 +113,7 @@ function RoutineListTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   )
 }
 

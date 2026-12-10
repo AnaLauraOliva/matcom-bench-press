@@ -3,6 +3,7 @@ import { BookOpen, Plus, X } from 'lucide-react'
 
 import CustomSelect from '../common/CustomSelect'
 import DescriptionDialog from '../common/DescriptionDialog'
+import SectionCard from '../common/SectionCard'
 import { INTENSITY_LEVELS } from '../../../domain/entities/Exercise'
 import type {
   CreateExerciseInput,
@@ -12,6 +13,7 @@ import type {
 } from '../../../domain/entities/Exercise'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
+import ScrollArea from '../common/ScrollArea'
 import SearchField from '../common/SearchField'
 
 /** Permite consultar, buscar y registrar ejercicios en el banco. */
@@ -89,7 +91,7 @@ function ExercisesSection({
   }
 
   return (
-    <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+    <SectionCard>
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="shrink-0">
           <h2 className="font-bold text-[#214c48]">Ejercicios registrados</h2>
@@ -206,7 +208,7 @@ function ExercisesSection({
       {isLoading ? (
         <div className="py-12 text-center text-sm text-[#91a29f]">Cargando ejercicios…</div>
       ) : exercises.length ? (
-        <div className="overflow-x-auto">
+        <ScrollArea className="overflow-x-auto">
           <table className="w-full min-w-150 text-left text-sm">
             <thead>
               <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
@@ -242,7 +244,7 @@ function ExercisesSection({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       ) : (
         <div className="py-12 text-center text-sm text-[#91a29f]">No hay ejercicios que coincidan con la búsqueda.</div>
       )}
@@ -256,7 +258,7 @@ function ExercisesSection({
         />
       )}
 
-    </section>
+    </SectionCard>
   )
 }
 

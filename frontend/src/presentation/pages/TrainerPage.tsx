@@ -31,8 +31,8 @@ import RoutinesSection from '../components/trainer/RoutinesSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
-import WorkInProgressNotice from '../components/WorkInProgressNotice'
-import BackendIntegrationNotice from '../components/BackendIntegrationNotice'
+import WorkInProgressNotice from '../components/development/WorkInProgressNotice'
+import BackendIntegrationNotice from '../components/development/BackendIntegrationNotice'
 
 const dashboardRepository = new MockTrainerDashboardRepository()
 const getTrainerDashboard = new GetTrainerDashboard(dashboardRepository)
@@ -174,7 +174,7 @@ function TrainerPage() {
           <div className="flex items-center gap-3">
             <button
               aria-label="Abrir menú"
-              className="rounded-lg p-2 text-[#52716d] hover:bg-[#f1f7f6] lg:hidden"
+              className="rounded-lg p-2 text-[#52716d] hover:bg-[#f1f7f6]"
               onClick={() => setMobileMenuOpen(true)}
             >
               <Menu size={21} />
@@ -196,7 +196,7 @@ function TrainerPage() {
         </>
       }
       footer={
-        <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-[#e4ecea] pt-5 text-xs text-[#91a29f]">
+        <footer className="mx-auto mt-12 flex max-w-360 flex-wrap items-center justify-between gap-3 border-t border-[#e4ecea] px-5 pb-6 pt-5 text-xs text-[#91a29f] sm:px-8 lg:px-10">
           <span>© 2026 MatCom Bench Press · Plataforma de gestión de entrenamiento</span>
           <span>Panel de trabajo</span>
         </footer>

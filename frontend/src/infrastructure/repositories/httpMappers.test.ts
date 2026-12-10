@@ -68,6 +68,7 @@ describe('mapeo del contrato de programas', () => {
       objective: 'Mejorar capacidad cardiovascular',
       description: 'Programa centrado en actividades aeróbicas continuas.',
       enrolledClientsCount: 7,
+      routineCount: 4,
       permissions: { canGenerate: true, canValidate: false },
     })
   })

@@ -14,6 +14,7 @@ function program(overrides: Partial<TrainingProgramSummary> = {}): TrainingProgr
     objective: '',
     description: '',
     enrolledClientsCount: 0,
+    routineCount: 0,
     permissions: { canGenerate: false, canValidate: false },
     ...overrides,
   }

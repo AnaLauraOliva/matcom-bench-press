@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import SearchField from '../common/SearchField'
+import SectionCard from '../common/SectionCard'
 import {
   routineMatchesSearch,
   totalAssignedClients,
@@ -35,7 +36,7 @@ function RoutinesSection({
   const totalClients = totalAssignedClients(routines, creatorId)
 
   return (
-    <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+    <SectionCard>
       <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-bold text-[#214c48]">Rutinas de tus programas</h2>
@@ -84,7 +85,7 @@ function RoutinesSection({
           onClose={close}
         />
       )}
-    </section>
+    </SectionCard>
   )
 }
 

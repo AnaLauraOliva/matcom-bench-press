@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { BookOpen, Eye } from 'lucide-react'
 
 import DescriptionDialog from '../common/DescriptionDialog'
+import ScrollArea from '../common/ScrollArea'
+import SectionCard from '../common/SectionCard'
 import {
   attendsProgram,
   totalAttendedEnrollments,
@@ -23,7 +25,7 @@ function ProgramsSection({
   const totalEnrollments = totalAttendedEnrollments(programs)
 
   return (
-    <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+    <SectionCard>
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-bold text-[#214c48]">Programas de entrenamiento</h2>
@@ -44,8 +46,8 @@ function ProgramsSection({
           No hay programas de entrenamiento registrados.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-250 text-left text-sm">
+        <ScrollArea className="overflow-x-auto">
+          <table className="w-full min-w-270 text-left text-sm">
             <thead>
               <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
                 <th className="px-3 py-3 font-bold">Programa</th>
@@ -55,6 +57,7 @@ function ProgramsSection({
                 <th className="px-3 py-3 font-bold">Rutinas</th>
                 <th className="px-3 py-3 font-bold">Inscripciones</th>
                 <th className="px-3 py-3 font-bold">Atiende</th>
+                <th className="px-3 py-3" />
               </tr>
             </thead>
             <tbody>
@@ -89,6 +92,15 @@ function ProgramsSection({
                         {program.active ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
+                    <td className="px-3 py-4 text-[#718783]">{program.routineCount}</td>
+                    <td className="px-3 py-4 text-[#718783]">{program.enrolledClientsCount}</td>
+                    <td className="px-3 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${attended ? 'bg-[#e8f4f2] text-[#00645d]' : 'bg-slate-100 text-slate-500'}`}
+                      >
+                        {attended ? 'Sí' : 'No'}
+                      </span>
+                    </td>
                     <td className="px-3 py-4">
                       <button
                         type="button"
@@ -98,23 +110,15 @@ function ProgramsSection({
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
                       >
                         <Eye size={15} />
-                        Ver
+                        Ver rutinas
                       </button>
-                    </td>
-                    <td className="px-3 py-4 text-[#718783]">{program.enrolledClientsCount}</td>
-                    <td className="px-3 py-4">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${attended ? 'bg-[#e8f4f2] text-[#00645d]' : 'bg-slate-100 text-slate-500'}`}
-                      >
-                        {attended ? 'Sí' : 'No'}
-                      </span>
                     </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
 
       {selectedProgram && (
@@ -125,7 +129,7 @@ function ProgramsSection({
           onClose={() => setSelectedProgram(null)}
         />
       )}
-    </section>
+    </SectionCard>
   )
 }
 
