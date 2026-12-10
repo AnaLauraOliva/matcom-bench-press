@@ -5,6 +5,7 @@ import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exer
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
 import {
     rejectRoutineBodySchema,
+    generateRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
@@ -17,6 +18,15 @@ import {
     updateProgramBodySchema,
 } from "../validators/program-schemas.js";
 import { updateUserBodySchema } from "../validators/user-schemas.js";
+import {
+    changeEnrollmentStateBodySchema,
+    clientProgramsQuerySchema,
+    listClientsQuerySchema,
+} from "../validators/client-schemas.js";
+import {
+    listTrainersQuerySchema,
+    trainerProgramsQuerySchema,
+} from "../validators/trainer-schemas.js";
 import {
     createLocationBodySchema,
     listLocationQuerySchema,
@@ -40,6 +50,7 @@ export type ControllerName =
     | "deleteExercise"
     | "listExercises"
     | "listMuscleGroups"
+    | "generateRoutine"
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
@@ -52,7 +63,12 @@ export type ControllerName =
     | "createProgram"
     | "updateProgram"
     | "setTrainerPermissions"
-    | "enrollClient";
+    | "enrollClient"
+    | "listTrainers"
+    | "listTrainerPrograms"
+    | "listClients"
+    | "listClientPrograms"
+    | "changeEnrollmentState";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -188,6 +204,29 @@ const routineAccessDenied: ApiErrorDoc = {
         "El mensaje real incluye el identificador de la rutina. ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
 };
 
+const routineGenerationForbidden: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_GENERATION_FORBIDDEN",
+    message: "No tienes permisos para generar rutinas en alguno de los programas seleccionados.",
+    description:
+        "Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas indicados pueden generar rutinas.",
+};
+
+const insufficientExercises: ApiErrorDoc = {
+    status: 422,
+    code: "INSUFFICIENT_EXERCISES",
+    message: "No hay suficientes ejercicios disponibles para generar la rutina: se pidieron 12 y solo hay 10.",
+    description:
+        "El banco de ejercicios no contiene suficientes ejercicios únicos para satisfacer `exerciseCount`.",
+};
+
+const invalidRoutineData: ApiErrorDoc = {
+    status: 400,
+    code: "INVALID_ROUTINE_DATA",
+    message: "Las proporciones por tipo deben sumar 100 (o 1).",
+    description: "Los parámetros de generación no cumplen las reglas de negocio.",
+};
+
 const programNotFound: ApiErrorDoc = {
     status: 404,
     code: "PROGRAM_NOT_FOUND",
@@ -294,6 +333,30 @@ const invalidProgramPermission: ApiErrorDoc = {
     message: "Solo un jefe de sala puede validar rutinas.",
     description:
         "`canValidate` solo puede ser true para jefes de sala, y no se otorgan permisos a entrenadores inactivos.",
+};
+
+
+const trainerAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "TRAINER_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar esa información del entrenador.",
+    description:
+        "Los entrenadores y jefes de sala pueden listar entrenadores, pero los programas de un entrenador solo los ve un ADMIN o el propio entrenador. Los clientes no tienen acceso.",
+};
+
+const clientAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "CLIENT_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para esta operación sobre clientes.",
+    description:
+        "Listar clientes está permitido a ADMIN, TRAINER y HEAD_TRAINER. Las inscripciones de un cliente las ve un ADMIN, el propio cliente o un entrenador (solo sus programas). Cambiar el estado de una inscripción es exclusivo de ADMIN.",
+};
+
+const enrollmentNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ENROLLMENT_NOT_FOUND",
+    message: "El cliente con id 12 no está inscrito en el programa con id 1.",
+    description: "El cliente existe pero no tiene inscripción en ese programa.",
 };
 
 const commonErrors: readonly ApiErrorDoc[] = [
@@ -448,6 +511,104 @@ const programDetailExample = {
         { id: 1, name: "Pectorales" },
         { id: 2, name: "Espalda" },
     ],
+};
+
+const pageJsonProperties = {
+    page: { type: "integer", minimum: 1 },
+    limit: { type: "integer", minimum: 1 },
+    total: { type: "integer", minimum: 0 },
+    totalPages: { type: "integer", minimum: 0 },
+} as const;
+
+const trainerPermissionJsonSchema = {
+    type: "object",
+    required: ["canGenerate", "canValidate"],
+    properties: { canGenerate: { type: "boolean" }, canValidate: { type: "boolean" } },
+} as const;
+
+const trainerSummaryJsonSchema = {
+    type: "object",
+    required: [
+        "trainerId", "name", "email", "phone", "specialty", "isHeadTrainer",
+        "active", "registerDate", "programsCount", "programPermissions",
+    ],
+    properties: {
+        trainerId: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        email: { type: ["string", "null"], description: "Solo visible para ADMIN." },
+        phone: { type: ["string", "null"], description: "Solo visible para ADMIN." },
+        specialty: { type: "string" },
+        isHeadTrainer: { type: "boolean" },
+        active: { type: "boolean" },
+        registerDate: { type: "string", format: "date-time" },
+        programsCount: { type: "integer", minimum: 0, description: "Programas en los que puede generar o validar." },
+        programPermissions: {
+            description: "Permisos sobre el programa filtrado con `programId`; null si no se filtró por programa.",
+            oneOf: [trainerPermissionJsonSchema, { type: "null" }],
+        },
+    },
+} as const;
+
+const clientSummaryJsonSchema = {
+    type: "object",
+    required: [
+        "clientId", "name", "email", "phone", "age", "gender", "location", "active",
+        "registerDate", "enrolledProgramsCount", "activeProgramsCount", "enrollment",
+    ],
+    properties: {
+        clientId: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        email: { type: ["string", "null"], description: "Solo visible para ADMIN." },
+        phone: { type: ["string", "null"], description: "Solo visible para ADMIN." },
+        age: { type: "integer", minimum: 0 },
+        gender: { type: "string", enum: ["MASCULINO", "FEMENINO", "OTRO"] },
+        location: {
+            type: "object",
+            required: ["locationId", "name"],
+            properties: { locationId: { type: "integer", minimum: 1 }, name: { type: "string" } },
+        },
+        active: { type: "boolean" },
+        registerDate: { type: "string", format: "date-time" },
+        enrolledProgramsCount: { type: "integer", minimum: 0, description: "Inscripciones visibles para quien consulta." },
+        activeProgramsCount: { type: "integer", minimum: 0 },
+        enrollment: {
+            description: "Inscripción en el programa filtrado con `programId`; null si no se filtró por programa.",
+            oneOf: [
+                {
+                    type: "object",
+                    required: ["programId", "state", "registrationDate"],
+                    properties: {
+                        programId: { type: "integer", minimum: 1 },
+                        state: { type: "string", enum: ["Activo", "Inactivo", "Completado"] },
+                        registrationDate: { type: "string", format: "date-time" },
+                    },
+                },
+                { type: "null" },
+            ],
+        },
+    },
+} as const;
+
+const clientEnrollmentJsonSchema = {
+    type: "object",
+    required: ["programId", "programName", "programObjective", "programActive", "state", "registrationDate"],
+    properties: {
+        programId: { type: "integer", minimum: 1 },
+        programName: { type: "string" },
+        programObjective: { type: "string" },
+        programActive: { type: "boolean" },
+        state: { type: "string", enum: ["Activo", "Inactivo", "Completado"] },
+        registrationDate: { type: "string", format: "date-time" },
+    },
+} as const;
+
+const clientEnrollmentExample = {
+    programId: 1,
+    programName: "Hipertrofia inicial",
+    programObjective: "Aumentar fuerza y masa muscular con progresión gradual",
+    programActive: true,
+    state: "Activo",
+    registrationDate: "2026-11-16T00:00:00.000Z",
 };
 
 export const API_ROUTES: readonly ApiRouteDoc[] = [
@@ -987,6 +1148,85 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         errors: [...exerciseSessionErrors, exerciseForbidden, ...commonErrors],
     },
     {
+        method: "post",
+        path: "/api/routines",
+        controller: "generateRoutine",
+        summary: "Generar rutina automáticamente",
+        description:
+            "Genera y persiste una rutina en PostgreSQL y su estructura de bloques en MongoDB. Selecciona ejercicios automáticamente desde el banco según programas, grupos musculares, proporciones e intensidad, pudiendo ejecutarse sin preseleccionar ejercicios (`exercises` opcional).",
+        tag: "Rutinas",
+        auth: "required",
+        requestSchema: generateRoutineBodySchema,
+        success: {
+            status: 201,
+            description: "Rutina generada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 4,
+                    name: "Rutina · Hipertrofia inicial",
+                    date: "2026-12-10T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.5,
+                        cardio: 0.25,
+                        flexibility: 0.25,
+                        exercisesNumber: 4,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Calentamiento",
+                            order: 1,
+                            duration: 5,
+                            repetitions: null,
+                            rest: null,
+                            exercises: [
+                                {
+                                    exerciseId: 8,
+                                    exerciseName: "Estiramiento de isquiotibiales",
+                                    order: 1,
+                                    sets: 2,
+                                    repetitions: null,
+                                    time: 30,
+                                    intensity: "Bajo",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            muscleGroupNotFound,
+            exerciseNotFound,
+            insufficientExercises,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "get",
         path: "/api/routines",
         controller: "listRoutines",
@@ -1133,7 +1373,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listPrograms",
         summary: "Listar programas de entrenamiento",
         description:
-            "Devuelve todos los programas de entrenamiento. Todos los usuarios autenticados (ADMIN, TRAINER, HEAD_TRAINER y CLIENT) pueden consultar el listado completo. Cada programa incluye `attends`, verdadero solo para TRAINER y HEAD_TRAINER con permiso de generación o de validación; para ADMIN y CLIENT siempre es false. Acepta búsqueda, filtro por estado activo, filtros de permiso, `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Programas",
         auth: "required",
         querySchema: listProgramsQuerySchema,
@@ -1153,7 +1393,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                         active: true,
                         routineCount: 1,
                         enrolledClientsCount: 1,
-                        attends: true,
+                        permissions: {
+                            canGenerate: true,
+                            canValidate: true,
+                        },
                     },
                 ],
             },
@@ -1163,6 +1406,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidToken,
             inactiveUser,
             userDeleted,
+            programAccessDenied,
             ...commonErrors,
         ],
     },
@@ -1172,7 +1416,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Para listar las rutinas se mantiene la política de acceso por programa: ADMIN accede a todos; TRAINER y HEAD_TRAINER acceden si tienen permiso de generación o de validación. Acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -1192,7 +1436,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                     active: true,
                     routineCount: 1,
                     enrolledClientsCount: 1,
-                    attends: true,
+                    permissions: {
+                        canGenerate: true,
+                        canValidate: true,
+                    },
                 },
                 routines: [
                     {
@@ -1455,6 +1702,56 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         ],
     },
     {
+        method: "get",
+        path: "/api/trainers",
+        controller: "listTrainers",
+        summary: "Listar entrenadores",
+        description:
+            "Lista paginada de entrenadores y jefes de sala. ADMIN ve todos; TRAINER y HEAD_TRAINER solo a quienes comparten algún programa con ellos. Filtros: `search` (nombre), `specialty`, `programId` (con permiso en ese programa; combinado con `specialty` da la especialidad por programa), `isHeadTrainer`, `active`, `canGenerate`, `canValidate` (sobre el programa indicado o, sin `programId`, sobre cualquiera). Ordena con `sortBy` (name, specialty, registerDate) y `sortOrder`; `page` por defecto 1, `limit` por defecto 20 (máximo 100). Email y teléfono solo los ve un ADMIN.",
+        tag: "Entrenadores",
+        auth: "required",
+        querySchema: listTrainersQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de entrenadores.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: { items: { type: "array", items: trainerSummaryJsonSchema }, ...pageJsonProperties },
+            },
+            example: {
+                items: [
+                    {
+                        trainerId: 6,
+                        name: "Satoru Gojo",
+                        email: "gojo@example.com",
+                        phone: "+5355550006",
+                        specialty: "Fuerza e hipertrofia",
+                        isHeadTrainer: true,
+                        active: true,
+                        registerDate: "2026-11-01T00:00:00.000Z",
+                        programsCount: 2,
+                        programPermissions: { canGenerate: true, canValidate: true },
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 1,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            trainerAccessDenied,
+            programAccessDenied,
+            programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "post",
         path: "/api/validation/routines/:id/accept",
         controller: "acceptRoutine",
@@ -1475,7 +1772,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                 name: "Movilidad general",
                 validationDate: "2026-12-09T00:00:00.000Z",
                 validator: { id: 6, name: "Satoru Gojo" },
-            },
+                    },
         },
         errors: [
             invalidData,
@@ -1487,6 +1784,64 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAccepted,
             routineAlreadyRejected,
             routineAlreadyValidated,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/trainers/:id/programs",
+        controller: "listTrainerPrograms",
+        summary: "Programas de un entrenador",
+        description:
+            "Devuelve los programas en los que el entrenador puede generar y/o validar rutinas, con sus permisos en cada uno. Lo consultan un ADMIN o el propio entrenador. Filtros opcionales: `canGenerate` y `canValidate`.",
+        tag: "Entrenadores",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del entrenador.",
+        querySchema: trainerProgramsQuerySchema,
+        success: {
+            status: 200,
+            description: "Programas del entrenador.",
+            schema: {
+                type: "object",
+                required: ["trainerId", "programs"],
+                properties: {
+                    trainerId: { type: "integer", minimum: 1 },
+                    programs: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            required: ["programId", "name", "objective", "active", "permissions"],
+                            properties: {
+                                programId: { type: "integer", minimum: 1 },
+                                name: { type: "string" },
+                                objective: { type: "string" },
+                                active: { type: "boolean" },
+                                permissions: trainerPermissionJsonSchema,
+                            },
+                        },
+                    },
+                },
+            },
+            example: {
+                trainerId: 6,
+                programs: [
+                    {
+                        programId: 1,
+                        name: "Hipertrofia inicial",
+                        objective: "Aumentar fuerza y masa muscular con progresión gradual",
+                        active: true,
+                        permissions: { canGenerate: true, canValidate: true },
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            trainerAccessDenied,
+            trainerNotFound,
             ...commonErrors,
         ],
     },
@@ -1513,7 +1868,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                 validationDate: "2026-12-09T00:00:00.000Z",
                 validator: { id: 6, name: "Satoru Gojo" },
                 observations: "Ajustar la selección de ejercicios y volver a presentar.",
-            },
+                },
         },
         errors: [
             invalidData,
@@ -1525,6 +1880,125 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAccepted,
             routineAlreadyRejected,
             routineAlreadyValidated,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/clients",
+        controller: "listClients",
+        summary: "Listar clientes",
+        description:
+            "Lista paginada de clientes. ADMIN ve todos; TRAINER y HEAD_TRAINER solo los inscritos en programas a los que tienen acceso. Filtros: `search` (nombre), `locationId` (sede), `programId`, `enrollmentState` (Activo, Inactivo, Completado; sobre el programa indicado o sobre cualquiera), `gender`, `minAge`, `maxAge`, `active`. Ordena con `sortBy` (name, age, registerDate) y `sortOrder`; `page` por defecto 1, `limit` por defecto 20 (máximo 100). Email y teléfono solo los ve un ADMIN.",
+        tag: "Clientes",
+        auth: "required",
+        querySchema: listClientsQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de clientes.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: { items: { type: "array", items: clientSummaryJsonSchema }, ...pageJsonProperties },
+            },
+            example: {
+                items: [
+                    {
+                        clientId: 12,
+                        name: "Ana Pérez",
+                        email: "ana@example.com",
+                        phone: "+5355551234",
+                        age: 28,
+                        gender: "FEMENINO",
+                        location: { locationId: 1, name: "Sede Centro" },
+                        active: true,
+                        registerDate: "2026-11-16T00:00:00.000Z",
+                        enrolledProgramsCount: 2,
+                        activeProgramsCount: 1,
+                        enrollment: { programId: 1, state: "Activo", registrationDate: "2026-11-16T00:00:00.000Z" },
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 1,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            clientAccessDenied,
+            programAccessDenied,
+            programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/clients/:id/programs",
+        controller: "listClientPrograms",
+        summary: "Programas de un cliente",
+        description:
+            "Devuelve los programas a los que está inscrito el cliente y el estado de cada inscripción. Lo consultan un ADMIN, el propio cliente y los entrenadores (estos solo ven los programas a los que tienen acceso). Filtro opcional `state`.",
+        tag: "Clientes",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del cliente.",
+        querySchema: clientProgramsQuerySchema,
+        success: {
+            status: 200,
+            description: "Inscripciones del cliente.",
+            schema: {
+                type: "object",
+                required: ["clientId", "enrollments"],
+                properties: {
+                    clientId: { type: "integer", minimum: 1 },
+                    enrollments: { type: "array", items: clientEnrollmentJsonSchema },
+                },
+            },
+            example: { clientId: 12, enrollments: [clientEnrollmentExample] },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            clientAccessDenied,
+            clientNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/clients/:id/programs/:programId",
+        controller: "changeEnrollmentState",
+        summary: "Cambiar el estado de una inscripción",
+        description:
+            "Cambia el estado de la inscripción de un cliente en un programa (`Activo`, `Inactivo` o `Completado`). La baja es el estado `Inactivo`: la inscripción no se borra, para conservar el histórico. Reactivar (`Activo`) exige que el programa esté activo. Solo ADMIN. Para inscribir por primera vez usa POST /api/programs/:id/clients.",
+        tag: "Clientes",
+        auth: "required",
+        paramDescription: "`id`: identificador del cliente. `programId`: identificador del programa.",
+        requestSchema: changeEnrollmentStateBodySchema,
+        success: {
+            status: 200,
+            description: "Inscripción actualizada.",
+            schema: {
+                type: "object",
+                required: ["enrollment"],
+                properties: { enrollment: clientEnrollmentJsonSchema },
+            },
+            example: { enrollment: { ...clientEnrollmentExample, state: "Inactivo" } },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            clientAccessDenied,
+            clientNotFound,
+            enrollmentNotFound,
+            programInactive,
             ...commonErrors,
         ],
     },

@@ -1,6 +1,8 @@
+import { MuscleGroupChecker } from "../application/services/muscle-group-checker.js";
 import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
 import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
 import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
+import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
@@ -8,10 +10,14 @@ import { ListValidationRoutinesInteractor } from "../application/use-cases/list-
 import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
 import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
+import { RoutineGenerationPolicy } from "../domain/policies/routine-generation-policy.js";
+import { RoutineGenerator } from "../domain/services/routine-generator.js";
 import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
+import type { MuscleGroupGateway } from "../application/gateways/muscle-group-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
 import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
+import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
@@ -23,23 +29,36 @@ export interface RoutineModuleDependencies {
     readonly routines: IRoutineGateway;
     readonly routineStructures: IRoutineStructureGateway;
     readonly exercises: ExerciseGateway;
+    readonly muscleGroups: MuscleGroupGateway;
     readonly sessions: SessionResolver;
 }
 
-// Cableado de la consulta de rutinas (listado, detalle y parámetros).
+// Cableado de rutinas (generación, listado, detalle y parámetros).
 export function createRoutineControllers({
     routines,
     routineStructures,
     exercises,
+    muscleGroups,
     sessions,
 }: RoutineModuleDependencies) {
     // Círculo 1: las reglas de negocio.
     const accessPolicy = new RoutineAccessPolicy();
     const validationPolicy = new ValidationAccessPolicy();
+    const generationPolicy = new RoutineGenerationPolicy();
+    const generator = new RoutineGenerator();
 
     // Círculo 2: los servicios compartidos y los casos de uso.
     const accessChecker = new RoutineAccessChecker(routines, accessPolicy);
     const nameResolver = new RoutineStructureNameResolver(exercises);
+    const muscleGroupChecker = new MuscleGroupChecker(muscleGroups);
+    const generateRoutine = new GenerateRoutineInteractor(
+        routines,
+        routineStructures,
+        exercises,
+        muscleGroupChecker,
+        generationPolicy,
+        generator,
+    );
     const listRoutines = new ListRoutinesInteractor(routines, accessPolicy);
     const listValidationRoutines = new ListValidationRoutinesInteractor(
         routines,
@@ -62,6 +81,7 @@ export function createRoutineControllers({
 
     // Círculo 3: los controladores.
     return {
+        generateRoutine: new GenerateRoutineController(sessions, generateRoutine),
         listRoutines: new ListRoutinesController(sessions, listRoutines),
         listValidationRoutines: new ListValidationRoutinesController(
             sessions,

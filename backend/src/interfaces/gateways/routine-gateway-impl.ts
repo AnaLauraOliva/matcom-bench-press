@@ -1,6 +1,7 @@
 import {
     IListPendingRoutinesPage,
     IListRoutinesPage,
+    INewRoutineData,
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
@@ -11,6 +12,7 @@ import {
     IRegisterRoutineValidationResult,
     IRoutineValidationResult,
 } from "../../domain/entities/routine-validation-result.js";
+import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
@@ -160,6 +162,19 @@ export class RoutineGatewayImpl implements IRoutineGateway {
             observations,
         );
         return toRoutineValidationResult(result);
+    }
+    findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]> {
+        return this.dataSource.findProgramsForGeneration(trainerId, programIds);
+    }
+    async create(data: INewRoutineData): Promise<IRoutineSummary> {
+        const record = await this.dataSource.create(data);
+        return toRoutineSummary(record);
+    }
+    deleteById(routineId: number): Promise<void> {
+        return this.dataSource.deleteById(routineId);
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }
