@@ -140,6 +140,15 @@ export class ProgramAccessDeniedError extends ApplicationError {
     }
 }
 
+export class ValidationAccessDeniedError extends ApplicationError {
+    readonly code = "VALIDATION_ACCESS_DENIED";
+    constructor() {
+        super(
+            "No tienes permiso para consultar las rutinas pendientes de validación.",
+        );
+    }
+}
+
 export class InvalidDataError extends ApplicationError {
     readonly code = "INVALID_DATA";
     constructor() {

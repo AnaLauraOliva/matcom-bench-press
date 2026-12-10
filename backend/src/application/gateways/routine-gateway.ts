@@ -1,3 +1,4 @@
+import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
@@ -16,6 +17,11 @@ export interface IRoutinePagination {
 
 export interface IListRoutinesPage {
     readonly routines: readonly IRoutineSummary[];
+    readonly total: number;
+}
+
+export interface IListPendingRoutinesPage {
+    readonly routines: readonly IPendingRoutine[];
     readonly total: number;
 }
 
@@ -72,4 +78,8 @@ export interface IRoutineGateway {
         filters: IRoutineFilters,
         pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage>;
+    findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IRoutinePagination,
+    ): Promise<IListPendingRoutinesPage>;
 }
