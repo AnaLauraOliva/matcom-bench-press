@@ -3,8 +3,10 @@ import { IRoutineValidation } from "../../../domain/entities/routine-summary.js"
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
 import {
+    IListPendingRoutinesRecordPage,
     IListRoutinesPagination,
     IListRoutinesRecordPage,
+    IPendingRoutineRecord,
     IRoutineBaseRecord,
     IRoutineDataSource,
     IRoutineWithAccessRecord,
@@ -349,6 +351,73 @@ const routineBaseSelect = (actorId: number) =>
         _count: { select: { assignedRoutines: true } },
     }) satisfies Prisma.RoutineSelect;
 
+// Las rutinas pendientes son las que todavía no tienen fila en Validar_Rutina.
+// Solo se consideran las que pertenecen a un programa en el que el jefe de sala
+// (que también es entrenador) tiene permiso de validar.
+function pendingRoutineWhere(idTrainer: number): Prisma.RoutineWhereInput {
+    return {
+        validateRoutine: null,
+        routineBelongProgram: {
+            some: {
+                trainingProgram: {
+                    validateRoutinePermission: {
+                        some: { idTrainer },
+                    },
+                },
+            },
+        },
+    };
+}
+
+const pendingRoutineSelect = (idTrainer: number) =>
+    ({
+        idRoutine: true,
+        name: true,
+        date: true,
+        idCreator: true,
+        creator: {
+            select: {
+                user: { select: { name: true } },
+            },
+        },
+        routineBelongProgram: {
+            where: {
+                trainingProgram: {
+                    validateRoutinePermission: {
+                        some: { idTrainer },
+                    },
+                },
+            },
+            select: {
+                trainingProgram: {
+                    select: { idProgram: true, name: true },
+                },
+            },
+            orderBy: { idProgram: "asc" },
+            take: 1,
+        },
+    }) satisfies Prisma.RoutineSelect;
+
+type PendingRoutineRow = Prisma.RoutineGetPayload<{
+    select: ReturnType<typeof pendingRoutineSelect>;
+}>;
+
+function toPendingRoutineRecord(
+    row: PendingRoutineRow,
+): IPendingRoutineRecord | null {
+    const program = row.routineBelongProgram[0]?.trainingProgram;
+    if (program === undefined) return null;
+    return {
+        idRoutine: row.idRoutine,
+        name: row.name,
+        date: row.date,
+        idCreator: row.idCreator,
+        creatorName: row.creator.user.name ?? "Desconocido",
+        idProgram: program.idProgram,
+        programName: program.name,
+    };
+}
+
 export class PrismaRoutineDataSource implements IRoutineDataSource {
     constructor(private readonly prisma: PrismaClient) {}
     async findByIdWithAccess(
@@ -467,6 +536,31 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         ]);
         return {
             routines: rows.map((row) => toBaseRecord(row)),
+            total,
+        };
+    }
+    async findPendingByValidationPermission(
+        idTrainer: number,
+        { page, limit }: IListRoutinesPagination,
+    ): Promise<IListPendingRoutinesRecordPage> {
+        const where = pendingRoutineWhere(idTrainer);
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: pendingRoutineSelect(idTrainer),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
+        return {
+            routines: rows
+                .map(toPendingRoutineRecord)
+                .filter(
+                    (record): record is IPendingRoutineRecord =>
+                        record !== null,
+                ),
             total,
         };
     }
