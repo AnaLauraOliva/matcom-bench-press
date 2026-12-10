@@ -31,6 +31,7 @@ export interface IRoutineAccessRecord {
     readonly isAssigned: boolean;
     readonly hasGenerationPermission: boolean;
     readonly hasValidationPermission: boolean;
+    readonly hasValidationPermissionInAllPrograms: boolean;
 }
 
 export interface IRoutineWithAccessRecord

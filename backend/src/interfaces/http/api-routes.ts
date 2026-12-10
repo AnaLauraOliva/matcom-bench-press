@@ -209,7 +209,7 @@ const validationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de consultar las rutinas pendientes de validación.",
     description:
-        "El actor debe tener rol HEAD_TRAINER. En las operaciones sobre una rutina, además debe tener permiso de validar en al menos uno de los programas a los que pertenece.",
+        "El actor debe tener rol HEAD_TRAINER. Para consultar las pendientes, además debe tener permiso de validar en todos los programas a los que pertenece cada rutina.",
 };
 
 const acceptValidationAccessDenied: ApiErrorDoc = {
@@ -217,7 +217,7 @@ const acceptValidationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de aceptar rutinas.",
     description:
-        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de aceptar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en ningún programa de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de aceptar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
 };
 
 const rejectValidationAccessDenied: ApiErrorDoc = {
@@ -225,7 +225,7 @@ const rejectValidationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de rechazar rutinas.",
     description:
-        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de rechazar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en ningún programa de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de rechazar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
 };
 
 const routineAlreadyAccepted: ApiErrorDoc = {
@@ -1419,7 +1419,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listValidationRoutines",
         summary: "Listar rutinas pendientes de validación",
         description:
-            "Devuelve las rutinas que todavía no tienen una validación registrada y que pertenecen a algún programa en el que el jefe de sala tiene permiso de validar. Solo un HEAD_TRAINER puede consultar este listado. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las rutinas pendientes en las que el jefe de sala tiene permiso de validar en todos los programas a los que pertenece la rutina. Solo un HEAD_TRAINER puede consultar este listado. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Validación",
         auth: "required",
         querySchema: routineListQuerySchema,
@@ -1460,7 +1460,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "acceptRoutine",
         summary: "Aceptar una rutina pendiente de validación",
         description:
-            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en al menos uno de los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina que ya fue aceptada o rechazada. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
+            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina que ya fue aceptada o rechazada. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1496,7 +1496,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "rejectRoutine",
         summary: "Rechazar una rutina pendiente de validación",
         description:
-            "Registra el rechazo de una rutina pendiente con las observaciones indicadas. Solo un HEAD_TRAINER con permiso de validar en al menos uno de los programas a los que pertenece la rutina puede rechazarla. No se puede rechazar una rutina que ya fue aceptada o rechazada.",
+            "Registra el rechazo de una rutina pendiente con las observaciones indicadas. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede rechazarla. No se puede rechazar una rutina que ya fue aceptada o rechazada.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",

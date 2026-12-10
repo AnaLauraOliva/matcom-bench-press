@@ -26,6 +26,7 @@ let eligibleFirstId = 0;
 let eligibleSecondId = 0;
 let ineligibleId = 0;
 let ineligibleProgramId = 0;
+let partialEligibleId = 0;
 let validatedId = 0;
 
 async function createRoutine(
@@ -109,6 +110,14 @@ before(async () => {
         `Rutina pendiente no elegible ${suffix}`,
         7,
         [ineligibleProgramId],
+    );
+
+    // Tiene permiso en el programa 1 pero no en el temporal: la regla exige
+    // permiso de validar en TODOS los programas de la rutina.
+    partialEligibleId = await createRoutine(
+        `Rutina pendiente con permiso parcial ${suffix}`,
+        7,
+        [1, ineligibleProgramId],
     );
 
     // Pendiente en apariencia, pero ya tiene una validación registrada.
@@ -205,6 +214,18 @@ describe("GET /api/validation/routines", () => {
         );
         assert.ok(!routineIds(response.body).includes(ineligibleId));
         assert.ok(!routineIds(response.body).includes(validatedId));
+    });
+
+    test("no muestra una rutina si le falta permiso en alguno de sus programas", async () => {
+        const response = await request("GET", "/api/validation/routines", {
+            token: sessions.headTrainer,
+        });
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.ok(
+            !routineIds(response.body).includes(partialEligibleId),
+            `La rutina ${partialEligibleId} no debería aparecer: el jefe de sala no puede validar en todos sus programas.`,
+        );
     });
 
     test("devuelve id y nombre de la rutina, programa, creador y fecha", async () => {

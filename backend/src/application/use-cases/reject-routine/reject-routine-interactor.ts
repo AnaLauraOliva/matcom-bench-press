@@ -50,7 +50,7 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
                 return;
         }
 
-        if (!target.facts.hasValidationPermission) {
+        if (!target.facts.hasValidationPermissionInAllPrograms) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
                     `No tienes permiso para validar la rutina ${routineId}.`,

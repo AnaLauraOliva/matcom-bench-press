@@ -47,6 +47,8 @@ export function toAccessFacts(
         isAssigned: record.isAssigned,
         hasGenerationPermission: record.hasGenerationPermission,
         hasValidationPermission: record.hasValidationPermission,
+        hasValidationPermissionInAllPrograms:
+            record.hasValidationPermissionInAllPrograms,
     };
 }
 

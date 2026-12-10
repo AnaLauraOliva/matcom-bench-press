@@ -32,6 +32,7 @@ function facts(
         isAssigned: false,
         hasGenerationPermission: false,
         hasValidationPermission: false,
+        hasValidationPermissionInAllPrograms: false,
         ...overrides,
     };
 }

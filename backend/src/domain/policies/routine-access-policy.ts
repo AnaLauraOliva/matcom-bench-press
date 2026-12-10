@@ -10,6 +10,10 @@ export interface IRoutineAccessFacts {
     readonly hasGenerationPermission: boolean;
     // El jefe de sala tiene permiso de validar rutinas en uno de los programas de entrenamiento a lo que corresponde
     readonly hasValidationPermission: boolean;
+    // El jefe de sala tiene permiso de validar en TODOS los programas a los
+    // que pertenece la rutina. Solo se usa en la funcionalidad de validación
+    // (aceptar, rechazar y listar pendientes).
+    readonly hasValidationPermissionInAllPrograms: boolean;
 }
 
 export type RoutineAccessScope =

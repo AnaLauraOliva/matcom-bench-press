@@ -26,6 +26,7 @@ let alreadyAcceptedId = 0;
 let alreadyRejectedId = 0;
 let noPermissionRoutineId = 0;
 let noPermissionProgramId = 0;
+let partialPermissionRoutineId = 0;
 
 async function createRoutine(
     name: string,
@@ -119,6 +120,13 @@ before(async () => {
         7,
         [noPermissionProgramId],
     );
+
+    // Un programa permitido y otro sin permiso: la regla exige permiso en todos.
+    partialPermissionRoutineId = await createRoutine(
+        `Rutina con permiso parcial ${suffix}`,
+        7,
+        [1, noPermissionProgramId],
+    );
 });
 
 after(async () => {
@@ -187,7 +195,7 @@ describe("POST /api/validation/routines/:id/accept", () => {
         );
     });
 
-    test("el HEAD_TRAINER necesita permiso de validar en algún programa de la rutina", async () => {
+    test("el HEAD_TRAINER necesita permiso de validar en todos los programas de la rutina", async () => {
         const response = await request(
             "POST",
             acceptPath(noPermissionRoutineId),
@@ -198,6 +206,20 @@ describe("POST /api/validation/routines/:id/accept", () => {
             403,
             "VALIDATION_ACCESS_DENIED",
             `No tienes permiso para validar la rutina ${noPermissionRoutineId}.`,
+        );
+    });
+
+    test("no acepta una rutina si le falta permiso en alguno de sus programas", async () => {
+        const response = await request(
+            "POST",
+            acceptPath(partialPermissionRoutineId),
+            { token: sessions.headTrainer },
+        );
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            `No tienes permiso para validar la rutina ${partialPermissionRoutineId}.`,
         );
     });
 

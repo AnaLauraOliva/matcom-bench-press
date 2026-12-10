@@ -361,13 +361,14 @@ const routineBaseSelect = (actorId: number) =>
     }) satisfies Prisma.RoutineSelect;
 
 // Las rutinas pendientes son las que todavía no tienen fila en Validar_Rutina.
-// Solo se consideran las que pertenecen a un programa en el que el jefe de sala
-// (que también es entrenador) tiene permiso de validar.
+// Solo se consideran las que pertenecen a programas en los que el jefe de sala
+// (que también es entrenador) tiene permiso de validar en TODOS ellos.
 function pendingRoutineWhere(idTrainer: number): Prisma.RoutineWhereInput {
     return {
         validateRoutine: null,
         routineBelongProgram: {
-            some: {
+            some: {},
+            every: {
                 trainingProgram: {
                     validateRoutinePermission: {
                         some: { idTrainer },
@@ -447,6 +448,14 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             hasValidationPermission: row.routineBelongProgram.some(
                 (p) => p.trainingProgram.validateRoutinePermission.length > 0,
             ),
+            // La validación (aceptar/rechazar/listar pendientes) exige permiso
+            // en TODOS los programas de la rutina.
+            hasValidationPermissionInAllPrograms:
+                row.routineBelongProgram.length > 0 &&
+                row.routineBelongProgram.every(
+                    (p) =>
+                        p.trainingProgram.validateRoutinePermission.length > 0,
+                ),
         };
     }
     async findManyByScope(
