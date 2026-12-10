@@ -3,6 +3,7 @@ import { IRoutineValidation } from "../../../domain/entities/routine-summary.js"
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
 import {
+    IAcceptRoutineRecordResult,
     IListPendingRoutinesRecordPage,
     IListRoutinesPagination,
     IListRoutinesRecordPage,
@@ -15,6 +16,14 @@ import type { Prisma, PrismaClient } from "../generated/client.js";
 type RoutineBaseRow = Prisma.RoutineGetPayload<{
     select: ReturnType<typeof routineListSelect>;
 }>;
+
+function prismaErrorCode(error: unknown): string | undefined {
+    if (typeof error !== "object" || error === null || !("code" in error)) {
+        return undefined;
+    }
+    const code = (error as { readonly code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+}
 
 // Este es el where de consultar por rutinas
 function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
@@ -563,5 +572,55 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                 ),
             total,
         };
+    }
+    async acceptRoutine(
+        idRoutine: number,
+        idTrainer: number,
+    ): Promise<IAcceptRoutineRecordResult> {
+        try {
+            const row = await this.prisma.validateRoutine.create({
+                data: {
+                    idValdidator: idTrainer,
+                    idRoutine,
+                    approved: true,
+                    observations: "",
+                },
+                select: {
+                    date: true,
+                    routine: { select: { name: true } },
+                    validator: {
+                        select: {
+                            idHeadTrainer: true,
+                            trainer: {
+                                select: { user: { select: { name: true } } },
+                            },
+                        },
+                    },
+                },
+            });
+            return {
+                outcome: "accepted",
+                routine: {
+                    idRoutine,
+                    name: row.routine.name,
+                    validationDate: row.date,
+                    idValidator: row.validator.idHeadTrainer,
+                    validatorName:
+                        row.validator.trainer.user.name ?? "Desconocido",
+                },
+            };
+        } catch (error) {
+            switch (prismaErrorCode(error)) {
+                // En general P2002 es violación de clave unitaria. Como el id de rutina tiene que ser
+                // único quien sea que intente agregar una aceptación y la rutina ya esté en la tabla
+                // va a lanzar este error.
+                case "P2002":
+                    return { outcome: "already_validated", routine: null };
+                case "P2003":
+                    return { outcome: "not_found", routine: null };
+                default:
+                    throw error;
+            }
+        }
     }
 }
