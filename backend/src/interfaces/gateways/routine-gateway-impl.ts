@@ -1,10 +1,12 @@
 import {
+    IListPendingRoutinesPage,
     IListRoutinesPage,
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
     IRoutineWithAccess,
 } from "../../application/gateways/routine-gateway.js";
+import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
@@ -12,6 +14,7 @@ import {
     RoutineAccessScope,
 } from "../../domain/policies/routine-access-policy.js";
 import {
+    IPendingRoutineRecord,
     IRoutineBaseRecord,
     IRoutineDataSource,
     IRoutineWithAccessRecord,
@@ -39,6 +42,24 @@ export function toAccessFacts(
         isAssigned: record.isAssigned,
         hasGenerationPermission: record.hasGenerationPermission,
         hasValidationPermission: record.hasValidationPermission,
+    };
+}
+
+export function toPendingRoutine(
+    record: IPendingRoutineRecord,
+): IPendingRoutine {
+    return {
+        id: record.idRoutine,
+        name: record.name,
+        date: record.date,
+        program: {
+            id: record.idProgram,
+            name: record.programName,
+        },
+        creator: {
+            id: record.idCreator,
+            name: record.creatorName,
+        },
     };
 }
 
@@ -81,6 +102,19 @@ export class RoutineGatewayImpl implements IRoutineGateway {
         const page = await this.dataSource.findManyByScope(scope, pagination);
         return {
             routines: page.routines.map(toRoutineSummary),
+            total: page.total,
+        };
+    }
+    async findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IRoutinePagination,
+    ): Promise<IListPendingRoutinesPage> {
+        const page = await this.dataSource.findPendingByValidationPermission(
+            idTrainer,
+            pagination,
+        );
+        return {
+            routines: page.routines.map(toPendingRoutine),
             total: page.total,
         };
     }

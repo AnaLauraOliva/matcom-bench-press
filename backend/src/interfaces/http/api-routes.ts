@@ -44,6 +44,7 @@ export type ControllerName =
     | "getRoutineParameters"
     | "listPrograms"
     | "listProgramRoutines"
+    | "listValidationRoutines"
     | "getProgram"
     | "createProgram"
     | "updateProgram"
@@ -198,6 +199,14 @@ const programAccessDenied: ApiErrorDoc = {
     message: "El usuario no tiene permiso para consultar el programa 42.",
     description:
         "El mensaje real incluye el identificador del programa. ADMIN ve todos; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+};
+
+const validationAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "VALIDATION_ACCESS_DENIED",
+    message: "No tienes permiso de consultar las rutinas pendientes de validación.",
+    description:
+        "El actor debe tener rol HEAD_TRAINER. Cualquier otro rol, aunque esté autenticado, recibe 403.",
 };
 
 const programManageDenied: ApiErrorDoc = {
@@ -1358,6 +1367,47 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             programNotFound,
             programInactive,
             clientNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/validation/routines",
+        controller: "listValidationRoutines",
+        summary: "Listar rutinas pendientes de validación",
+        description:
+            "Devuelve las rutinas que todavía no tienen una validación registrada y que pertenecen a algún programa en el que el jefe de sala tiene permiso de validar. Solo un HEAD_TRAINER puede consultar este listado. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+        tag: "Validación",
+        auth: "required",
+        querySchema: routineListQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de rutinas pendientes de validación.",
+            schema: {
+                $ref: "#/components/schemas/PendingValidationRoutinesResponse",
+            },
+            example: {
+                routines: [
+                    {
+                        id: 3,
+                        name: "Movilidad general",
+                        program: { id: 3, name: "Movilidad y Bienestar" },
+                        creator: { id: 8, name: "Escanor Lion" },
+                        date: "2026-12-09T00:00:00.000Z",
+                    },
+                ],
+                total: 1,
+                page: 1,
+                limit: 20,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            validationAccessDenied,
             ...commonErrors,
         ],
     },

@@ -41,6 +41,21 @@ export interface IListRoutinesRecordPage {
     readonly total: number;
 }
 
+export interface IPendingRoutineRecord {
+    readonly idRoutine: number;
+    readonly name: string;
+    readonly date: Date;
+    readonly idCreator: number;
+    readonly creatorName: string;
+    readonly idProgram: number;
+    readonly programName: string;
+}
+
+export interface IListPendingRoutinesRecordPage {
+    readonly routines: IPendingRoutineRecord[];
+    readonly total: number;
+}
+
 export interface IRoutineDataSource {
     findByIdWithAccess(
         idRoutine: number,
@@ -55,4 +70,8 @@ export interface IRoutineDataSource {
         filters: IRoutineFilters,
         pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage>;
+    findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IListRoutinesPagination,
+    ): Promise<IListPendingRoutinesRecordPage>;
 }

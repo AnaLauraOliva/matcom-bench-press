@@ -186,6 +186,7 @@ export const openApiDocument = {
         { name: "Usuarios", description: "Consulta, actualización, desactivación y eliminación de usuarios." },
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
+        { name: "Validación", description: "Rutinas pendientes de validación por parte de los jefes de sala." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
@@ -659,6 +660,75 @@ export const openApiDocument = {
                         minimum: 0,
                         description:
                             "Total de rutinas del programa que cumplen los filtros, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
+                    },
+                },
+            },
+            PendingValidationRoutine: {
+                type: "object",
+                required: ["id", "name", "program", "creator", "date"],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    program: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    creator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    date: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha de creación de la rutina (ISO 8601).",
+                    },
+                },
+            },
+            PendingValidationRoutinesResponse: {
+                type: "object",
+                required: [
+                    "routines",
+                    "total",
+                    "page",
+                    "limit",
+                    "totalPages",
+                ],
+                properties: {
+                    routines: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/PendingValidationRoutine",
+                        },
+                    },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de rutinas pendientes de validación, sin paginar.",
                     },
                     page: {
                         type: "integer",
