@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  approvedRoutinesForProgram,
   formatDuration,
   routineMatchesSearch,
   totalAssignedClients,
@@ -45,6 +46,16 @@ describe('rutinas', () => {
 
     expect(totalAssignedClients(routines, 6)).toBe(3)
     expect(totalAssignedClients(routines, 9)).toBe(0)
+  })
+
+  it('devuelve solo las rutinas aprobadas del programa indicado', () => {
+    const routines = [
+      routine({ id: 1, programNames: ['Hipertrofia inicial'], validationStatus: 'Aprobada' }),
+      routine({ id: 2, programNames: ['Hipertrofia inicial'], validationStatus: 'Pendiente' }),
+      routine({ id: 3, programNames: ['Resistencia general'], validationStatus: 'Aprobada' }),
+    ]
+
+    expect(approvedRoutinesForProgram(routines, 'Hipertrofia inicial')).toEqual([routines[0]])
   })
 
   it('formatea la duración en minutos y segundos omitiendo los ceros', () => {

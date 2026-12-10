@@ -1,6 +1,7 @@
 import { ClipboardCheck, Eye } from 'lucide-react'
 
 import type { RoutineSummary, RoutineValidationStatus } from '../../../domain/entities/Routine'
+import { formatDate } from '../../utils/formatDate'
 
 import ScrollArea from '../common/ScrollArea'
 
@@ -8,16 +9,6 @@ const STATUS_STYLES: Record<RoutineValidationStatus, string> = {
   Aprobada: 'bg-emerald-50 text-emerald-700',
   Pendiente: 'bg-amber-50 text-amber-700',
   Rechazada: 'bg-rose-50 text-rose-700',
-}
-
-/** Fecha de la rutina sin desplazarla por la zona horaria local. */
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString('es-ES', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
 }
 
 /**

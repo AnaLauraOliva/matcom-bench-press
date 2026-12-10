@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Menu } from 'lucide-react'
 
 import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrainerDashboard'
+import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
+import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
 import { CreateExercise } from '../../application/use-cases/exercises/CreateExercise'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
@@ -12,8 +14,11 @@ import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRo
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
+import { createRoutineAssignmentRepository } from '../../infrastructure/repositories/routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../../infrastructure/repositories/routineValidationRepositoryFactory'
+import type { AssignRoutineInput } from '../../application/ports/RoutineAssignmentRepository'
+import type { PendingClientAssignment } from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import type { RoutineSummary, RoutineValidationInput } from '../../domain/entities/Routine'
@@ -28,6 +33,7 @@ import ProgramsSection from '../components/trainer/ProgramsSection'
 import ExercisesSection from '../components/trainer/ExercisesSection'
 import GenerateSection from '../components/trainer/GenerateSection'
 import RoutinesSection from '../components/trainer/RoutinesSection'
+import ClientsSection from '../components/trainer/ClientsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
@@ -45,6 +51,9 @@ const getPrograms = new GetPrograms(programRepository)
 const routineRepository = createRoutineRepository()
 const getRoutines = new GetRoutines(routineRepository)
 const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
+const routineAssignmentRepository = createRoutineAssignmentRepository()
+const getPendingClientAssignments = new GetPendingClientAssignments(routineAssignmentRepository)
+const assignRoutine = new AssignRoutine(routineAssignmentRepository)
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -64,6 +73,7 @@ function TrainerPage() {
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [decidedRoutineIds, setDecidedRoutineIds] = useState<number[]>([])
+  const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
 
   const pendingRoutines = routines.filter(
     (routine) =>
@@ -79,8 +89,9 @@ function TrainerPage() {
       getMuscleGroups.execute(),
       getPrograms.execute(),
       getRoutines.execute(),
+      getPendingClientAssignments.execute(),
     ])
-      .then(([data, exercises, groups, programList, routineList]) => {
+      .then(([data, exercises, groups, programList, routineList, assignmentList]) => {
         if (!isMounted) return
         setDashboard({
           ...data,
@@ -90,11 +101,12 @@ function TrainerPage() {
         setMuscleGroups(groups)
         setPrograms(programList)
         setRoutines(routineList)
+        setPendingAssignments(assignmentList)
         setExerciseLoading(false)
       })
       .catch(() => {
         if (isMounted) {
-          setLoadError('No se pudo cargar la información del panel, del banco de ejercicios, de los programas o de las rutinas.')
+          setLoadError('No se pudo cargar la información del panel, del banco de ejercicios, de los programas, de las rutinas o de los clientes.')
           setExerciseLoading(false)
         }
       })
@@ -125,6 +137,10 @@ function TrainerPage() {
       title: 'Rutinas',
       description: 'Consulta las rutinas creadas para tus programas de entrenamiento.',
     },
+    clients: {
+      title: 'Clientes',
+      description: 'Consulta los clientes que esperan rutina y asígnales una rutina aprobada de tus programas.',
+    },
     reports: {
       title: 'Reportes de progreso',
       description: 'Da seguimiento al rendimiento y evolución de los clientes.',
@@ -150,6 +166,19 @@ function TrainerPage() {
     await validateRoutine.execute(input)
     setDecidedRoutineIds((current) =>
       current.includes(input.routineId) ? current : [...current, input.routineId],
+    )
+  }
+
+  /** Asigna la rutina y retira la pareja cliente-programa de la espera. */
+  const assignRoutineToClient = async (input: AssignRoutineInput) => {
+    await assignRoutine.execute(input)
+    setPendingAssignments((current) =>
+      current.filter(
+        (assignment) =>
+          !(
+            assignment.clientId === input.clientId && assignment.programId === input.programId
+          ),
+      ),
     )
   }
 
@@ -217,7 +246,7 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {(section == "overview" || section == "reports") && <WorkInProgressNotice />}
+            {(section == "overview" || section == "reports" || section == "clients") && <WorkInProgressNotice />}
             
             {(section == "generate" || section == "programs" || section == "review") && <BackendIntegrationNotice /> }
 
@@ -286,6 +315,15 @@ function TrainerPage() {
                     routines={routines}
                     creatorId={session?.user.idUser ?? 0}
                     initialSearch={routineSearchTerm}
+                  />
+                )}
+
+                {section === 'clients' && (
+                  <ClientsSection
+                    assignments={pendingAssignments}
+                    programs={programs}
+                    routines={routines}
+                    onAssign={assignRoutineToClient}
                   />
                 )}
 

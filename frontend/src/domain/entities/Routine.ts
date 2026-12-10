@@ -76,6 +76,21 @@ export function routineMatchesSearch(routine: RoutineSummary, searchTerm: string
 }
 
 /**
+ * Rutinas aprobadas que pertenecen a un programa.
+ *
+ * Solo una rutina aprobada puede asignarse a un cliente.
+ */
+export function approvedRoutinesForProgram(
+  routines: readonly RoutineSummary[],
+  programName: string,
+): RoutineSummary[] {
+  return routines.filter(
+    (routine) =>
+      routine.validationStatus === 'Aprobada' && routine.programNames.includes(programName),
+  )
+}
+
+/**
  * Suma los clientes asignados a las rutinas creadas por un entrenador.
  *
  * Cada rutina aporta su propio contador, así que un cliente con varias rutinas
