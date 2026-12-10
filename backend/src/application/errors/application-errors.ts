@@ -152,14 +152,14 @@ export class ValidationAccessDeniedError extends ApplicationError {
 export class RoutineAlreadyAcceptedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_ACCEPTED";
     constructor(idRoutine: number) {
-        super(`La rutina ${idRoutine} ya fue aceptada y no puede volver a aceptarse.`);
+        super(`La rutina ${idRoutine} ya fue aceptada.`);
     }
 }
 
 export class RoutineAlreadyRejectedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_REJECTED";
     constructor(idRoutine: number) {
-        super(`La rutina ${idRoutine} fue rechazada y no puede aceptarse.`);
+        super(`La rutina ${idRoutine} ya fue rechazada.`);
     }
 }
 

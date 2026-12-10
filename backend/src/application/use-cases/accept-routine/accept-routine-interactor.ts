@@ -28,7 +28,9 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
 
         if (!this.policy.canValidate(actor.role)) {
             output.presentFailure(
-                new ValidationAccessDeniedError(),
+                new ValidationAccessDeniedError(
+                    "No tienes permiso de aceptar rutinas."
+                ),
             );
             return;
         }
@@ -57,9 +59,11 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
             return;
         }
 
-        const result = await this.routines.acceptRoutine(
+        const result = await this.routines.registerRoutineValidation(
             routineId,
             actor.idUser,
+            true,
+            "",
         );
         if (result.outcome === "not_found") {
             output.presentFailure(new RoutineNotFoundError(routineId));

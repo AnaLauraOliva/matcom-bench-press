@@ -1,4 +1,4 @@
-import { IAcceptedRoutine } from "../../domain/entities/accepted-routine.js";
+import { IRoutineValidationResult } from "../../domain/entities/routine-validation-result.js";
 
 export interface IAcceptedRoutineResponse {
     readonly id: number;
@@ -11,7 +11,7 @@ export interface IAcceptedRoutineResponse {
 }
 
 export function toAcceptedRoutineResponse(
-    routine: IAcceptedRoutine,
+    routine: IRoutineValidationResult,
 ): IAcceptedRoutineResponse {
     return {
         id: routine.id,
