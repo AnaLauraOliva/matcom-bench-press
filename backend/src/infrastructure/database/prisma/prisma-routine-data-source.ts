@@ -1,4 +1,8 @@
-import { IRoutineFilters } from "../../../application/gateways/routine-gateway.js";
+import {
+    INewRoutineData,
+    IRoutineFilters,
+} from "../../../application/gateways/routine-gateway.js";
+import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
@@ -469,5 +473,64 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             routines: rows.map((row) => toBaseRecord(row)),
             total,
         };
+    }
+
+    async findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]> {
+        const ids = [...new Set(programIds)];
+        if (ids.length === 0) return [];
+        const rows = await this.prisma.trainingProgram.findMany({
+            where: { idProgram: { in: ids } },
+            select: {
+                idProgram: true,
+                name: true,
+                active: true,
+                generateRoutinePermission: {
+                    where: { idTrainer: trainerId },
+                    select: { idTrainer: true },
+                },
+                programCoversGroups: {
+                    select: { idGroup: true },
+                },
+            },
+        });
+        return rows.map((row) => ({
+            id: row.idProgram,
+            name: row.name,
+            active: row.active,
+            hasGenerationPermission: row.generateRoutinePermission.length > 0,
+            muscleGroupIds: row.programCoversGroups.map((g) => g.idGroup),
+        }));
+    }
+
+    async create(data: INewRoutineData): Promise<IRoutineBaseRecord> {
+        const row = await this.prisma.routine.create({
+            data: {
+                name: data.name,
+                idCreator: data.creatorId,
+                strength: data.parameters.strength,
+                cardio: data.parameters.cardio,
+                flexibility: data.parameters.flexibility,
+                exercisesNumber: data.parameters.exercisesNumber,
+                routineBelongProgram: {
+                    create: data.programIds.map((idProgram) => ({ idProgram })),
+                },
+                includesExercises: {
+                    create: data.exerciseIds.map((idExercise) => ({ idExercise })),
+                },
+            },
+            select: routineListSelect(),
+        });
+        return toBaseRecord(row);
+    }
+
+    async deleteById(idRoutine: number): Promise<void> {
+        await this.prisma.$transaction([
+            this.prisma.includesExercise.deleteMany({ where: { idRoutine } }),
+            this.prisma.routineBelongProgram.deleteMany({ where: { idRoutine } }),
+            this.prisma.routine.deleteMany({ where: { idRoutine } }),
+        ]);
     }
 }

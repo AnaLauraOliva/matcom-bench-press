@@ -1,7 +1,7 @@
 /** Tipos admitidos para clasificar un ejercicio en el banco. */
 export type ExerciseType = 'Fuerza' | 'Cardio' | 'Flexibilidad'
 
-/** Intensidad a asignar a un ejercicio. La persistencia en la base de datos está pendiente. */
+/** Nivel de intensidad asignado al ejercicio. */
 export type IntensityLevel = 'Bajo' | 'Medio' | 'Alto'
 
 /** Intensidades disponibles para ejercicios. */
@@ -18,15 +18,16 @@ export type Exercise = {
   id: number
   name: string
   description: string
-  type: ExerciseType
+  types: ExerciseType[]
   intensity: IntensityLevel
   muscleGroups: MuscleGroup[]
 }
 
-/** Datos necesarios para registrar un ejercicio. La intensidad se asigna por rutina. */
+/** Datos necesarios para registrar un ejercicio. */
 export type CreateExerciseInput = {
   name: string
   description: string
-  type: ExerciseType
+  types: ExerciseType[]
+  intensity: IntensityLevel
   muscleGroupIds: number[]
 }

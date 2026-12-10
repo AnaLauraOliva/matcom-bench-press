@@ -31,8 +31,24 @@ export class CachedRoutineStructureGateway
         }
 
         const value = await this.inner.findStructureByRoutineId(routineId);
+        this.setCache(routineId, value, now);
+        return value;
+    }
 
-        if (this.cache.size >= this.maxEntries) {
+    async saveStructure(
+        routineId: number,
+        structure: IRoutineStructureData,
+    ): Promise<void> {
+        await this.inner.saveStructure(routineId, structure);
+        this.setCache(routineId, structure, Date.now());
+    }
+
+    private setCache(
+        routineId: number,
+        value: IRoutineStructureData | null,
+        now: number,
+    ): void {
+        if (this.cache.size >= this.maxEntries && !this.cache.has(routineId)) {
             const oldestKey = this.cache.keys().next().value;
             if (oldestKey !== undefined) {
                 this.cache.delete(oldestKey);
@@ -43,7 +59,5 @@ export class CachedRoutineStructureGateway
             value,
             expiresAt: now + this.ttlSeconds * 1000,
         });
-
-        return value;
     }
 }

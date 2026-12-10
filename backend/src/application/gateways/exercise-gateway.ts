@@ -42,6 +42,7 @@ export type DeleteExerciseResult = 'deleted' | 'not-found' | 'in-use';
 export interface ExerciseGateway {
   findById(exerciseId: number): Promise<Exercise | null>;
   findByIds(exerciseIds: readonly number[]): Promise<readonly Exercise[]>;
+  findAll(): Promise<readonly Exercise[]>;
   findByName(name: string): Promise<Exercise | null>; // sin distinguir mayúsculas
   create(exercise: NewExercise): Promise<CreateExerciseResult>;
   update(exerciseId: number, data: ExerciseData): Promise<UpdateExerciseResult>;

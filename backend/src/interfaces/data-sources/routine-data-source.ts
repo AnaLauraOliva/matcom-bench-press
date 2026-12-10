@@ -1,4 +1,8 @@
-import { IRoutineFilters } from "../../application/gateways/routine-gateway.js";
+import {
+    INewRoutineData,
+    IRoutineFilters,
+} from "../../application/gateways/routine-gateway.js";
+import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../domain/policies/routine-access-policy.js";
@@ -55,4 +59,10 @@ export interface IRoutineDataSource {
         filters: IRoutineFilters,
         pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage>;
+    findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]>;
+    create(data: INewRoutineData): Promise<IRoutineBaseRecord>;
+    deleteById(idRoutine: number): Promise<void>;
 }
