@@ -9,6 +9,7 @@ import {
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
+import { assignRoutineBodySchema } from "../validators/routine-assignment-schemas.js";
 import {
     createProgramBodySchema,
     enrollClientBodySchema,
@@ -54,6 +55,7 @@ export type ControllerName =
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
+    | "assignRoutine"
     | "listPrograms"
     | "listProgramRoutines"
     | "listValidationRoutines"
@@ -357,6 +359,35 @@ const enrollmentNotFound: ApiErrorDoc = {
     code: "ENROLLMENT_NOT_FOUND",
     message: "El cliente con id 12 no está inscrito en el programa con id 1.",
     description: "El cliente existe pero no tiene inscripción en ese programa.",
+};
+
+const routineAssignmentNotAllowed: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ASSIGNMENT_NOT_ALLOWED",
+    message: "Un CLIENT no tiene permiso para asignar rutinas.",
+    description:
+        "Solo ADMIN, TRAINER y HEAD_TRAINER pueden asignar rutinas, y además deben tener acceso a la rutina.",
+};
+
+const routineNotApproved: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_NOT_APPROVED",
+    message: "La rutina 42 no está aprobada, solo se pueden asignar rutinas aprobadas.",
+    description: "La rutina está pendiente de validación o fue rechazada.",
+};
+
+const clientInactive: ApiErrorDoc = {
+    status: 409,
+    code: "CLIENT_INACTIVE",
+    message: "El cliente 12 no tiene la cuenta activa.",
+    description: "No se pueden asignar rutinas a un cliente con la cuenta desactivada.",
+};
+
+const routineAlreadyAssigned: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ALREADY_ASSIGNED",
+    message: "La rutina 42 ya está asignada al cliente 12.",
+    description: "El cliente ya tiene esa rutina asignada (en cualquier estado). No se permiten asignaciones duplicadas.",
 };
 
 const commonErrors: readonly ApiErrorDoc[] = [
@@ -1364,6 +1395,52 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             routineAccessDenied,
             routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/routines/:id/assignments",
+        controller: "assignRoutine",
+        summary: "Asignar una rutina a un cliente",
+        description:
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Un cliente no puede tener la misma rutina asignada dos veces.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: assignRoutineBodySchema,
+        success: {
+            status: 201,
+            description: "Rutina asignada.",
+            schema: {
+                type: "object",
+                required: ["assignment"],
+                properties: {
+                    assignment: {
+                        type: "object",
+                        required: ["routineId", "clientId"],
+                        properties: {
+                            routineId: { type: "integer", minimum: 1 },
+                            clientId: { type: "integer", minimum: 1 },
+                        },
+                    },
+                },
+            },
+            example: { assignment: { routineId: 3, clientId: 11 } },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAssignmentNotAllowed,
+            routineAccessDenied,
+            routineNotFound,
+            clientNotFound,
+            routineNotApproved,
+            clientInactive,
+            routineAlreadyAssigned,
             ...commonErrors,
         ],
     },
