@@ -23,6 +23,7 @@ import { createLocationControllers } from "./location-module.js";
 import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createUserControllers } from "./user-module.js";
+import { createPeopleControllers } from "./people-module.js";
 
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
@@ -91,6 +92,7 @@ export async function createContainer() {
                 sessions,
                 routines: routineGateway,
             }),
+            ...createPeopleControllers({ prisma, sessions }),
         },
     };
 }
