@@ -1,4 +1,5 @@
 import {
+    IAcceptRoutineResult,
     IListPendingRoutinesPage,
     IListRoutinesPage,
     IRoutineFilters,
@@ -6,6 +7,7 @@ import {
     IRoutinePagination,
     IRoutineWithAccess,
 } from "../../application/gateways/routine-gateway.js";
+import { IAcceptedRoutine } from "../../domain/entities/accepted-routine.js";
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
@@ -14,6 +16,7 @@ import {
     RoutineAccessScope,
 } from "../../domain/policies/routine-access-policy.js";
 import {
+    IAcceptRoutineRecordResult,
     IPendingRoutineRecord,
     IRoutineBaseRecord,
     IRoutineDataSource,
@@ -60,6 +63,26 @@ export function toPendingRoutine(
             id: record.idCreator,
             name: record.creatorName,
         },
+    };
+}
+
+export function toAcceptedRoutine(
+    record: IAcceptRoutineRecordResult,
+): IAcceptRoutineResult {
+    return {
+        outcome: record.outcome,
+        routine:
+            record.routine === null
+                ? null
+                : {
+                      id: record.routine.idRoutine,
+                      name: record.routine.name,
+                      validationDate: record.routine.validationDate,
+                      validator: {
+                          id: record.routine.idValidator,
+                          name: record.routine.validatorName,
+                      },
+                  } satisfies IAcceptedRoutine,
     };
 }
 
@@ -117,6 +140,16 @@ export class RoutineGatewayImpl implements IRoutineGateway {
             routines: page.routines.map(toPendingRoutine),
             total: page.total,
         };
+    }
+    async acceptRoutine(
+        idRoutine: number,
+        idTrainer: number,
+    ): Promise<IAcceptRoutineResult> {
+        const result = await this.dataSource.acceptRoutine(
+            idRoutine,
+            idTrainer,
+        );
+        return toAcceptedRoutine(result);
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }

@@ -708,6 +708,27 @@ export const openApiDocument = {
                     },
                 },
             },
+            AcceptedRoutineValidation: {
+                type: "object",
+                required: ["id", "name", "validationDate", "validator"],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    validationDate: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha en que se registró la validación (ISO 8601).",
+                    },
+                    validator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                },
+            },
             PendingValidationRoutinesResponse: {
                 type: "object",
                 required: [

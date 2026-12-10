@@ -1,4 +1,5 @@
 import { IRoutineFilters } from "../../application/gateways/routine-gateway.js";
+import { AcceptRoutineOutcome } from "../../domain/entities/accepted-routine.js";
 import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../domain/policies/routine-access-policy.js";
@@ -56,6 +57,19 @@ export interface IListPendingRoutinesRecordPage {
     readonly total: number;
 }
 
+export interface IAcceptedRoutineRecord {
+    readonly idRoutine: number;
+    readonly name: string;
+    readonly validationDate: Date;
+    readonly idValidator: number;
+    readonly validatorName: string;
+}
+
+export interface IAcceptRoutineRecordResult {
+    readonly outcome: AcceptRoutineOutcome;
+    readonly routine: IAcceptedRoutineRecord | null;
+}
+
 export interface IRoutineDataSource {
     findByIdWithAccess(
         idRoutine: number,
@@ -74,4 +88,8 @@ export interface IRoutineDataSource {
         idTrainer: number,
         pagination: IListRoutinesPagination,
     ): Promise<IListPendingRoutinesRecordPage>;
+    acceptRoutine(
+        idRoutine: number,
+        idTrainer: number,
+    ): Promise<IAcceptRoutineRecordResult>;
 }
