@@ -21,7 +21,11 @@ export class ListValidationRoutinesInteractor
         output: IListValidationRoutinesOutputBoundary,
     ): Promise<void> {
         if (!this.policy.canValidate(request.actor.role)) {
-            output.presentFailure(new ValidationAccessDeniedError());
+            output.presentFailure(
+                new ValidationAccessDeniedError(
+                    "No tienes permiso de consultar las rutinas pendientes de validación.",
+                ),
+            );
             return;
         }
 

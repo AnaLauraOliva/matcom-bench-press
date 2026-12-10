@@ -29,7 +29,7 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
         if (!this.policy.canValidate(actor.role)) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
-                    "No tienes permiso para rechazar rutinas.",
+                    "No tienes permiso de rechazar rutinas.",
                 ),
             );
             return;
