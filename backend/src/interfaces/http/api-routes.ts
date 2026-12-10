@@ -4,6 +4,7 @@ import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
 import {
+    rejectRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
@@ -46,6 +47,7 @@ export type ControllerName =
     | "listProgramRoutines"
     | "listValidationRoutines"
     | "acceptRoutine"
+    | "rejectRoutine"
     | "getProgram"
     | "createProgram"
     | "updateProgram"
@@ -207,31 +209,39 @@ const validationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de consultar las rutinas pendientes de validación.",
     description:
-        "El actor debe tener rol HEAD_TRAINER. Para aceptar una rutina, además debe tener permiso de validar en al menos uno de los programas a los que pertenece.",
+        "El actor debe tener rol HEAD_TRAINER. En las operaciones sobre una rutina, además debe tener permiso de validar en al menos uno de los programas a los que pertenece.",
 };
 
 const acceptValidationAccessDenied: ApiErrorDoc = {
     status: 403,
     code: "VALIDATION_ACCESS_DENIED",
-    message: "Solo un jefe de sala con permiso de validar puede aceptar la rutina 42.",
+    message: "No tienes permiso de aceptar rutinas.",
     description:
-        "El actor debe tener rol HEAD_TRAINER y permiso de validar en al menos uno de los programas a los que pertenece la rutina. El mensaje real incluye el identificador de la rutina cuando falta el permiso.",
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de aceptar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en ningún programa de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
+};
+
+const rejectValidationAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "VALIDATION_ACCESS_DENIED",
+    message: "No tienes permiso de rechazar rutinas.",
+    description:
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de rechazar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en ningún programa de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
 };
 
 const routineAlreadyAccepted: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_ACCEPTED",
-    message: "La rutina 42 ya fue aceptada y no puede volver a aceptarse.",
+    message: "La rutina 42 ya fue aceptada.",
     description:
-        "La rutina ya tiene una validación registrada con resultado aprobado. El mensaje real incluye el identificador de la rutina.",
+        "La rutina ya tiene una validación registrada con resultado aprobado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
 };
 
 const routineAlreadyRejected: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_REJECTED",
-    message: "La rutina 42 fue rechazada y no puede aceptarse.",
+    message: "La rutina 42 ya fue rechazada.",
     description:
-        "La rutina ya tiene una validación registrada con resultado rechazado. El mensaje real incluye el identificador de la rutina.",
+        "La rutina ya tiene una validación registrada con resultado rechazado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
 };
 
 const routineAlreadyValidated: ApiErrorDoc = {
@@ -1473,6 +1483,44 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             inactiveUser,
             userDeleted,
             acceptValidationAccessDenied,
+            routineNotFound,
+            routineAlreadyAccepted,
+            routineAlreadyRejected,
+            routineAlreadyValidated,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/validation/routines/:id/reject",
+        controller: "rejectRoutine",
+        summary: "Rechazar una rutina pendiente de validación",
+        description:
+            "Registra el rechazo de una rutina pendiente con las observaciones indicadas. Solo un HEAD_TRAINER con permiso de validar en al menos uno de los programas a los que pertenece la rutina puede rechazarla. No se puede rechazar una rutina que ya fue aceptada o rechazada.",
+        tag: "Validación",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: rejectRoutineBodySchema,
+        success: {
+            status: 200,
+            description: "Rutina rechazada.",
+            schema: {
+                $ref: "#/components/schemas/RejectedRoutineValidation",
+            },
+            example: {
+                id: 3,
+                name: "Movilidad general",
+                validationDate: "2026-12-09T00:00:00.000Z",
+                validator: { id: 6, name: "Satoru Gojo" },
+                observations: "Ajustar la selección de ejercicios y volver a presentar.",
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            rejectValidationAccessDenied,
             routineNotFound,
             routineAlreadyAccepted,
             routineAlreadyRejected,

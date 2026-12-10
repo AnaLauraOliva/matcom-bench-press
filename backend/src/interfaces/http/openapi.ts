@@ -729,6 +729,38 @@ export const openApiDocument = {
                     },
                 },
             },
+            RejectedRoutineValidation: {
+                type: "object",
+                required: [
+                    "id",
+                    "name",
+                    "validationDate",
+                    "validator",
+                    "observations",
+                ],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    validationDate: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha en que se registró la validación (ISO 8601).",
+                    },
+                    validator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    observations: {
+                        type: "string",
+                        minLength: 1,
+                        description: "Motivo del rechazo indicado por el validador.",
+                    },
+                },
+            },
             PendingValidationRoutinesResponse: {
                 type: "object",
                 required: [

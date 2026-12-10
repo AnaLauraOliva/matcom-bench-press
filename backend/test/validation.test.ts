@@ -161,21 +161,36 @@ describe("GET /api/validation/routines", () => {
         const response = await request("GET", "/api/validation/routines", {
             token: sessions.admin,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de consultar las rutinas pendientes de validación.",
+        );
     });
 
     test("TRAINER no puede consultar las pendientes", async () => {
         const response = await request("GET", "/api/validation/routines", {
             token: sessions.trainer7,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de consultar las rutinas pendientes de validación.",
+        );
     });
 
     test("CLIENT no puede consultar las pendientes", async () => {
         const response = await request("GET", "/api/validation/routines", {
             token: sessions.client9,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de consultar las rutinas pendientes de validación.",
+        );
     });
 
     test("el HEAD_TRAINER solo ve las pendientes de programas donde puede validar", async () => {

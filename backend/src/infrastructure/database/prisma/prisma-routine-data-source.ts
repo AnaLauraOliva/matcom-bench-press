@@ -3,11 +3,11 @@ import { IRoutineValidation } from "../../../domain/entities/routine-summary.js"
 import { IUserActor } from "../../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
 import {
-    IAcceptRoutineRecordResult,
     IListPendingRoutinesRecordPage,
     IListRoutinesPagination,
     IListRoutinesRecordPage,
     IPendingRoutineRecord,
+    IRegisterRoutineValidationRecordResult,
     IRoutineBaseRecord,
     IRoutineDataSource,
     IRoutineWithAccessRecord,
@@ -573,20 +573,24 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             total,
         };
     }
-    async acceptRoutine(
+    async registerRoutineValidation(
         idRoutine: number,
         idTrainer: number,
-    ): Promise<IAcceptRoutineRecordResult> {
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationRecordResult> {
         try {
             const row = await this.prisma.validateRoutine.create({
                 data: {
                     idValdidator: idTrainer,
                     idRoutine,
-                    approved: true,
-                    observations: "",
+                    approved,
+                    observations,
                 },
                 select: {
                     date: true,
+                    approved: true,
+                    observations: true,
                     routine: { select: { name: true } },
                     validator: {
                         select: {
@@ -599,7 +603,7 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                 },
             });
             return {
-                outcome: "accepted",
+                outcome: "validated",
                 routine: {
                     idRoutine,
                     name: row.routine.name,
@@ -607,6 +611,8 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                     idValidator: row.validator.idHeadTrainer,
                     validatorName:
                         row.validator.trainer.user.name ?? "Desconocido",
+                    approved: row.approved,
+                    observations: row.observations,
                 },
             };
         } catch (error) {

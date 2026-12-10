@@ -1,5 +1,4 @@
 import {
-    IAcceptRoutineResult,
     IListPendingRoutinesPage,
     IListRoutinesPage,
     IRoutineFilters,
@@ -7,8 +6,11 @@ import {
     IRoutinePagination,
     IRoutineWithAccess,
 } from "../../application/gateways/routine-gateway.js";
-import { IAcceptedRoutine } from "../../domain/entities/accepted-routine.js";
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
+import {
+    IRegisterRoutineValidationResult,
+    IRoutineValidationResult,
+} from "../../domain/entities/routine-validation-result.js";
 import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
@@ -16,8 +18,8 @@ import {
     RoutineAccessScope,
 } from "../../domain/policies/routine-access-policy.js";
 import {
-    IAcceptRoutineRecordResult,
     IPendingRoutineRecord,
+    IRegisterRoutineValidationRecordResult,
     IRoutineBaseRecord,
     IRoutineDataSource,
     IRoutineWithAccessRecord,
@@ -66,9 +68,9 @@ export function toPendingRoutine(
     };
 }
 
-export function toAcceptedRoutine(
-    record: IAcceptRoutineRecordResult,
-): IAcceptRoutineResult {
+export function toRoutineValidationResult(
+    record: IRegisterRoutineValidationRecordResult,
+): IRegisterRoutineValidationResult {
     return {
         outcome: record.outcome,
         routine:
@@ -82,7 +84,9 @@ export function toAcceptedRoutine(
                           id: record.routine.idValidator,
                           name: record.routine.validatorName,
                       },
-                  } satisfies IAcceptedRoutine,
+                      approved: record.routine.approved,
+                      observations: record.routine.observations,
+                  } satisfies IRoutineValidationResult,
     };
 }
 
@@ -141,15 +145,19 @@ export class RoutineGatewayImpl implements IRoutineGateway {
             total: page.total,
         };
     }
-    async acceptRoutine(
+    async registerRoutineValidation(
         idRoutine: number,
         idTrainer: number,
-    ): Promise<IAcceptRoutineResult> {
-        const result = await this.dataSource.acceptRoutine(
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationResult> {
+        const result = await this.dataSource.registerRoutineValidation(
             idRoutine,
             idTrainer,
+            approved,
+            observations,
         );
-        return toAcceptedRoutine(result);
+        return toRoutineValidationResult(result);
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }

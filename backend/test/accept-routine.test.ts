@@ -155,21 +155,36 @@ describe("POST /api/validation/routines/:id/accept", () => {
         const response = await request("POST", acceptPath(pendingId), {
             token: sessions.admin,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de aceptar rutinas.",
+        );
     });
 
     test("TRAINER no puede aceptar rutinas", async () => {
         const response = await request("POST", acceptPath(pendingId), {
             token: sessions.trainer7,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de aceptar rutinas.",
+        );
     });
 
     test("CLIENT no puede aceptar rutinas", async () => {
         const response = await request("POST", acceptPath(pendingId), {
             token: sessions.client9,
         });
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            "No tienes permiso de aceptar rutinas.",
+        );
     });
 
     test("el HEAD_TRAINER necesita permiso de validar en algún programa de la rutina", async () => {
@@ -178,7 +193,12 @@ describe("POST /api/validation/routines/:id/accept", () => {
             acceptPath(noPermissionRoutineId),
             { token: sessions.headTrainer },
         );
-        assertError(response, 403, "VALIDATION_ACCESS_DENIED");
+        assertError(
+            response,
+            403,
+            "VALIDATION_ACCESS_DENIED",
+            `No tienes permiso para validar la rutina ${noPermissionRoutineId}.`,
+        );
     });
 
     test("una rutina inexistente responde 404 ROUTINE_NOT_FOUND", async () => {

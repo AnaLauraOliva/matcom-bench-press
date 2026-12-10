@@ -7,6 +7,13 @@ export const routineIdParamsSchema = z.object({
         .positive()
 });
 
+export const rejectRoutineBodySchema = z.object({
+    observations: z
+        .string()
+        .trim()
+        .min(1, "Las observaciones son obligatorias."),
+});
+
 export const routineBlocksQuerySchema = z.object({
     blocks: z
         .enum(["true", "false"])
