@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { RoutineStructure } from '../../../domain/entities/Routine'
 
@@ -6,6 +7,8 @@ import RoutineBlocks from './RoutineBlocks'
 
 /**
  * Panel bajo la tabla que muestra la estructura de la rutina seleccionada.
+ *
+ * Admite un `footer` con acciones para la sección de validación.
  */
 function RoutineStructurePanel({
   routineName,
@@ -13,12 +16,14 @@ function RoutineStructurePanel({
   isLoading,
   error,
   onClose,
+  footer,
 }: {
   routineName: string
   structure: RoutineStructure | null
   isLoading: boolean
   error: boolean
   onClose: () => void
+  footer?: ReactNode
 }) {
   return (
     <section className="mt-6 rounded-xl border border-[#cce8e2] bg-[#f0faf7] p-4">
@@ -51,6 +56,10 @@ function RoutineStructurePanel({
           <RoutineBlocks blocks={structure.blocks} />
         )}
       </div>
+
+      {footer && !isLoading && !error && (
+        <div className="mt-4 border-t border-[#d6ebe6] pt-4">{footer}</div>
+      )}
     </section>
   )
 }

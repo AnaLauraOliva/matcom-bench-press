@@ -1,6 +1,18 @@
 /** Estado de validación de una rutina, tal como lo expone el backend. */
 export type RoutineValidationStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
 
+/** Decisión del jefe de sala sobre una rutina pendiente. */
+export type RoutineValidationDecision = 'approve' | 'reject'
+
+/** Datos que acompañan a una decisión de validación. */
+export type RoutineValidationInput = {
+  routineId: number
+  decision: RoutineValidationDecision
+  /** Observaciones para el entrenador; obligatorias al rechazar la rutina. */
+  observations?: string
+}
+
+
 /** Tipo de bloque estructural de una rutina. */
 export type RoutineBlockType = 'Calentamiento' | 'Circuito' | 'Serie' | 'Descanso'
 

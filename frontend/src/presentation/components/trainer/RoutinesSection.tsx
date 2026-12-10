@@ -1,26 +1,15 @@
 import { useMemo, useState } from 'react'
 
 import SearchField from '../common/SearchField'
-import { GetRoutineStructure } from '../../../application/use-cases/routines/GetRoutineStructure'
-import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
 import {
   routineMatchesSearch,
   totalAssignedClients,
-  type RoutineStructure,
   type RoutineSummary,
 } from '../../../domain/entities/Routine'
+import { useRoutineStructure } from '../../hooks/useRoutineStructure'
 
 import RoutineListTable from './RoutineListTable'
 import RoutineStructurePanel from './RoutineStructurePanel'
-
-const getRoutineStructure = new GetRoutineStructure(createRoutineRepository())
-
-type SelectedStructure = {
-  routineId: number
-  routineName: string
-  structure: RoutineStructure | null
-  error: boolean
-}
 
 /**
  * Lista las rutinas visibles con búsqueda por rutina, programa o creador y
@@ -36,7 +25,7 @@ function RoutinesSection({
   initialSearch?: string
 }) {
   const [searchTerm, setSearchTerm] = useState(initialSearch)
-  const [selectedStructure, setSelectedStructure] = useState<SelectedStructure | null>(null)
+  const { selected: selectedStructure, open, close } = useRoutineStructure()
 
   const visibleRoutines = useMemo(
     () => routines.filter((routine) => routineMatchesSearch(routine, searchTerm)),
@@ -44,30 +33,6 @@ function RoutinesSection({
   )
 
   const totalClients = totalAssignedClients(routines, creatorId)
-
-  const showStructure = async (routineId: number) => {
-    const routine = routines.find((item) => item.id === routineId)
-    if (!routine) return
-
-    setSelectedStructure({
-      routineId,
-      routineName: routine.name,
-      structure: null,
-      error: false,
-    })
-
-    try {
-      const structure = await getRoutineStructure.execute(routineId)
-      // Descarta la respuesta si el usuario ya pidió otra rutina.
-      setSelectedStructure((current) =>
-        current?.routineId === routineId ? { ...current, structure } : current,
-      )
-    } catch {
-      setSelectedStructure((current) =>
-        current?.routineId === routineId ? { ...current, error: true } : current,
-      )
-    }
-  }
 
   return (
     <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
@@ -103,7 +68,10 @@ function RoutinesSection({
         <RoutineListTable
           routines={visibleRoutines}
           creatorId={creatorId}
-          onViewStructure={showStructure}
+          onViewStructure={(routineId) => {
+            const routine = routines.find((item) => item.id === routineId)
+            if (routine) open(routine)
+          }}
         />
       )}
 
@@ -113,7 +81,7 @@ function RoutinesSection({
           structure={selectedStructure.structure}
           isLoading={selectedStructure.structure === null && !selectedStructure.error}
           error={selectedStructure.error}
-          onClose={() => setSelectedStructure(null)}
+          onClose={close}
         />
       )}
     </section>

@@ -8,13 +8,15 @@ import { GetExercises } from '../../application/use-cases/exercises/GetExercises
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
+import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRoutine'
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
 import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
+import { createRoutineValidationRepository } from '../../infrastructure/repositories/routineValidationRepositoryFactory'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
-import type { RoutineSummary } from '../../domain/entities/Routine'
+import type { RoutineSummary, RoutineValidationInput } from '../../domain/entities/Routine'
 import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
@@ -42,6 +44,7 @@ const programRepository = createProgramRepository()
 const getPrograms = new GetPrograms(programRepository)
 const routineRepository = createRoutineRepository()
 const getRoutines = new GetRoutines(routineRepository)
+const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -60,7 +63,12 @@ function TrainerPage() {
   const [routineSearchTerm, setRoutineSearchTerm] = useState('')
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [reviewedRoutineIds, setReviewedRoutineIds] = useState<number[]>([])
+  const [decidedRoutineIds, setDecidedRoutineIds] = useState<number[]>([])
+
+  const pendingRoutines = routines.filter(
+    (routine) =>
+      routine.validationStatus === 'Pendiente' && !decidedRoutineIds.includes(routine.id),
+  )
 
   useEffect(() => {
     let isMounted = true
@@ -138,9 +146,10 @@ function TrainerPage() {
     setMobileMenuOpen(false)
   }
 
-  const markRoutineAsReviewed = (routineId: number) => {
-    setReviewedRoutineIds((current) =>
-      current.includes(routineId) ? current : [...current, routineId],
+  const decideRoutine = async (input: RoutineValidationInput) => {
+    await validateRoutine.execute(input)
+    setDecidedRoutineIds((current) =>
+      current.includes(input.routineId) ? current : [...current, input.routineId],
     )
   }
 
@@ -200,8 +209,7 @@ function TrainerPage() {
           onSelectSection={selectSection}
           onCloseMenu={() => setMobileMenuOpen(false)}
           isHeadTrainer={isHeadTrainer}
-          dashboard={dashboard}
-          reviewedRoutineIds={reviewedRoutineIds}
+          pendingReviews={pendingRoutines.length}
           session={session}
           logout={logout}
         />
@@ -209,9 +217,9 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {(section == "overview" || section == "reports" || section == "review") && <WorkInProgressNotice />}
+            {(section == "overview" || section == "reports") && <WorkInProgressNotice />}
             
-            {(section == "generate" || section == "programs") && <BackendIntegrationNotice /> }
+            {(section == "generate" || section == "programs" || section == "review") && <BackendIntegrationNotice /> }
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -242,7 +250,7 @@ function TrainerPage() {
                     dashboard={dashboard}
                     isHeadTrainer={isHeadTrainer}
                     onNavigate={selectSection}
-                    pendingReviews={Math.max(0, dashboard.routinesToReview.length - reviewedRoutineIds.length)}
+                    pendingReviews={pendingRoutines.length}
                   />
                 )}
 
@@ -285,9 +293,9 @@ function TrainerPage() {
 
                 {section === 'review' && isHeadTrainer && (
                   <ReviewSection
-                    routines={dashboard.routinesToReview}
-                    reviewedIds={reviewedRoutineIds}
-                    onApprove={markRoutineAsReviewed}
+                    routines={pendingRoutines}
+                    creatorId={session?.user.idUser ?? 0}
+                    onDecide={decideRoutine}
                   />
                 )}
               </>

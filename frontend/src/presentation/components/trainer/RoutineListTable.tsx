@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react'
+import { ClipboardCheck, Eye } from 'lucide-react'
 
 import type { RoutineSummary, RoutineValidationStatus } from '../../../domain/entities/Routine'
 
@@ -20,16 +20,27 @@ function formatDate(value: string): string {
 
 /**
  * Tabla de rutinas visibles con el acceso a la estructura de cada una.
+ *
+ * La sección de Rutinas muestra estado, clientes y la acción "Ver"; la de
+ * validación oculta esas columnas y ofrece la acción "Validar".
  */
 function RoutineListTable({
   routines,
   creatorId,
   onViewStructure,
+  onValidate,
+  showStatus = true,
+  showClients = true,
 }: {
   routines: RoutineSummary[]
   creatorId: number
-  onViewStructure: (routineId: number) => void
+  onViewStructure?: (routineId: number) => void
+  onValidate?: (routineId: number) => void
+  showStatus?: boolean
+  showClients?: boolean
 }) {
+  const showAction = Boolean(onViewStructure || onValidate)
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-200 text-left text-sm">
@@ -38,10 +49,12 @@ function RoutineListTable({
             <th className="px-3 py-3 font-bold">Rutina</th>
             <th className="px-3 py-3 font-bold">Programa</th>
             <th className="px-3 py-3 font-bold">Creador</th>
-            <th className="px-3 py-3 font-bold">Estado</th>
+            {showStatus && <th className="px-3 py-3 font-bold">Estado</th>}
             <th className="px-3 py-3 font-bold">Fecha</th>
-            <th className="px-3 py-3 font-bold">Clientes asignados</th>
-            <th className="px-3 py-3 font-bold">Estructura</th>
+            {showClients && <th className="px-3 py-3 font-bold">Clientes asignados</th>}
+            {showAction && (
+              <th className="px-3 py-3 font-bold">{onViewStructure ? 'Estructura' : ''}</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -58,23 +71,42 @@ function RoutineListTable({
                   routine.creatorName
                 )}
               </td>
-              <td className="px-3 py-4">
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[routine.validationStatus]}`}>
-                  {routine.validationStatus}
-                </span>
-              </td>
+              {showStatus && (
+                <td className="px-3 py-4">
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[routine.validationStatus]}`}>
+                    {routine.validationStatus}
+                  </span>
+                </td>
+              )}
               <td className="px-3 py-4 text-[#91a29f]">{formatDate(routine.date)}</td>
-              <td className="px-3 py-4 text-[#718783]">{routine.assignedClientsCount}</td>
-              <td className="px-3 py-4">
-                <button
-                  type="button"
-                  onClick={() => onViewStructure(routine.id)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c]"
-                >
-                  <Eye size={15} />
-                  Ver
-                </button>
-              </td>
+              {showClients && (
+                <td className="px-3 py-4 text-[#718783]">{routine.assignedClientsCount}</td>
+              )}
+              {showAction && (
+                <td className="px-3 py-4">
+                  {onValidate ? (
+                    <button
+                      type="button"
+                      onClick={() => onValidate(routine.id)}
+                      aria-label={`Validar ${routine.name}`}
+                      title="Validar rutina"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c]"
+                    >
+                      Validar
+                      <ClipboardCheck size={15} />
+                    </button>
+                  ) : onViewStructure ? (
+                    <button
+                      type="button"
+                      onClick={() => onViewStructure(routine.id)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c]"
+                    >
+                      <Eye size={15} />
+                      Ver
+                    </button>
+                  ) : null}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

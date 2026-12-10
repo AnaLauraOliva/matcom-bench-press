@@ -2,7 +2,6 @@
 import { ClipboardCheck, Dumbbell, LogOut, Sparkles, X } from 'lucide-react'
 
 import type { AuthSession } from '../../../application/dtos/auth'
-import type { TrainerDashboard } from '../../../domain/entities/TrainerDashboard'
 
 import { TRAINER_NAVIGATION, type TrainerSection } from './trainerNavigation'
 
@@ -12,8 +11,7 @@ type TrainerSidebarProps = {
   onSelectSection: (section: TrainerSection) => void
   onCloseMenu: () => void
   isHeadTrainer: boolean
-  dashboard: TrainerDashboard | null
-  reviewedRoutineIds: number[]
+  pendingReviews: number
   session: AuthSession | null
   logout: () => void
 }
@@ -25,8 +23,7 @@ function TrainerSidebar({
   onSelectSection,
   onCloseMenu,
   isHeadTrainer,
-  dashboard,
-  reviewedRoutineIds,
+  pendingReviews,
   session,
   logout,
 }: TrainerSidebarProps) {
@@ -84,9 +81,9 @@ function TrainerSidebar({
             >
               <ClipboardCheck size={18} />
               Validar rutinas
-              {(dashboard?.routinesToReview.length ?? 0) > 0 && (
+              {(pendingReviews > 0) && (
                 <span className="ml-auto rounded-full bg-[#fff2dc] px-2 py-0.5 text-[10px] font-bold text-[#9a6415]">
-                  {Math.max(0, (dashboard?.routinesToReview.length ?? 0) - reviewedRoutineIds.length)}
+                  {pendingReviews}
                 </span>
               )}
             </button>
