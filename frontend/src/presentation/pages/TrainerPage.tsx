@@ -8,7 +8,8 @@ import { GetExercises } from '../../application/use-cases/exercises/GetExercises
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
-import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
+import apiClient from '../../infrastructure/http/apiClient'
+import type { TrainerDashboard, TrainingProgram } from '../../domain/entities/TrainerDashboard'
 import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
@@ -50,16 +51,40 @@ function TrainerPage() {
 
   useEffect(() => {
     let isMounted = true
+    const useMock = import.meta.env.VITE_USE_MOCK === 'true'
+    const programsPromise: Promise<TrainingProgram[] | null> = useMock
+      ? Promise.resolve(null)
+      : apiClient
+          .get<{
+            programs: {
+              programId: number
+              name: string
+              active: boolean
+              objective: string
+              description: string
+            }[]
+          }>('/programs', { params: { canGenerate: 'true', active: 'true', limit: 100 } })
+          .then((response) =>
+            response.data.programs.map((program) => ({
+              id: program.programId,
+              name: program.name,
+              active: program.active,
+              objetive: program.objective,
+              desciption: program.description,
+            })),
+          )
 
     Promise.all([
       getTrainerDashboard.execute(),
       getExercises.execute(),
       getMuscleGroups.execute(),
+      programsPromise,
     ])
-      .then(([data, exercises, groups]) => {
+      .then(([data, exercises, groups, realPrograms]) => {
         if (!isMounted) return
         setDashboard({
           ...data,
+          programs: realPrograms ?? data.programs,
           exercises,
           summary: { ...data.summary, registeredExercises: exercises.length },
         })

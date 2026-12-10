@@ -81,6 +81,14 @@ export class PrismaExerciseDataSource implements ExerciseDataSource {
     return rows.map(toRecord);
   }
 
+  async findAll(): Promise<ExerciseRecord[]> {
+    const rows = await this.prisma.exercise.findMany({
+      include: EXERCISE_INCLUDE,
+      orderBy: { idExercise: 'asc' },
+    });
+    return rows.map(toRecord);
+  }
+
   async findByName(name: string): Promise<ExerciseRecord | null> {
     const row = await this.prisma.exercise.findFirst({
       where: { name: { equals: name, mode: 'insensitive' } },

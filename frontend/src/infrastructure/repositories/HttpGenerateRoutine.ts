@@ -4,28 +4,18 @@ import type {
   GenerateRoutineRequest,
   GeneratedRoutine,
 } from '../../domain/entities/GeneratedRoutine'
-import { intensityToApi, mapExercise, type ApiExercise, type ApiRoutineBlock } from './httpMappers'
-
-/** Rutina generada como la devuelve el API de backend. */
-type ApiGeneratedRoutine = {
-  name: string
-  program: string
-  exercises: ApiExercise[]
-  blocks: ApiRoutineBlock[]
-}
+import {
+  intensityToApi,
+  mapStructureBlocks,
+  type ApiRoutineDetail,
+} from './httpMappers'
 
 /**
- * Adaptador HTTP de la generación de rutinas.
- *
- * Contrato esperado del backend: POST /routines recibe
- * { programIds, exercises: [{idExercise, intensity}], exerciseCount,
- *   muscleGroupIds, typeProportions: {FUERZA, CARDIO, FLEXIBILIDAD}, intensity }
- * y devuelve { routine: { name, program, exercises: ApiExercise[],
- *   blocks: [{ kind, title, exercises: [{idExercise, repetitions?, restSeconds?}] }] } }.
+ * Adaptador HTTP para la generación automática de rutinas (`POST /api/routines`).
  */
 export class HttpGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
-    const response = await apiClient.post<{ routine: ApiGeneratedRoutine }>('/routines', {
+    const response = await apiClient.post<{ routine: ApiRoutineDetail }>('/routines', {
       programIds: request.programs.map((program) => program.id),
       exercises: request.exercises.map((exercise) => ({
         idExercise: exercise.id,
@@ -45,17 +35,11 @@ export class HttpGenerateRoutine implements GenerateRoutinePort {
     const { routine } = response.data
 
     return {
-      ...routine,
-      exercises: routine.exercises.map(mapExercise),
-      blocks: routine.blocks.map((block) => ({
-        kind: block.kind,
-        title: block.title,
-        exercises: block.exercises.map((exercise) => ({
-          id: exercise.idExercise,
-          repetitions: exercise.repetitions,
-          restSeconds: exercise.restSeconds,
-        })),
-      })),
+      id: routine.id,
+      name: routine.name,
+      program: routine.programNames.join(', '),
+      exercises: request.exercises,
+      blocks: mapStructureBlocks(routine.blocks ?? []),
     }
   }
 }

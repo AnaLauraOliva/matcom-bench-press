@@ -1,9 +1,21 @@
-import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
+import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
+import {
+    IGenerationParameters,
+    IRoutineSummary,
+} from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
     IRoutineAccessFacts,
     RoutineAccessScope,
 } from "../../domain/policies/routine-access-policy.js";
+
+export interface INewRoutineData {
+    readonly name: string;
+    readonly creatorId: number;
+    readonly parameters: IGenerationParameters;
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
 
 export interface IRoutineWithAccess {
     readonly routine: IRoutineSummary;
@@ -72,4 +84,10 @@ export interface IRoutineGateway {
         filters: IRoutineFilters,
         pagination: IRoutinePagination,
     ): Promise<IListRoutinesPage>;
+    findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]>;
+    create(data: INewRoutineData): Promise<IRoutineSummary>;
+    deleteById(routineId: number): Promise<void>;
 }

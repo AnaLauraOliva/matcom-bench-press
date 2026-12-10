@@ -147,6 +147,29 @@ export class InvalidDataError extends ApplicationError {
     }
 }
 
+export class RoutineGenerationForbiddenError extends ApplicationError {
+    readonly code = "ROUTINE_GENERATION_FORBIDDEN";
+    constructor(message = "No tienes permisos para generar rutinas en alguno de los programas seleccionados.") {
+        super(message);
+    }
+}
+
+export class InvalidRoutineDataError extends ApplicationError {
+    readonly code = "INVALID_ROUTINE_DATA";
+    constructor(problems: readonly string[]) {
+        super(problems.join(" "));
+    }
+}
+
+export class InsufficientExercisesError extends ApplicationError {
+    readonly code = "INSUFFICIENT_EXERCISES";
+    constructor(available: number, requested: number) {
+        super(
+            `No hay suficientes ejercicios disponibles para generar la rutina: se pidieron ${requested} y solo hay ${available}.`,
+        );
+    }
+}
+
 export class InvalidUserDataError extends ApplicationError {
     readonly code = "INVALID_USER_DATA";
     constructor(problems: readonly string[]) {
