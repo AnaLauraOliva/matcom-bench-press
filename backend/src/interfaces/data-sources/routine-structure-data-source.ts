@@ -31,4 +31,5 @@ export interface IRoutineStructureRecord {
 }
 export interface IRoutineStructureDataSource {
     findByRoutineId(routineId: number): Promise<IRoutineStructureRecord | null>;
+    save(record: IRoutineStructureRecord): Promise<void>;
 }

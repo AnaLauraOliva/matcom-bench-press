@@ -4,4 +4,8 @@ export interface IRoutineStructureGateway {
     findStructureByRoutineId(
         routineId: number,
     ): Promise<IRoutineStructureData | null>;
+    saveStructure(
+        routineId: number,
+        structure: IRoutineStructureData,
+    ): Promise<void>;
 }

@@ -4,6 +4,7 @@ import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
 import {
+    generateRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
@@ -48,6 +49,7 @@ export type ControllerName =
     | "deleteExercise"
     | "listExercises"
     | "listMuscleGroups"
+    | "generateRoutine"
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
@@ -196,6 +198,29 @@ const routineAccessDenied: ApiErrorDoc = {
     message: "El usuario no tiene permiso para consultar la rutina 42.",
     description:
         "El mensaje real incluye el identificador de la rutina. ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+};
+
+const routineGenerationForbidden: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_GENERATION_FORBIDDEN",
+    message: "No tienes permisos para generar rutinas en alguno de los programas seleccionados.",
+    description:
+        "Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas indicados pueden generar rutinas.",
+};
+
+const insufficientExercises: ApiErrorDoc = {
+    status: 422,
+    code: "INSUFFICIENT_EXERCISES",
+    message: "No hay suficientes ejercicios disponibles para generar la rutina: se pidieron 12 y solo hay 10.",
+    description:
+        "El banco de ejercicios no contiene suficientes ejercicios únicos para satisfacer `exerciseCount`.",
+};
+
+const invalidRoutineData: ApiErrorDoc = {
+    status: 400,
+    code: "INVALID_ROUTINE_DATA",
+    message: "Las proporciones por tipo deben sumar 100 (o 1).",
+    description: "Los parámetros de generación no cumplen las reglas de negocio.",
 };
 
 const programNotFound: ApiErrorDoc = {
@@ -1069,6 +1094,85 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             example: { muscleGroups: [{ id: 1, name: "Pectorales" }, { id: 2, name: "Espalda" }] },
         },
         errors: [...exerciseSessionErrors, exerciseForbidden, ...commonErrors],
+    },
+    {
+        method: "post",
+        path: "/api/routines",
+        controller: "generateRoutine",
+        summary: "Generar rutina automáticamente",
+        description:
+            "Genera y persiste una rutina en PostgreSQL y su estructura de bloques en MongoDB. Selecciona ejercicios automáticamente desde el banco según programas, grupos musculares, proporciones e intensidad, pudiendo ejecutarse sin preseleccionar ejercicios (`exercises` opcional).",
+        tag: "Rutinas",
+        auth: "required",
+        requestSchema: generateRoutineBodySchema,
+        success: {
+            status: 201,
+            description: "Rutina generada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 4,
+                    name: "Rutina · Hipertrofia inicial",
+                    date: "2026-12-10T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.5,
+                        cardio: 0.25,
+                        flexibility: 0.25,
+                        exercisesNumber: 4,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Calentamiento",
+                            order: 1,
+                            duration: 5,
+                            repetitions: null,
+                            rest: null,
+                            exercises: [
+                                {
+                                    exerciseId: 8,
+                                    exerciseName: "Estiramiento de isquiotibiales",
+                                    order: 1,
+                                    sets: 2,
+                                    repetitions: null,
+                                    time: 30,
+                                    intensity: "Bajo",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            muscleGroupNotFound,
+            exerciseNotFound,
+            insufficientExercises,
+            ...commonErrors,
+        ],
     },
     {
         method: "get",

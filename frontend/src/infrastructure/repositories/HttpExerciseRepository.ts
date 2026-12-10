@@ -10,21 +10,21 @@ import {
   mapExercise,
   mapMuscleGroup,
   type ApiExercise,
+  type ApiExercisePage,
   type ApiMuscleGroup,
-  typeToApi
+  typeToApi,
 } from './httpMappers'
 
 /**
- * Adaptador HTTP del banco de ejercicios.
- *
- * Contrato esperado del backend: GET /exercises devuelve { exercises },
- * GET /muscle-groups devuelve { muscleGroups } y POST /exercises recibe
- * { name, type, intensity, muscleGroupIds } y devuelve { exercise }.
+ * Adaptador HTTP del banco de ejercicios contra el backend de develop.
  */
 export class HttpExerciseRepository implements ExerciseRepository {
   async getAll(): Promise<Exercise[]> {
-    const response = await apiClient.get<{ exercises: ApiExercise[] }>('/exercises')
-    return response.data.exercises.map(mapExercise)
+    const [exercisesResponse, groups] = await Promise.all([
+      apiClient.get<ApiExercisePage>('/exercises', { params: { limit: 100 } }),
+      this.getMuscleGroups(),
+    ])
+    return exercisesResponse.data.items.map((exercise) => mapExercise(exercise, groups))
   }
 
   async getMuscleGroups(): Promise<MuscleGroup[]> {
@@ -33,14 +33,17 @@ export class HttpExerciseRepository implements ExerciseRepository {
   }
 
   async create(input: CreateExerciseInput): Promise<Exercise> {
-    const response = await apiClient.post<{ exercise: ApiExercise }>('/exercises', {
-      name: input.name.trim(),
-      description: input.description,
-      type: typeToApi[input.type],
-      intensity: intensityToApi['Bajo'],
-      muscleGroupIds: input.muscleGroupIds,
-    })
+    const [response, groups] = await Promise.all([
+      apiClient.post<{ exercise: ApiExercise }>('/exercises', {
+        name: input.name.trim(),
+        description: input.description,
+        types: input.types.map((type) => typeToApi[type]),
+        intensity: intensityToApi[input.intensity],
+        muscleGroupIds: input.muscleGroupIds,
+      }),
+      this.getMuscleGroups(),
+    ])
 
-    return mapExercise(response.data.exercise)
+    return mapExercise(response.data.exercise, groups)
   }
 }

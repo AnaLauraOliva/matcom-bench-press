@@ -25,4 +25,10 @@ export class MongoRoutineStructureDataSource
         if (document === null) return null;
         return document as IRoutineStructureRecord;
     }
+
+    async save(record: IRoutineStructureRecord): Promise<void> {
+        await this.model.replaceOne({ _id: record._id }, record, {
+            upsert: true,
+        });
+    }
 }
