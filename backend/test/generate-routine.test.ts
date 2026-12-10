@@ -5,12 +5,19 @@
  *   - PostgreSQL y MongoDB levantados y con los datos de ejemplo (`make db-seed` y `make mongo-seed`).
  *   - Backend en marcha (`make start` o `npm run dev`).
  *
+ * La suite genera rutinas reales y las elimina al terminar, tanto de
+ * PostgreSQL como de MongoDB, para no contaminar ejecuciones posteriores.
+ *
  * Ejecutar:
  *   npm run test:generate-routine
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import "dotenv/config";
+import { after, before, describe, test } from "node:test";
+import { closeMongo, connectMongo } from "../src/infrastructure/database/mongo/connect-mongo.js";
+import { createRoutineStructureModel } from "../src/infrastructure/database/mongo/routine-structure-schema.js";
+import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import {
     assertError,
     login,
@@ -19,7 +26,9 @@ import {
     uniqueSuffix,
 } from "./support/api.js";
 
+const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
 const sessions: Record<string, string> = {};
+const createdRoutineIds: number[] = [];
 
 describe("POST /api/routines", () => {
     before(async () => {
@@ -39,6 +48,34 @@ describe("POST /api/routines", () => {
             SEED_USERS.client9.email,
             SEED_USERS.client9.password,
         );
+    });
+
+    after(async () => {
+        if (createdRoutineIds.length > 0) {
+            const idRoutine = { in: createdRoutineIds };
+
+            await prisma.validateRoutine.deleteMany({ where: { idRoutine } });
+            await prisma.assignedRoutine.deleteMany({ where: { idRoutine } });
+            await prisma.adjustmentRequest.deleteMany({ where: { idRoutine } });
+            await prisma.includesExercise.deleteMany({ where: { idRoutine } });
+            await prisma.routineBelongProgram.deleteMany({ where: { idRoutine } });
+            await prisma.routine.deleteMany({ where: { idRoutine } });
+
+            const mongoUri = process.env.MONGODB_URI;
+            if (mongoUri) {
+                const connection = await connectMongo(mongoUri);
+                try {
+                    const model = createRoutineStructureModel(connection);
+                    await model.deleteMany({
+                        _id: { $in: createdRoutineIds },
+                    });
+                } finally {
+                    await closeMongo(connection);
+                }
+            }
+        }
+
+        await prisma.$disconnect();
     });
 
     test("requiere autenticación", async () => {
@@ -108,12 +145,16 @@ describe("POST /api/routines", () => {
             },
         });
 
+        const created = createResponse.body?.routine;
+        if (typeof created?.id === "number") {
+            createdRoutineIds.push(created.id);
+        }
+
         assert.equal(
             createResponse.status,
             201,
             JSON.stringify(createResponse.body),
         );
-        const created = createResponse.body.routine;
         assert.equal(created.name, name);
         assert.equal(created.parameters.exercisesNumber, 6);
         assert.equal(created.hasStructure, true);
