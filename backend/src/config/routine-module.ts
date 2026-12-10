@@ -1,5 +1,6 @@
 import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
 import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
+import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
@@ -9,6 +10,7 @@ import { ValidationAccessPolicy } from "../domain/policies/validation-access-pol
 import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
+import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
@@ -41,6 +43,10 @@ export function createRoutineControllers({
         routines,
         validationPolicy,
     );
+    const acceptRoutine = new AcceptRoutineInteractor(
+        routines,
+        validationPolicy,
+    );
     const getRoutine = new GetRoutineInteractor(
         accessChecker,
         routineStructures,
@@ -55,6 +61,7 @@ export function createRoutineControllers({
             sessions,
             listValidationRoutines,
         ),
+        acceptRoutine: new AcceptRoutineController(sessions, acceptRoutine),
         getRoutine: new GetRoutineController(sessions, getRoutine),
         getRoutineParameters: new GetRoutineParametersController(
             sessions,
