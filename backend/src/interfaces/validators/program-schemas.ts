@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROUTINE_ASSIGNMENT_FILTERS } from "../../application/gateways/routine-gateway.js";
 import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routine-summary.js";
 
 export const programIdParamsSchema = z.object({
@@ -62,6 +63,7 @@ export const programRoutinesQuerySchema = z
         minExercisesNumber: z.coerce.number().int().min(0).optional(),
         maxExercisesNumber: z.coerce.number().int().min(0).optional(),
         assignedClientId: z.coerce.number().int().positive().optional(),
+        assignment: z.enum(ROUTINE_ASSIGNMENT_FILTERS).optional(),
         validatorId: z.coerce.number().int().positive().optional(),
         validationDateFrom: isoDateStart.optional(),
         validationDateTo: isoDateEnd.optional(),
@@ -199,5 +201,7 @@ export const programClientParamsSchema = z.object({
 });
 
 export const enrollClientBodySchema = z.object({
-    state: z.enum(ENROLLMENT_STATES).default("Activo"),
+    clientId: z.number().int().positive(),
+    // Opcional: si falta, el estado lo decide el tipo de solicitud pendiente.
+    state: z.enum(ENROLLMENT_STATES).optional(),
 });

@@ -596,12 +596,46 @@ describe("API de rutinas por programa", () => {
             assertError(response, 403, "PROGRAM_ACCESS_DENIED");
         });
 
-        test("el cliente 9 recibe 403 PROGRAM_ACCESS_DENIED", async () => {
+        test("el cliente 9 ve por defecto solo sus rutinas asignadas del programa 2", async () => {
             const response = await request("GET", "/api/programs/2/routines", {
                 token: sessions.client9,
             });
 
-            assertError(response, 403, "PROGRAM_ACCESS_DENIED");
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(routineIds(response.body.routines), [1]);
+        });
+
+        test("el cliente 9 con assignment=all ve todas las rutinas del programa 2", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs/2/routines?assignment=all",
+                { token: sessions.client9 },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(routineIds(response.body.routines), [1, 2]);
+        });
+
+        test("el cliente 9 con assignment=not_assigned ve solo la rutina 2", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs/2/routines?assignment=not_assigned",
+                { token: sessions.client9 },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(routineIds(response.body.routines), [2]);
+        });
+
+        test("el cliente no puede consultar las rutinas asignadas a otro cliente", async () => {
+            const response = await request(
+                "GET",
+                "/api/programs/2/routines?assignedClientId=10",
+                { token: sessions.client9 },
+            );
+
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(routineIds(response.body.routines), [1]);
         });
 
         test("el programa 999 devuelve 404 PROGRAM_NOT_FOUND con admin", async () => {

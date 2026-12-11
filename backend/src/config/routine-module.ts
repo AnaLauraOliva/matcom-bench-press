@@ -20,6 +20,7 @@ import type { IAssignableClientGateway } from "../application/gateways/assignabl
 import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
 import type { MuscleGroupGateway } from "../application/gateways/muscle-group-gateway.js";
 import type { IRoutineAssignmentGateway } from "../application/gateways/routine-assignment-gateway.js";
+import type { IRoutineAssignmentRequestGateway } from "../application/gateways/routine-assignment-request-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
 import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
@@ -40,6 +41,7 @@ export interface RoutineModuleDependencies {
     readonly exercises: ExerciseGateway;
     readonly muscleGroups: MuscleGroupGateway;
     readonly routineAssignments: IRoutineAssignmentGateway; 
+    readonly routineAssignmentRequests: IRoutineAssignmentRequestGateway;
     readonly assignableClients: IAssignableClientGateway; 
     readonly sessions: SessionResolver;
 }
@@ -51,6 +53,7 @@ export function createRoutineControllers({
     exercises,
     muscleGroups,
     routineAssignments,
+    routineAssignmentRequests,
     assignableClients,
     sessions,
 }: RoutineModuleDependencies) {
@@ -97,6 +100,7 @@ export function createRoutineControllers({
         assignmentPolicy,
         assignableClients,
         routineAssignments,
+        routineAssignmentRequests,
     );
 
     const changeAssignmentState = new ChangeAssignmentStateInteractor( 

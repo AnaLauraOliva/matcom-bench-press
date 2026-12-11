@@ -38,6 +38,19 @@ export interface IListPendingRoutinesPage {
     readonly total: number;
 }
 
+// Vista de las rutinas de un programa para un cliente:
+// - assigned: solo las que tiene asignadas (valor por defecto)
+// - all: todas las rutinas del programa
+// - not_assigned: solo las que todavía no tiene asignadas
+export const ROUTINE_ASSIGNMENT_FILTERS = [
+    "assigned",
+    "all",
+    "not_assigned",
+] as const;
+
+export type RoutineAssignmentFilter =
+    (typeof ROUTINE_ASSIGNMENT_FILTERS)[number];
+
 // Filtros de rutina por programa
 // Todos los filtros son opcionales, si no se especifica ninguno, se devolverán todas las rutinas
 export interface IRoutineFilters {
@@ -55,6 +68,10 @@ export interface IRoutineFilters {
     readonly dateTo?: Date;
     // Filtros de asignación de la rutina
     readonly assignedClientId?: number;
+    // Solo lo usa el cliente: decide qué rutinas ve del programa. El interactor
+    // completa assignmentClientId con el id del actor.
+    readonly assignment?: RoutineAssignmentFilter;
+    readonly assignmentClientId?: number;
     // Filtros de parámetros de generación de la rutina
     readonly minStrength?: number;
     readonly maxStrength?: number;

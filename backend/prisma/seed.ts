@@ -62,6 +62,7 @@ async function main(){
     await seedIncludesExercises();
     await seedValidateRoutines();
     await seedAssignedRoutines();
+    await seedAssignmentRequests();
     await seedSessions();
     await seedAdjustmentRequests();
 }
@@ -448,6 +449,20 @@ async function seedAssignedRoutines(){
         skipDuplicates:true,
     });
     console.log("Datos de la tabla Rutina_Asignada añadidos correctamente")
+}
+
+//===Solicitudes de asignación de rutinas===
+async function seedAssignmentRequests(){
+    if(await prisma.assignmentRequest.count()>0) return;
+    await prisma.assignmentRequest.createMany({
+        data:[
+            // Light (inscrito en los programas 1 y 2) pide la rutina 2, del programa 2.
+            // El entrenador 7 genera rutinas en el programa 2, así que puede aceptarla.
+            {clientId:9 , routineId:2, date:new Date('2026-12-10'), type:"ASIGNAR"},
+        ],
+        skipDuplicates:true,
+    });
+    console.log("Datos de la tabla Peticion_Asignacion añadidos correctamente")
 }
 
 //===Sesiones de entrenamiento===
