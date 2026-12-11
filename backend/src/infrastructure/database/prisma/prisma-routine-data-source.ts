@@ -194,6 +194,26 @@ function routineProgramWhere(
         });
     }
 
+    // Vista del cliente sobre las rutinas del programa.
+    if (
+        filters.assignment !== undefined &&
+        filters.assignmentClientId !== undefined
+    ) {
+        if (filters.assignment === "assigned") {
+            conditions.push({
+                assignedRoutines: {
+                    some: { idClient: filters.assignmentClientId },
+                },
+            });
+        } else if (filters.assignment === "not_assigned") {
+            conditions.push({
+                assignedRoutines: {
+                    none: { idClient: filters.assignmentClientId },
+                },
+            });
+        }
+    }
+
     return { AND: conditions };
 }
 

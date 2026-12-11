@@ -238,6 +238,7 @@ Errores del endpoint de aceptación:
 6. El `ADMIN` puede asignar directamente y también aceptar solicitudes.
 7. Aceptar consume la solicitud de forma transaccional junto con la asignación.
 8. Rechazar y cancelar eliminan la fila; no se guarda histórico de solicitudes resueltas.
+9. Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación. Al desactivar o eliminar un cliente se eliminan todas sus solicitudes pendientes de asignación.
 
 ## 6. Ubicación en el código
 

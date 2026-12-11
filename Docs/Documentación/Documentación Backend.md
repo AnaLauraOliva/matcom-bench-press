@@ -118,6 +118,16 @@ Los cambios en las rutas montadas y los validadores de entrada se reflejan autom
 - `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado. En ambos casos destructivos se eliminan las solicitudes pendientes del cliente en `Peticion_Inscripcion` y `Peticion_Asignacion`.
 - Si el JSON no se puede interpretar, el backend devuelve `400 MALFORMED_JSON`. Para rutas inexistentes devuelve `404 ROUTE_NOT_FOUND`. Los fallos inesperados devuelven `500 INTERNAL_ERROR` sin exponer detalles internos.
 
+## Consulta de rutinas por programa
+
+`GET /api/programs/:id/routines` está disponible para todos los roles autenticados. Para un `CLIENT`, el parámetro `assignment` decide qué rutinas del programa ve:
+
+- `assigned` (por defecto): solo las que tiene asignadas.
+- `all`: todas las rutinas del programa.
+- `not_assigned`: solo las que todavía no tiene asignadas.
+
+Un cliente no puede usar `assignedClientId` para consultar las asignaciones de otro cliente; el backend siempre lo limita a su propio id. Los demás roles ven todas las rutinas del programa y `assignment` no les afecta.
+
 ## Solicitudes de inscripción a programas
 
 El flujo de inscripción, reincorporación y baja de programas está documentado en detalle en [`Documentación Solicitudes de Inscripción.md`](./Documentación%20Solicitudes%20de%20Inscripción.md).

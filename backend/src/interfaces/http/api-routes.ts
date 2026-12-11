@@ -1815,7 +1815,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). Para un `CLIENT`, `assignment` decide qué rutinas del programa ve: `assigned` (por defecto, solo las que tiene asignadas), `all` (todas las del programa) o `not_assigned` (solo las que aún no tiene asignadas). Los demás roles ven todas las rutinas y este filtro no les afecta. No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
