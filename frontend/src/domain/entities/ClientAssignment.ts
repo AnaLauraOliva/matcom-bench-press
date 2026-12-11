@@ -2,16 +2,41 @@
 export type PendingClientAssignment = {
   clientId: number
   clientName: string
+  locationName: string
   programId: number
   programName: string
   enrollmentDate: string
 }
 
 /**
+ * Inscripción de un cliente en un programa.
+ *
+ * La rutina se guarda como identificador: el nombre se resuelve con el listado
+ * de rutinas para no duplicar datos. `routineIds` está vacío mientras la pareja
+ * no tenga rutinas asignadas.
+ */
+export type ClientProgramEnrollment = {
+  clientId: number
+  clientName: string
+  locationName: string
+  programId: number
+  programName: string
+  enrollmentDate: string
+  /** Estado libre de la inscripción tal como lo almacena el backend. */
+  state: string
+  routineIds: number[]
+  /**
+   * Indica que la pareja espera una nueva rutina, aunque ya tenga alguna.
+   * Al asignarla, vuelve a `false`.
+   */
+  awaitingNewRoutine: boolean
+}
+
+/**
  * Indica si una asignación pendiente coincide con un término de búsqueda.
  *
- * Compara, sin distinguir mayúsculas, con el nombre del cliente y el del
- * programa. Un término vacío acepta todas.
+ * Compara, sin distinguir mayúsculas, con el nombre del cliente, el de su sede
+ * y el del programa. Un término vacío acepta todas.
  */
 export function assignmentMatchesSearch(
   assignment: PendingClientAssignment,
@@ -21,5 +46,7 @@ export function assignmentMatchesSearch(
 
   if (!term) return true
 
-  return `${assignment.clientName} ${assignment.programName}`.toLocaleLowerCase().includes(term)
+  return `${assignment.clientName} ${assignment.locationName} ${assignment.programName}`
+    .toLocaleLowerCase()
+    .includes(term)
 }

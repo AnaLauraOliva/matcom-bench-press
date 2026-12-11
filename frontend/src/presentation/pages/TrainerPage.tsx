@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react'
 
 import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrainerDashboard'
 import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
+import { GetClientEnrollments } from '../../application/use-cases/clients/GetClientEnrollments'
 import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
 import { CreateExercise } from '../../application/use-cases/exercises/CreateExercise'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
@@ -18,7 +19,10 @@ import { createRoutineAssignmentRepository } from '../../infrastructure/reposito
 import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../../infrastructure/repositories/routineValidationRepositoryFactory'
 import type { AssignRoutineInput } from '../../application/ports/RoutineAssignmentRepository'
-import type { PendingClientAssignment } from '../../domain/entities/ClientAssignment'
+import type {
+  ClientProgramEnrollment,
+  PendingClientAssignment,
+} from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import type { RoutineSummary, RoutineValidationInput } from '../../domain/entities/Routine'
@@ -53,6 +57,7 @@ const getRoutines = new GetRoutines(routineRepository)
 const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 const routineAssignmentRepository = createRoutineAssignmentRepository()
 const getPendingClientAssignments = new GetPendingClientAssignments(routineAssignmentRepository)
+const getClientEnrollments = new GetClientEnrollments(routineAssignmentRepository)
 const assignRoutine = new AssignRoutine(routineAssignmentRepository)
 
 /**
@@ -74,6 +79,7 @@ function TrainerPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [decidedRoutineIds, setDecidedRoutineIds] = useState<number[]>([])
   const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
+  const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
 
   const pendingRoutines = routines.filter(
     (routine) =>
@@ -90,8 +96,9 @@ function TrainerPage() {
       getPrograms.execute(),
       getRoutines.execute(),
       getPendingClientAssignments.execute(),
+      getClientEnrollments.execute(),
     ])
-      .then(([data, exercises, groups, programList, routineList, assignmentList]) => {
+      .then(([data, exercises, groups, programList, routineList, assignmentList, enrollmentList]) => {
         if (!isMounted) return
         setDashboard({
           ...data,
@@ -102,6 +109,7 @@ function TrainerPage() {
         setPrograms(programList)
         setRoutines(routineList)
         setPendingAssignments(assignmentList)
+        setEnrollments(enrollmentList)
         setExerciseLoading(false)
       })
       .catch(() => {
@@ -139,7 +147,7 @@ function TrainerPage() {
     },
     clients: {
       title: 'Clientes',
-      description: 'Consulta los clientes que esperan rutina y asígnales una rutina aprobada de tus programas.',
+      description: 'Consulta los clientes inscritos en tus programas y asigna rutinas aprobadas a quienes las esperan.',
     },
     reports: {
       title: 'Reportes de progreso',
@@ -169,7 +177,7 @@ function TrainerPage() {
     )
   }
 
-  /** Asigna la rutina y retira la pareja cliente-programa de la espera. */
+  /** Asigna la rutina, retira la pareja de la espera y actualiza su inscripción. */
   const assignRoutineToClient = async (input: AssignRoutineInput) => {
     await assignRoutine.execute(input)
     setPendingAssignments((current) =>
@@ -178,6 +186,19 @@ function TrainerPage() {
           !(
             assignment.clientId === input.clientId && assignment.programId === input.programId
           ),
+      ),
+    )
+    setEnrollments((current) =>
+      current.map((enrollment) =>
+        enrollment.clientId === input.clientId && enrollment.programId === input.programId
+          ? {
+              ...enrollment,
+              awaitingNewRoutine: false,
+              routineIds: enrollment.routineIds.includes(input.routineId)
+                ? enrollment.routineIds
+                : [...enrollment.routineIds, input.routineId],
+            }
+          : enrollment,
       ),
     )
   }
@@ -321,6 +342,7 @@ function TrainerPage() {
                 {section === 'clients' && (
                   <ClientsSection
                     assignments={pendingAssignments}
+                    enrollments={enrollments}
                     programs={programs}
                     routines={routines}
                     onAssign={assignRoutineToClient}

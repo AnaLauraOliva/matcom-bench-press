@@ -1,4 +1,7 @@
-import type { PendingClientAssignment } from '../../domain/entities/ClientAssignment'
+import type {
+  ClientProgramEnrollment,
+  PendingClientAssignment,
+} from '../../domain/entities/ClientAssignment'
 
 /** Datos necesarios para asignar una rutina a un cliente dentro de un programa. */
 export type AssignRoutineInput = {
@@ -15,5 +18,6 @@ export type AssignRoutineInput = {
  */
 export interface RoutineAssignmentRepository {
   getPending(): Promise<PendingClientAssignment[]>
+  getEnrollments(): Promise<ClientProgramEnrollment[]>
   assign(input: AssignRoutineInput): Promise<void>
 }

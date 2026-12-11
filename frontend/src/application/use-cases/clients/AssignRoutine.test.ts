@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PendingClientAssignment } from '../../../domain/entities/ClientAssignment'
+import type {
+  ClientProgramEnrollment,
+  PendingClientAssignment,
+} from '../../../domain/entities/ClientAssignment'
 import type {
   AssignRoutineInput,
   RoutineAssignmentRepository,
@@ -11,6 +14,10 @@ class RecordingRepository implements RoutineAssignmentRepository {
   readonly assignments: AssignRoutineInput[] = []
 
   async getPending(): Promise<PendingClientAssignment[]> {
+    return []
+  }
+
+  async getEnrollments(): Promise<ClientProgramEnrollment[]> {
     return []
   }
 
