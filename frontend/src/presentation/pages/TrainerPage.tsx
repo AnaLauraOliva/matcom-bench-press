@@ -81,11 +81,10 @@ function TrainerPage() {
   const [routineSearchTerm, setRoutineSearchTerm] = useState('')
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [decidedRoutineIds, setDecidedRoutineIds] = useState<number[]>([])
   const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
 
-  const pendingRoutines = pendingRoutinesToValidate(routines, programs, decidedRoutineIds)
+  const pendingRoutines = pendingRoutinesToValidate(routines, programs)
 
   const generablePrograms = programs.filter((program) => program.canGenerate)
 
@@ -175,8 +174,15 @@ function TrainerPage() {
 
   const decideRoutine = async (input: RoutineValidationInput) => {
     await validateRoutine.execute(input)
-    setDecidedRoutineIds((current) =>
-      current.includes(input.routineId) ? current : [...current, input.routineId],
+    setRoutines((current) =>
+      current.map((routine) =>
+        routine.id === input.routineId
+          ? {
+              ...routine,
+              validationStatus: input.decision === 'approve' ? 'Aprobada' : 'Rechazada',
+            }
+          : routine,
+      ),
     )
   }
 
@@ -272,7 +278,7 @@ function TrainerPage() {
 
             {(section == "overview" || section == "reports" || section == "clients") && <WorkInProgressNotice />}
             
-            {(section == "generate" || section == "review") && <BackendIntegrationNotice /> }
+            {(section == "review") && <BackendIntegrationNotice /> }
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}

@@ -95,13 +95,12 @@ export function approvedRoutinesForProgram(
 /**
  * Rutinas pendientes que el entrenador puede validar.
  *
- * Se incluye una rutina si alguno de sus programas tiene `canValidate`. Las
- * rutinas ya decididas en esta sesión se excluyen.
+ * Se incluye una rutina si puede validar en TODOS sus programas, igual que
+ * exige el backend para aceptar, rechazar y listar pendientes.
  */
 export function pendingRoutinesToValidate(
   routines: readonly RoutineSummary[],
   programs: readonly TrainingProgramSummary[],
-  decidedRoutineIds: readonly number[] = [],
 ): RoutineSummary[] {
   // shortcut: se compara por nombre porque RoutineSummary solo expone programNames; pasar a ids si el backend los añade.
   const validatablePrograms = new Set(
@@ -111,8 +110,8 @@ export function pendingRoutinesToValidate(
   return routines.filter(
     (routine) =>
       routine.validationStatus === 'Pendiente' &&
-      !decidedRoutineIds.includes(routine.id) &&
-      routine.programNames.some((name) => validatablePrograms.has(name)),
+      routine.programNames.length > 0 &&
+      routine.programNames.every((name) => validatablePrograms.has(name)),
   )
 }
 

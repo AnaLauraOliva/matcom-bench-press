@@ -11,6 +11,7 @@ import {
   type RoutineValidationInput,
 } from '../../../domain/entities/Routine'
 import { useRoutineStructure } from '../../hooks/useRoutineStructure'
+import { getApiErrorMessage } from '../../utils/apiErrorMessage'
 
 import RoutineListTable from './RoutineListTable'
 import RoutineStructurePanel from './RoutineStructurePanel'
@@ -33,6 +34,11 @@ function resultMessage(routineName: string, decision: RoutineValidationDecision)
   return decision === 'approve'
     ? `La rutina «${routineName}» fue aprobada.`
     : `La rutina «${routineName}» fue rechazada y devuelta al entrenador. Aún no está implementada la bandeja que recibe las rutinas rechazadas para corregirlas.`
+}
+
+/** Muestra el mensaje del backend cuando la decisión falla. */
+function decisionErrorMessage(error: unknown): string {
+  return getApiErrorMessage(error, 'No se pudo registrar la decisión. Inténtalo de nuevo.')
 }
 
 /**
@@ -94,8 +100,8 @@ function ReviewSection({
       setObservations('')
       setPendingDecision(null)
       close()
-    } catch {
-      setActionError('No se pudo registrar la decisión. Inténtalo de nuevo.')
+    } catch (error) {
+      setActionError(decisionErrorMessage(error))
       setPendingDecision(null)
     } finally {
       setSubmitting(false)
