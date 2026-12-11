@@ -37,6 +37,14 @@ import {
     listLocationQuerySchema,
     updateLocationBodySchema,
 } from "../validators/location-schemas.js";
+import {
+    createEnrollmentRequestBodySchema,
+    listEnrollmentRequestsQuerySchema,
+} from "../validators/enrollment-request-schemas.js";
+import {
+    createRoutineAssignmentRequestBodySchema,
+    listRoutineAssignmentRequestsQuerySchema,
+} from "../validators/routine-assignment-request-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -76,7 +84,13 @@ export type ControllerName =
     | "listTrainerPrograms"
     | "listClients"
     | "listClientPrograms"
-    | "changeEnrollmentState";
+    | "changeEnrollmentState"
+    | "createEnrollmentRequest"
+    | "listEnrollmentRequests"
+    | "deleteEnrollmentRequest"
+    | "createRoutineAssignmentRequest"
+    | "listRoutineAssignmentRequests"
+    | "deleteRoutineAssignmentRequest";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -357,7 +371,7 @@ const clientAccessDenied: ApiErrorDoc = {
     code: "CLIENT_ACCESS_DENIED",
     message: "El usuario no tiene permiso para esta operación sobre clientes.",
     description:
-        "Listar clientes está permitido a ADMIN, TRAINER y HEAD_TRAINER. Las inscripciones de un cliente las ve un ADMIN, el propio cliente o un entrenador (solo sus programas). Cambiar el estado de una inscripción es exclusivo de ADMIN.",
+        "Listar clientes está permitido a ADMIN, TRAINER y HEAD_TRAINER. Las inscripciones de un cliente las ve un ADMIN, el propio cliente o un entrenador (solo sus programas). Cambiar el estado de una inscripción es exclusivo de ADMIN; un CLIENT solo puede solicitar la baja o la reasignación de la suya.",
 };
 
 const enrollmentNotFound: ApiErrorDoc = {
@@ -365,6 +379,39 @@ const enrollmentNotFound: ApiErrorDoc = {
     code: "ENROLLMENT_NOT_FOUND",
     message: "El cliente con id 12 no está inscrito en el programa con id 1.",
     description: "El cliente existe pero no tiene inscripción en ese programa.",
+};
+
+const enrollmentRequestAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ENROLLMENT_REQUEST_ACCESS_DENIED",
+    message: "No tienes permiso para esta operación sobre solicitudes de inscripción.",
+    description:
+        "Solo un CLIENT puede crear su propia solicitud. Intentar crearla para otro cliente o con otro rol devuelve este error.",
+};
+
+const enrollmentRequestAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "ENROLLMENT_REQUEST_ALREADY_EXISTS",
+    message: "El cliente 12 ya tiene una solicitud pendiente para el programa 1.",
+    description:
+        "El par cliente-programa es único: no puede existir más de una solicitud pendiente para la misma inscripción.",
+};
+
+const enrollmentRequestNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ENROLLMENT_REQUEST_NOT_FOUND",
+    message: "No existe la solicitud de inscripción con id 5.",
+    description:
+        "La solicitud indicada no existe o ya fue aceptada o rechazada. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-programa.",
+};
+
+const enrollmentRequestStateNotAllowed: ApiErrorDoc = {
+    status: 422,
+    code: "ENROLLMENT_REQUEST_STATE_NOT_ALLOWED",
+    message:
+        'Un cliente no puede solicitar el estado "Completado" de su inscripción.',
+    description:
+        'Un cliente solo puede solicitar la baja ("Inactivo") o la reasignación ("Activo") de su propia inscripción.',
 };
 
 const routineAssignmentNotAllowed: ApiErrorDoc = {
@@ -410,6 +457,50 @@ const clientRoutinesAccessDenied: ApiErrorDoc = {
     description: "Solo ADMIN, TRAINER y HEAD_TRAINER. Un cliente consulta las suyas con GET /api/routines.",
 };
 
+const routineAssignmentRequestAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED",
+    message:
+        "No tienes permiso para esta operación sobre solicitudes de asignación de rutinas.",
+    description:
+        "Solo un CLIENT puede crear su propia solicitud. Intentar crearla para otro cliente o con otro rol devuelve este error.",
+};
+
+const routineAssignmentRequestAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_ALREADY_EXISTS",
+    message:
+        "El cliente 12 ya tiene una solicitud pendiente para la rutina 42.",
+    description:
+        "El par cliente-rutina es único: no puede existir más de una solicitud pendiente para la misma asignación.",
+};
+
+const routineAssignmentRequestNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND",
+    message: "No existe la solicitud de asignación con id 5.",
+    description:
+        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-rutina.",
+};
+
+const routineNotSharedWithClient: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_NOT_SHARED_WITH_CLIENT",
+    message:
+        "La rutina 42 no pertenece a ningún programa en el que esté inscrito el cliente 12.",
+    description:
+        "El cliente solo puede solicitar rutinas que pertenezcan al menos a uno de sus programas.",
+};
+
+const routineAssignmentPermissionDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ASSIGNMENT_PERMISSION_DENIED",
+    message:
+        "No tienes permiso en todos los programas que comparten el cliente 12 y la rutina 42.",
+    description:
+        "Para que un TRAINER o HEAD_TRAINER acepte una solicitud debe poder generar o validar rutinas en TODOS los programas compartidos por el cliente y la rutina.",
+};
+
 const commonErrors: readonly ApiErrorDoc[] = [
     {
         status: 400,
@@ -432,6 +523,14 @@ const authenticationRequiredDoc: ApiErrorDoc = {
     message: "Debes iniciar sesión.",
     description: "Falta el encabezado Authorization.",
 };
+
+// Errores de sesión que comparten las rutas de solicitudes de inscripción.
+const enrollmentRequestSessionErrors: readonly ApiErrorDoc[] = [
+    authenticationRequiredDoc,
+    invalidToken,
+    inactiveUser,
+    userDeleted,
+];
 
 // Errores de sesión que comparten las rutas protegidas de sedes.
 const locationSessionErrors: readonly ApiErrorDoc[] = [
@@ -660,6 +759,88 @@ const clientEnrollmentExample = {
     programActive: true,
     state: "Activo",
     registrationDate: "2026-11-16T00:00:00.000Z",
+};
+
+const enrollmentRequestJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "clientId",
+        "clientName",
+        "programId",
+        "programName",
+        "date",
+        "type",
+    ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        clientId: { type: "integer", minimum: 1 },
+        clientName: { type: "string" },
+        programId: { type: "integer", minimum: 1 },
+        programName: { type: "string" },
+        date: {
+            type: "string",
+            format: "date-time",
+            description: "Fecha en que se realizó la solicitud.",
+        },
+        type: {
+            type: "string",
+            enum: ["ASIGNAR", "REASIGNAR", "DESASIGNAR"],
+            description:
+                "ASIGNAR: inscripción nueva; REASIGNAR: reincorporación a un programa; DESASIGNAR: baja del programa.",
+        },
+    },
+} as const;
+
+const enrollmentRequestExample = {
+    id: 1,
+    clientId: 9,
+    clientName: "Light Yagami",
+    programId: 1,
+    programName: "Hipertrofia inicial",
+    date: "2026-12-10T00:00:00.000Z",
+    type: "ASIGNAR",
+};
+
+const routineAssignmentRequestJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "clientId",
+        "clientName",
+        "routineId",
+        "routineName",
+        "date",
+        "type",
+    ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        clientId: { type: "integer", minimum: 1 },
+        clientName: { type: "string" },
+        routineId: { type: "integer", minimum: 1 },
+        routineName: { type: "string" },
+        date: {
+            type: "string",
+            format: "date-time",
+            description: "Fecha en que se realizó la solicitud.",
+        },
+        type: {
+            type: "string",
+            enum: ["ASIGNAR", "REASIGNAR", "DESASIGNAR"],
+            description:
+                "ASIGNAR: asignación nueva; REASIGNAR: reincorporación a una rutina; DESASIGNAR: baja de la rutina.",
+        },
+    },
+} as const;
+
+const routineAssignmentRequestExample = {
+    id: 1,
+    clientId: 9,
+    clientName: "Light Yagami",
+    routineId: 2,
+    routineName: "Resistencia básica",
+    date: "2026-12-11T00:00:00.000Z",
+    type: "ASIGNAR",
 };
 
 export const API_ROUTES: readonly ApiRouteDoc[] = [
@@ -1008,7 +1189,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/users/:id",
         controller: "deleteUser",
         summary: "Eliminar usuario",
-        description: "Realiza el borrado lógico del usuario: conserva su identificador para las relaciones, anonimiza los datos personales y bloquea su sesión. Se conserva siempre al menos un administrador activo.",
+        description: "Realiza el borrado lógico del usuario: conserva su identificador para las relaciones, anonimiza los datos personales y bloquea su sesión. Si es un cliente, también se eliminan sus solicitudes pendientes de inscripción y de asignación de rutinas. Se conserva siempre al menos un administrador activo.",
         tag: "Usuarios",
         auth: "required",
         success: {
@@ -1042,7 +1223,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/users/:id/deactivate",
         controller: "deactivateUser",
         summary: "Desactivar usuario",
-        description: "Desactiva la cuenta sin anonimizar ni eliminar sus datos. La cuenta ya no puede iniciar sesión; se conserva siempre al menos un administrador activo.",
+        description: "Desactiva la cuenta sin anonimizar ni eliminar sus datos. La cuenta ya no puede iniciar sesión; si es un cliente, también se eliminan sus solicitudes pendientes de inscripción y de asignación de rutinas. Se conserva siempre al menos un administrador activo.",
         tag: "Usuarios",
         auth: "required",
         success: {
@@ -1424,7 +1605,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Para TRAINER y HEAD_TRAINER la solicitud pendiente es obligatoria: debe existir en `Peticion_Asignacion` y el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina. El ADMIN conserva la asignación directa sin solicitud. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1461,6 +1642,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineNotApproved,
             clientInactive,
             routineAlreadyAssigned,
+            routineNotSharedWithClient,
+            routineAssignmentPermissionDenied,
+            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },
@@ -1631,7 +1815,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listProgramRoutines",
         summary: "Listar rutinas de un programa",
         description:
-            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). No consulta MongoDB.",
+            "Devuelve el programa junto con sus rutinas. Aplica la misma matriz de acceso que el listado de programas y acepta filtros, ordenamiento y paginación sobre las rutinas (`page` por defecto 1; `limit` por defecto 20, máximo 100). Para un `CLIENT`, `assignment` decide qué rutinas del programa ve: `assigned` (por defecto, solo las que tiene asignadas), `all` (todas las del programa) o `not_assigned` (solo las que aún no tiene asignadas). Los demás roles ven todas las rutinas y este filtro no les afecta. No consulta MongoDB.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -1757,7 +1941,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateProgram",
         summary: "Editar programa de entrenamiento",
         description:
-            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico). Solo ADMIN.",
+            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico) y elimina sus solicitudes pendientes de inscripción. Solo ADMIN.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -1828,9 +2012,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         method: "post",
         path: "/api/programs/:id/clients",
         controller: "enrollClient",
-        summary: "Inscribir cliente en un programa",
+        summary: "Aceptar solicitud de inscripción en un programa",
         description:
-            "Inscribe a un cliente en el programa o, si ya estaba inscrito, cambia el estado de su inscripción (`Activo`, `Inactivo` o `Completado`; por defecto `Activo`). Nunca se borra la inscripción, para conservar el histórico. Solo ADMIN.",
+            "Acepta la solicitud pendiente de un cliente para inscribirse en el programa indicado en la ruta. El cuerpo indica el `clientId` y opcionalmente el estado final (`Activo`, `Inactivo` o `Completado`). Si no se indica, el tipo de solicitud decide: `DESASIGNAR` deja la inscripción `Inactivo` y `ASIGNAR`/`REASIGNAR` la deja `Activo`. La solicitud pendiente es obligatoria: se inscribe al cliente y se elimina de la base de datos en una transacción. Solo ADMIN, y solo un ADMIN puede fijar el estado `Completado`.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -1872,6 +2056,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             programNotFound,
             programInactive,
             clientNotFound,
+            enrollmentRequestNotFound,
             ...commonErrors,
         ],
     },
@@ -2188,22 +2373,37 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         method: "patch",
         path: "/api/clients/:id/programs/:programId",
         controller: "changeEnrollmentState",
-        summary: "Cambiar el estado de una inscripción",
+        summary: "Cambiar el estado de una inscripción o solicitar su cambio",
         description:
-            "Cambia el estado de la inscripción de un cliente en un programa (`Activo`, `Inactivo` o `Completado`). La baja es el estado `Inactivo`: la inscripción no se borra, para conservar el histórico. Reactivar (`Activo`) exige que el programa esté activo. Solo ADMIN. Para inscribir por primera vez usa POST /api/programs/:id/clients.",
+            "Un ADMIN cambia directamente el estado de la inscripción (`Activo`, `Inactivo` o `Completado`). La baja es el estado `Inactivo`: la inscripción no se borra, para conservar el histórico. Reactivar (`Activo`) exige que el programa esté activo. Un CLIENT no modifica la inscripción: crea una solicitud pendiente de tipo `REASIGNAR` (si pide `Activo`) o `DESASIGNAR` (si pide `Inactivo`), que luego debe aceptar o rechazar un administrador. Un cliente no puede solicitar `Completado`: solo un ADMIN puede fijar ese estado. El par cliente-programa solo admite una solicitud pendiente. Para inscribir por primera vez usa POST /api/request/training_program.",
         tag: "Clientes",
         auth: "required",
         paramDescription: "`id`: identificador del cliente. `programId`: identificador del programa.",
         requestSchema: changeEnrollmentStateBodySchema,
         success: {
             status: 200,
-            description: "Inscripción actualizada.",
+            description:
+                "ADMIN: inscripción actualizada (`enrollment`). CLIENT: solicitud pendiente creada (`request`).",
             schema: {
-                type: "object",
-                required: ["enrollment"],
-                properties: { enrollment: clientEnrollmentJsonSchema },
+                oneOf: [
+                    {
+                        type: "object",
+                        required: ["enrollment"],
+                        properties: { enrollment: clientEnrollmentJsonSchema },
+                    },
+                    {
+                        type: "object",
+                        required: ["request"],
+                        properties: { request: enrollmentRequestJsonSchema },
+                    },
+                ],
             },
-            example: { enrollment: { ...clientEnrollmentExample, state: "Inactivo" } },
+            example: {
+                request: {
+                    ...enrollmentRequestExample,
+                    type: "DESASIGNAR",
+                },
+            },
         },
         errors: [
             invalidData,
@@ -2214,6 +2414,176 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             clientNotFound,
             enrollmentNotFound,
             programInactive,
+            enrollmentRequestAlreadyExists,
+            enrollmentRequestStateNotAllowed,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/request/training_program",
+        controller: "createEnrollmentRequest",
+        summary: "Solicitar inscripción en un programa",
+        description:
+            "Registra una solicitud pendiente de tipo `ASIGNAR` para inscribir a un cliente en un programa. Solo un CLIENT puede crear solicitudes y únicamente para su propio id de cliente. El par cliente-programa es único: si ya existe una solicitud pendiente se devuelve un conflicto. La fecha se registra automáticamente al crear la solicitud. Para pedir una baja o una reasignación usa PATCH /api/clients/:id/programs/:programId.",
+        tag: "Solicitudes de inscripción",
+        auth: "required",
+        requestSchema: createEnrollmentRequestBodySchema,
+        success: {
+            status: 201,
+            description: "Solicitud de inscripción registrada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: enrollmentRequestJsonSchema },
+            },
+            example: { request: enrollmentRequestExample },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            enrollmentRequestAccessDenied,
+            clientNotFound,
+            programNotFound,
+            programInactive,
+            enrollmentRequestAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/request/training_program",
+        controller: "listEnrollmentRequests",
+        summary: "Listar solicitudes de inscripción",
+        description:
+            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas, un TRAINER o HEAD_TRAINER solo las de los programas que atiende (permiso de generación o validación) y un ADMIN ve todas. Filtros opcionales: `search` (nombre de cliente o programa), `type` (ASIGNAR, REASIGNAR, DESASIGNAR), `date` (día exacto YYYY-MM-DD) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `date` no se puede combinar con `dateFrom`/`dateTo`. Ordena con `sortBy` (id de la solicitud, clientName, programName, date, type) y `sortOrder` (asc, desc); por defecto, fecha descendente.",
+        tag: "Solicitudes de inscripción",
+        auth: "required",
+        querySchema: listEnrollmentRequestsQuerySchema,
+        success: {
+            status: 200,
+            description: "Solicitudes pendientes visibles para el actor.",
+            schema: {
+                type: "object",
+                required: ["requests"],
+                properties: {
+                    requests: {
+                        type: "array",
+                        items: enrollmentRequestJsonSchema,
+                    },
+                },
+            },
+            example: { requests: [enrollmentRequestExample] },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "delete",
+        path: "/api/request/training_program/:id",
+        controller: "deleteEnrollmentRequest",
+        summary: "Rechazar o cancelar solicitud de inscripción",
+        description:
+            "Elimina una solicitud pendiente de la base de datos. Un ADMIN puede rechazar cualquier solicitud; un TRAINER o HEAD_TRAINER, solo las de los programas que atiende (permiso de generación o validación); un CLIENT, solo la suya. Si la solicitud no existe, no pertenece al cliente o el entrenador no atiende el programa, se devuelve un error 404.",
+        tag: "Solicitudes de inscripción",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la solicitud de inscripción.",
+        success: {
+            status: 204,
+            description: "Solicitud rechazada. La respuesta no tiene cuerpo.",
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            enrollmentRequestNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/request/routine_assignment",
+        controller: "createRoutineAssignmentRequest",
+        summary: "Solicitar asignación de una rutina",
+        description:
+            "Registra una solicitud pendiente de tipo `ASIGNAR` para que se le asigne una rutina al cliente. Solo un CLIENT puede crear solicitudes y únicamente para su propio id de cliente. La rutina debe existir, estar aprobada y pertenecer al menos a uno de los programas en los que está inscrito el cliente. El par cliente-rutina es único: si ya existe una solicitud pendiente se devuelve un conflicto. La fecha se registra automáticamente. La aceptación se hace con POST /api/routines/:id/assignments.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        requestSchema: createRoutineAssignmentRequestBodySchema,
+        success: {
+            status: 201,
+            description: "Solicitud de asignación registrada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: routineAssignmentRequestJsonSchema },
+            },
+            example: { request: routineAssignmentRequestExample },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineAssignmentRequestAccessDenied,
+            clientNotFound,
+            routineNotFound,
+            routineNotApproved,
+            routineAlreadyAssigned,
+            routineNotSharedWithClient,
+            routineAssignmentRequestAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/request/routine_assignment",
+        controller: "listRoutineAssignmentRequests",
+        summary: "Listar solicitudes de asignación de rutinas",
+        description:
+            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas; un TRAINER o HEAD_TRAINER solo las rutinas en cuyos programas compartidos con el cliente tiene permiso de generación o validación en TODOS; un ADMIN ve todas. Filtros opcionales: `search` (nombre de cliente o rutina), `type` (ASIGNAR, REASIGNAR, DESASIGNAR), `date` (día exacto YYYY-MM-DD) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `date` no se puede combinar con `dateFrom`/`dateTo`. Ordena con `sortBy` (id de la solicitud, clientName, routineName, date, type) y `sortOrder` (asc, desc); por defecto, fecha descendente.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        querySchema: listRoutineAssignmentRequestsQuerySchema,
+        success: {
+            status: 200,
+            description: "Solicitudes pendientes visibles para el actor.",
+            schema: {
+                type: "object",
+                required: ["requests"],
+                properties: {
+                    requests: {
+                        type: "array",
+                        items: routineAssignmentRequestJsonSchema,
+                    },
+                },
+            },
+            example: { requests: [routineAssignmentRequestExample] },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "delete",
+        path: "/api/request/routine_assignment/:id",
+        controller: "deleteRoutineAssignmentRequest",
+        summary: "Rechazar o cancelar solicitud de asignación de rutina",
+        description:
+            "Elimina una solicitud pendiente de la base de datos. Un ADMIN puede rechazar cualquier solicitud; un TRAINER o HEAD_TRAINER, solo las rutinas en cuyos programas compartidos con el cliente tiene permiso en TODOS; un CLIENT, solo la suya. Si la solicitud no existe o el actor no tiene alcance sobre ella, se devuelve un error 404.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la solicitud de asignación.",
+        success: {
+            status: 204,
+            description: "Solicitud rechazada. La respuesta no tiene cuerpo.",
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },

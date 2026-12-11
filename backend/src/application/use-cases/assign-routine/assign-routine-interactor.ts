@@ -6,8 +6,14 @@ import {
     RoutineAssignmentNotAllowedError,
     RoutineNotApprovedError,
 } from "../../errors/routine-assignment-errors.js";
+import {
+    RoutineAssignmentPermissionDeniedError,
+    RoutineAssignmentRequestNotFoundError,
+    RoutineNotSharedWithClientError,
+} from "../../errors/routine-assignment-request-errors.js";
 import type { IAssignableClientGateway } from "../../gateways/assignable-client-gateway.js";
 import type { IRoutineAssignmentGateway } from "../../gateways/routine-assignment-gateway.js";
+import type { IRoutineAssignmentRequestGateway } from "../../gateways/routine-assignment-request-gateway.js";
 import type { RoutineAccessChecker } from "../../services/routine-access-checker.js";
 import type {
     IAssignRoutineInputBoundary,
@@ -21,6 +27,7 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
         private readonly assignmentPolicy: RoutineAssignmentPolicy,
         private readonly clients: IAssignableClientGateway,
         private readonly assignments: IRoutineAssignmentGateway,
+        private readonly requests: IRoutineAssignmentRequestGateway,
     ) {}
 
     async execute(
@@ -67,11 +74,65 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
             return;
         }
 
-        // ...y además assign() lo vuelve a garantizar ante peticiones simultáneas
-        const result = await this.assignments.assign(routineId, clientId);
+        // 6.Un entrenador o jefe de sala solo acepta una solicitud real y debe
+        //   atender TODOS los programas que comparten el cliente y la rutina.
+        //   El ADMIN conserva la asignación directa.
+        if (actor.role !== "ADMIN") {
+            const sharedPrograms = await this.requests.findSharedPrograms(
+                clientId,
+                routineId,
+            );
+            if (sharedPrograms.length === 0) {
+                output.presentFailure(
+                    new RoutineNotSharedWithClientError(
+                        routineId,
+                        clientId,
+                    ),
+                );
+                return;
+            }
+            if (
+                !(await this.requests.hasPermissionInAllPrograms(
+                    actor.idUser,
+                    sharedPrograms,
+                ))
+            ) {
+                output.presentFailure(
+                    new RoutineAssignmentPermissionDeniedError(
+                        routineId,
+                        clientId,
+                    ),
+                );
+                return;
+            }
+            if (!(await this.requests.exists(clientId, routineId))) {
+                output.presentFailure(
+                    new RoutineAssignmentRequestNotFoundError(
+                        clientId,
+                        routineId,
+                    ),
+                );
+                return;
+            }
+        }
+
+        // 7. La asignación consume la solicitud en la misma transacción.
+        //    assign() también garantiza la unicidad ante peticiones simultáneas.
+        const result = await this.assignments.assign(routineId, clientId, {
+            requireRequest: actor.role !== "ADMIN",
+        });
         if (result === "already-assigned") {
             output.presentFailure(
                 new RoutineAlreadyAssignedError(routineId, clientId),
+            );
+            return;
+        }
+        if (result === "request-not-found") {
+            output.presentFailure(
+                new RoutineAssignmentRequestNotFoundError(
+                    clientId,
+                    routineId,
+                ),
             );
             return;
         }

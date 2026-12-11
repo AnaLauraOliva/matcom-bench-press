@@ -60,6 +60,7 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 | `Puede_Generar_Rutina` | Permiso de un entrenador para generar rutinas de un programa. |
 | `Puede_Validar_Rutina` | Permiso de un entrenador para validar rutinas de un programa. |
 | `Inscripcion_Programa` | Inscripción de un cliente a un programa (fecha, estado). |
+| `Peticion_Inscripcion` | Solicitud pendiente de un cliente para inscribirse, reincorporarse o darse de baja de un programa (`ASIGNAR`, `REASIGNAR`, `DESASIGNAR`). |
 | `Rutina_Asignada` | Rutina asignada a un cliente (estado). |
 | `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones). |
 | `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (resultado, estado). |
@@ -74,6 +75,7 @@ Entrenador 1──1 Jefe_de_sala
 
 Sede 1──N Cliente
 Cliente N──M Programa_de_Entrenamiento (Inscripcion_Programa)
+Cliente N──M Programa_de_Entrenamiento (Peticion_Inscripcion)
 Cliente N──M Rutina (Rutina_Asignada)
 Rutina_Asignada 1──N Sesion
 

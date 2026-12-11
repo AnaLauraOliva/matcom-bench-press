@@ -1,6 +1,7 @@
 import { ProgramAccessPolicy } from "../../../domain/policies/program-access-policy.js";
 import { ProgramAccessDeniedError } from "../../errors/application-errors.js";
 import { ClientNotFoundError, InactiveProgramError } from "../../errors/program-errors.js";
+import { EnrollmentRequestNotFoundError } from "../../errors/enrollment-request-errors.js";
 import { IProgramManagementGateway } from "../../gateways/program-management-gateway.js";
 import { ProgramAccessChecker } from "../../services/program-access-checker.js";
 import {
@@ -9,9 +10,9 @@ import {
     IEnrollClientRequest,
 } from "./enroll-client-boundaries.js";
 
-    // Inscribe a un cliente en un programa o cambia el estado de su inscripción (upsert, solo ADMIN).
-    // Nunca se borra la inscripción: se pasa a "Inactivo"/"Completado" para conservar el histórico.
- 
+// Acepta la solicitud de inscripción de un cliente en un programa (solo ADMIN).
+// La solicitud pendiente es obligatoria; al inscribir se elimina de la base de datos.
+
 export class EnrollClientInteractor implements IEnrollClientInputBoundary {
     constructor(
         private readonly management: IProgramManagementGateway,
@@ -37,7 +38,17 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
             output.presentFailure(new ClientNotFoundError(clientId));
             return;
         }
-        const enrollment = await this.management.upsertEnrollment(programId, clientId, state);
+        const enrollment = await this.management.acceptEnrollmentRequest(
+            programId,
+            clientId,
+            state,
+        );
+        if (enrollment === null) {
+            output.presentFailure(
+                new EnrollmentRequestNotFoundError(clientId, programId),
+            );
+            return;
+        }
         output.presentSuccess({ programId, clientId, ...enrollment });
     }
 }
