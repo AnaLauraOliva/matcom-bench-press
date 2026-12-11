@@ -28,7 +28,7 @@ export class ListRoutineAssignmentRequestsController
 
         const presenter = new ListRoutineAssignmentRequestsPresenter();
         await this.listRequests.execute(
-            { actor, date: query.data.date },
+            { actor, ...query.data },
             presenter,
         );
         return presenter.getViewModel();

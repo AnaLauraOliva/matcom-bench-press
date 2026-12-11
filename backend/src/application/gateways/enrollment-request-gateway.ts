@@ -4,6 +4,16 @@ import type {
 } from "../../domain/entities/enrollment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 
+export const ENROLLMENT_REQUEST_SORT_FIELDS = [
+    "id",
+    "clientName",
+    "programName",
+    "date",
+    "type",
+] as const;
+export type EnrollmentRequestSortField =
+    (typeof ENROLLMENT_REQUEST_SORT_FIELDS)[number];
+
 export interface IEnrollmentRequestDateFilter {
     // Primer instante del día solicitado (inclusive).
     readonly gte: Date;
@@ -11,8 +21,23 @@ export interface IEnrollmentRequestDateFilter {
     readonly lt: Date;
 }
 
+export interface IEnrollmentRequestDateRangeFilter {
+    // Primer instante del rango (inclusive). Si falta, no hay cota inferior.
+    readonly from?: Date;
+    // Primer instante del día siguiente al último incluido (exclusive).
+    readonly to?: Date;
+}
+
 export interface IEnrollmentRequestFilters {
-    readonly date?: IEnrollmentRequestDateFilter;
+    // Texto libre sobre los campos de nombre (cliente y programa).
+    readonly search?: string | undefined;
+    readonly type?: EnrollmentRequestType | undefined;
+    // Filtro por un día concreto (compatibilidad con la versión anterior).
+    readonly date?: IEnrollmentRequestDateFilter | undefined;
+    // Rango de fechas; `to` es exclusivo (inicio del día siguiente).
+    readonly dateRange?: IEnrollmentRequestDateRangeFilter | undefined;
+    readonly sortBy?: EnrollmentRequestSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 
 export interface IProgramEnrollmentRequestStatus {

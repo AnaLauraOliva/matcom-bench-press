@@ -136,6 +136,7 @@ Errores:
 ```http
 GET /api/request/training_program
 GET /api/request/training_program?date=2026-12-11
+GET /api/request/training_program?search=light&type=ASIGNAR&dateFrom=2026-12-01&dateTo=2026-12-31&sortBy=clientName&sortOrder=asc
 ```
 
 Respuesta `200`:
@@ -158,13 +159,17 @@ Respuesta `200`:
 
 Reglas:
 
+- `search` es opcional y busca, sin distinguir mayúsculas, en `clientName` y `programName`.
+- `type` es opcional y filtra por `ASIGNAR`, `REASIGNAR` o `DESASIGNAR`.
 - `date` es opcional y usa el formato `YYYY-MM-DD`. Filtra por el día completo, desde las `00:00:00` hasta antes de las `00:00:00` del día siguiente (UTC).
+- `dateFrom` y `dateTo` son opcionales, usan `YYYY-MM-DD` y forman un rango inclusivo. Se puede enviar solo uno de los dos para dejar el rango abierto por un extremo. No se pueden combinar con `date`: enviar `date` junto a `dateFrom` o `dateTo` produce `INVALID_DATA`.
+- `sortBy` es opcional y acepta `id` (identificador de la solicitud), `clientName`, `programName`, `date` o `type`.
+- `sortOrder` es opcional y acepta `asc` o `desc`. Por defecto se ordena por fecha descendente y, a igual fecha, por `idRequest` descendente.
 - Un `CLIENT` solo ve sus solicitudes.
 - Un `TRAINER` o `HEAD_TRAINER` ve las solicitudes de los programas que atiende.
 - Un `ADMIN` ve todas.
-- Orden: fecha descendente y, a igual fecha, `idRequest` descendente.
 
-Errores: `400 INVALID_DATA` si `date` tiene un formato inválido; los errores de sesión habituales.
+Errores: `400 INVALID_DATA` si una fecha tiene un formato inválido, si se combinan `date` y el rango `dateFrom`/`dateTo`, si `dateFrom` es posterior a `dateTo`, o si `type`, `sortBy` o `sortOrder` no pertenecen a los valores permitidos; además, los errores de sesión habituales.
 
 ### 4.3 Rechazar o cancelar una solicitud
 

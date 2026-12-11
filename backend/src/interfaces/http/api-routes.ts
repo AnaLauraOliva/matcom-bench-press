@@ -2456,7 +2456,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listEnrollmentRequests",
         summary: "Listar solicitudes de inscripción",
         description:
-            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas, un TRAINER o HEAD_TRAINER solo las de los programas que atiende (permiso de generación o validación) y un ADMIN ve todas. Filtro opcional `date` con formato YYYY-MM-DD.",
+            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas, un TRAINER o HEAD_TRAINER solo las de los programas que atiende (permiso de generación o validación) y un ADMIN ve todas. Filtros opcionales: `search` (nombre de cliente o programa), `type` (ASIGNAR, REASIGNAR, DESASIGNAR), `date` (día exacto YYYY-MM-DD) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `date` no se puede combinar con `dateFrom`/`dateTo`. Ordena con `sortBy` (id de la solicitud, clientName, programName, date, type) y `sortOrder` (asc, desc); por defecto, fecha descendente.",
         tag: "Solicitudes de inscripción",
         auth: "required",
         querySchema: listEnrollmentRequestsQuerySchema,
@@ -2541,7 +2541,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutineAssignmentRequests",
         summary: "Listar solicitudes de asignación de rutinas",
         description:
-            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas; un TRAINER o HEAD_TRAINER solo las rutinas en cuyos programas compartidos con el cliente tiene permiso de generación o validación en TODOS; un ADMIN ve todas. Filtro opcional `date` con formato YYYY-MM-DD.",
+            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas; un TRAINER o HEAD_TRAINER solo las rutinas en cuyos programas compartidos con el cliente tiene permiso de generación o validación en TODOS; un ADMIN ve todas. Filtros opcionales: `search` (nombre de cliente o rutina), `type` (ASIGNAR, REASIGNAR, DESASIGNAR), `date` (día exacto YYYY-MM-DD) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `date` no se puede combinar con `dateFrom`/`dateTo`. Ordena con `sortBy` (id de la solicitud, clientName, routineName, date, type) y `sortOrder` (asc, desc); por defecto, fecha descendente.",
         tag: "Solicitudes de rutinas",
         auth: "required",
         querySchema: listRoutineAssignmentRequestsQuerySchema,

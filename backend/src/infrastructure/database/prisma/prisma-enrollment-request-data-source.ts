@@ -70,6 +70,55 @@ function attendedProgramWhere(
     };
 }
 
+// Traduce date/dateRange a las cotas de fecha que entiende Prisma.
+function dateWhere(
+    filters: IEnrollmentRequestFilters,
+): { gte?: Date; lt?: Date } | undefined {
+    if (filters.date !== undefined) {
+        return { gte: filters.date.gte, lt: filters.date.lt };
+    }
+    if (filters.dateRange !== undefined) {
+        const range: { gte?: Date; lt?: Date } = {};
+        if (filters.dateRange.from !== undefined) {
+            range.gte = filters.dateRange.from;
+        }
+        if (filters.dateRange.to !== undefined) {
+            range.lt = filters.dateRange.to;
+        }
+        if (range.gte !== undefined || range.lt !== undefined) {
+            return range;
+        }
+    }
+    return undefined;
+}
+
+function enrollmentRequestOrderBy(
+    filters: IEnrollmentRequestFilters,
+): Prisma.EnrollmentRequestOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "id":
+            return [{ idRequest: dir }];
+        case "clientName":
+            return [
+                { client: { user: { name: dir } } },
+                { idRequest: "desc" },
+            ];
+        case "programName":
+            return [
+                { trainingProgram: { name: dir } },
+                { idRequest: "desc" },
+            ];
+        case "type":
+            return [{ type: dir }, { idRequest: "desc" }];
+        case "date":
+        case undefined:
+            return [{ date: dir }, { idRequest: "desc" }];
+        default:
+            return [{ date: dir }, { idRequest: "desc" }];
+    }
+}
+
 export class PrismaEnrollmentRequestDataSource
     implements IEnrollmentRequestDataSource
 {
@@ -149,17 +198,42 @@ export class PrismaEnrollmentRequestDataSource
             where.trainingProgram = attendedProgramWhere(actor);
         }
 
-        if (filters.date !== undefined) {
-            where.date = {
-                gte: filters.date.gte,
-                lt: filters.date.lt,
-            };
+        if (filters.search !== undefined) {
+            where.OR = [
+                {
+                    client: {
+                        user: {
+                            name: {
+                                contains: filters.search,
+                                mode: "insensitive",
+                            },
+                        },
+                    },
+                },
+                {
+                    trainingProgram: {
+                        name: {
+                            contains: filters.search,
+                            mode: "insensitive",
+                        },
+                    },
+                },
+            ];
+        }
+
+        if (filters.type !== undefined) {
+            where.type = filters.type;
+        }
+
+        const date = dateWhere(filters);
+        if (date !== undefined) {
+            where.date = date;
         }
 
         const rows = await this.prisma.enrollmentRequest.findMany({
             where,
             select: enrollmentRequestSelect,
-            orderBy: [{ date: "desc" }, { idRequest: "desc" }],
+            orderBy: enrollmentRequestOrderBy(filters),
         });
         return rows.map(toRecord);
     }

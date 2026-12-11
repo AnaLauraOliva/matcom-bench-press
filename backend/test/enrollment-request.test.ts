@@ -39,6 +39,7 @@ import type {
     IListEnrollmentRequestsResponse,
 } from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-boundaries.js";
 import { ListEnrollmentRequestsInteractor } from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-interactor.js";
+import { listEnrollmentRequestsQuerySchema } from "../src/interfaces/validators/enrollment-request-schemas.js";
 import type {
     EnrollmentRequestType,
     IEnrollmentRequest,
@@ -248,6 +249,51 @@ describe("ListEnrollmentRequestsInteractor", () => {
             "2026-12-11T00:00:00.000Z",
         );
         assert.equal(output.success?.requests.length, 1);
+    });
+
+    test("convierte el rango de fechas y reenvía búsqueda, tipo y orden", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        gateway.requests = [request()];
+        const output = new ListOutput();
+        await new ListEnrollmentRequestsInteractor(gateway, policy).execute(
+            {
+                actor: admin,
+                search: "light",
+                type: "ASIGNAR",
+                dateFrom: "2026-12-01",
+                dateTo: "2026-12-10",
+                sortBy: "clientName",
+                sortOrder: "asc",
+            },
+            output,
+        );
+        assert.equal(gateway.lastFilters?.search, "light");
+        assert.equal(gateway.lastFilters?.type, "ASIGNAR");
+        assert.equal(
+            gateway.lastFilters?.dateRange?.from?.toISOString(),
+            "2026-12-01T00:00:00.000Z",
+        );
+        assert.equal(
+            gateway.lastFilters?.dateRange?.to?.toISOString(),
+            "2026-12-11T00:00:00.000Z",
+        );
+        assert.equal(gateway.lastFilters?.sortBy, "clientName");
+        assert.equal(gateway.lastFilters?.sortOrder, "asc");
+        assert.equal(output.success?.requests.length, 1);
+    });
+
+    test("admite un rango abierto solo con dateFrom", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        const output = new ListOutput();
+        await new ListEnrollmentRequestsInteractor(gateway, policy).execute(
+            { actor: admin, dateFrom: "2026-12-01" },
+            output,
+        );
+        assert.equal(
+            gateway.lastFilters?.dateRange?.from?.toISOString(),
+            "2026-12-01T00:00:00.000Z",
+        );
+        assert.equal(gateway.lastFilters?.dateRange?.to, undefined);
     });
 });
 
@@ -521,5 +567,37 @@ describe("ChangeEnrollmentStateInteractor", () => {
             output,
         );
         assert.equal(output.failure?.code, "PROGRAM_INACTIVE");
+    });
+});
+
+describe("listEnrollmentRequestsQuerySchema", () => {
+    test("date no puede combinarse con dateFrom/dateTo", () => {
+        assert.equal(
+            listEnrollmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+                dateFrom: "2026-12-01",
+            }).success,
+            false,
+        );
+        assert.equal(
+            listEnrollmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+                dateTo: "2026-12-31",
+            }).success,
+            false,
+        );
+        assert.equal(
+            listEnrollmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+            }).success,
+            true,
+        );
+        assert.equal(
+            listEnrollmentRequestsQuerySchema.safeParse({
+                dateFrom: "2026-12-01",
+                dateTo: "2026-12-31",
+            }).success,
+            true,
+        );
     });
 });

@@ -131,6 +131,7 @@ Errores:
 
 ```http
 GET /api/request/routine_assignment?date=2026-12-11
+GET /api/request/routine_assignment?search=light&type=ASIGNAR&dateFrom=2026-12-01&dateTo=2026-12-31&sortBy=routineName&sortOrder=asc
 ```
 
 Respuesta `200`:
@@ -154,8 +155,13 @@ Respuesta `200`:
 - `CLIENT`: solo sus solicitudes.
 - `TRAINER` / `HEAD_TRAINER`: solo las solicitudes cuya intersección de programas comparten y atienden por completo.
 - `ADMIN`: todas.
-- Filtro opcional `date` con formato `YYYY-MM-DD`.
-- Orden: más recientes primero.
+- `search` es opcional y busca, sin distinguir mayúsculas, en `clientName` y `routineName`.
+- `type` es opcional y filtra por `ASIGNAR`, `REASIGNAR` o `DESASIGNAR`.
+- `date` es opcional y usa el formato `YYYY-MM-DD`. Filtra por el día completo (UTC).
+- `dateFrom` y `dateTo` son opcionales, usan `YYYY-MM-DD` y forman un rango inclusivo; se puede enviar solo uno de los dos. No se pueden combinar con `date`: enviar `date` junto a `dateFrom` o `dateTo` produce `INVALID_DATA`.
+- `sortBy` es opcional y acepta `id` (identificador de la solicitud), `clientName`, `routineName`, `date` o `type`.
+- `sortOrder` es opcional y acepta `asc` o `desc`. Por defecto se ordena por fecha descendente y, a igual fecha, por `idRequest` descendente.
+- Errores `400 INVALID_DATA`: fecha con formato inválido, `date` combinado con `dateFrom`/`dateTo`, `dateFrom` posterior a `dateTo`, o `type`/`sortBy`/`sortOrder` fuera de los valores permitidos.
 
 ### 4.3 Rechazar o cancelar una solicitud
 

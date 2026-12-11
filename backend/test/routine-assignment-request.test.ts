@@ -36,6 +36,7 @@ import type {
     IListRoutineAssignmentRequestsResponse,
 } from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-boundaries.js";
 import { ListRoutineAssignmentRequestsInteractor } from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-interactor.js";
+import { listRoutineAssignmentRequestsQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
 import { AssignRoutineInteractor } from "../src/application/use-cases/assign-routine/assign-routine-interactor.js";
 import type {
     IAssignRoutineOutputBoundary,
@@ -345,6 +346,57 @@ describe("ListRoutineAssignmentRequestsInteractor", () => {
         );
         assert.equal(output.success?.requests.length, 1);
     });
+
+    test("convierte el rango de fechas y reenvía búsqueda, tipo y orden", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        gateway.requests = [request()];
+        const output = new ListOutput();
+        await new ListRoutineAssignmentRequestsInteractor(
+            gateway,
+            policy,
+        ).execute(
+            {
+                actor: admin,
+                search: "light",
+                type: "ASIGNAR",
+                dateFrom: "2026-12-01",
+                dateTo: "2026-12-10",
+                sortBy: "routineName",
+                sortOrder: "asc",
+            },
+            output,
+        );
+        assert.equal(gateway.lastFilters?.search, "light");
+        assert.equal(gateway.lastFilters?.type, "ASIGNAR");
+        assert.equal(
+            gateway.lastFilters?.dateRange?.from?.toISOString(),
+            "2026-12-01T00:00:00.000Z",
+        );
+        assert.equal(
+            gateway.lastFilters?.dateRange?.to?.toISOString(),
+            "2026-12-11T00:00:00.000Z",
+        );
+        assert.equal(gateway.lastFilters?.sortBy, "routineName");
+        assert.equal(gateway.lastFilters?.sortOrder, "asc");
+        assert.equal(output.success?.requests.length, 1);
+    });
+
+    test("admite un rango abierto solo con dateTo", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        const output = new ListOutput();
+        await new ListRoutineAssignmentRequestsInteractor(
+            gateway,
+            policy,
+        ).execute(
+            { actor: admin, dateTo: "2026-12-10" },
+            output,
+        );
+        assert.equal(gateway.lastFilters?.dateRange?.from, undefined);
+        assert.equal(
+            gateway.lastFilters?.dateRange?.to?.toISOString(),
+            "2026-12-11T00:00:00.000Z",
+        );
+    });
 });
 
 describe("DeleteRoutineAssignmentRequestInteractor", () => {
@@ -549,5 +601,37 @@ describe("AssignRoutineInteractor (aceptación de solicitudes)", () => {
         );
         assert.equal(output.failure, undefined);
         assert.equal(assignments.lastOptions?.requireRequest, false);
+    });
+});
+
+describe("listRoutineAssignmentRequestsQuerySchema", () => {
+    test("date no puede combinarse con dateFrom/dateTo", () => {
+        assert.equal(
+            listRoutineAssignmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+                dateFrom: "2026-12-01",
+            }).success,
+            false,
+        );
+        assert.equal(
+            listRoutineAssignmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+                dateTo: "2026-12-31",
+            }).success,
+            false,
+        );
+        assert.equal(
+            listRoutineAssignmentRequestsQuerySchema.safeParse({
+                date: "2026-12-10",
+            }).success,
+            true,
+        );
+        assert.equal(
+            listRoutineAssignmentRequestsQuerySchema.safeParse({
+                dateFrom: "2026-12-01",
+                dateTo: "2026-12-31",
+            }).success,
+            true,
+        );
     });
 });

@@ -74,6 +74,55 @@ function sharedProgramIds(row: RoutineAssignmentRequestRow): number[] {
     return [...shared];
 }
 
+// Traduce date/dateRange a las cotas de fecha que entiende Prisma.
+function dateWhere(
+    filters: IRoutineAssignmentRequestFilters,
+): { gte?: Date; lt?: Date } | undefined {
+    if (filters.date !== undefined) {
+        return { gte: filters.date.gte, lt: filters.date.lt };
+    }
+    if (filters.dateRange !== undefined) {
+        const range: { gte?: Date; lt?: Date } = {};
+        if (filters.dateRange.from !== undefined) {
+            range.gte = filters.dateRange.from;
+        }
+        if (filters.dateRange.to !== undefined) {
+            range.lt = filters.dateRange.to;
+        }
+        if (range.gte !== undefined || range.lt !== undefined) {
+            return range;
+        }
+    }
+    return undefined;
+}
+
+function routineAssignmentRequestOrderBy(
+    filters: IRoutineAssignmentRequestFilters,
+): Prisma.AssignmentRequestOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "id":
+            return [{ idRequest: dir }];
+        case "clientName":
+            return [
+                { client: { user: { name: dir } } },
+                { idRequest: "desc" },
+            ];
+        case "routineName":
+            return [
+                { routine: { name: dir } },
+                { idRequest: "desc" },
+            ];
+        case "type":
+            return [{ type: dir }, { idRequest: "desc" }];
+        case "date":
+        case undefined:
+            return [{ date: dir }, { idRequest: "desc" }];
+        default:
+            return [{ date: dir }, { idRequest: "desc" }];
+    }
+}
+
 export class PrismaRoutineAssignmentRequestDataSource
     implements IRoutineAssignmentRequestDataSource
 {
@@ -196,17 +245,42 @@ export class PrismaRoutineAssignmentRequestDataSource
             where.clientId = actor.idUser;
         }
 
-        if (filters.date !== undefined) {
-            where.date = {
-                gte: filters.date.gte,
-                lt: filters.date.lt,
-            };
+        if (filters.search !== undefined) {
+            where.OR = [
+                {
+                    client: {
+                        user: {
+                            name: {
+                                contains: filters.search,
+                                mode: "insensitive",
+                            },
+                        },
+                    },
+                },
+                {
+                    routine: {
+                        name: {
+                            contains: filters.search,
+                            mode: "insensitive",
+                        },
+                    },
+                },
+            ];
+        }
+
+        if (filters.type !== undefined) {
+            where.type = filters.type;
+        }
+
+        const date = dateWhere(filters);
+        if (date !== undefined) {
+            where.date = date;
         }
 
         const rows = await this.prisma.assignmentRequest.findMany({
             where,
             select: routineAssignmentRequestSelect,
-            orderBy: [{ date: "desc" }, { idRequest: "desc" }],
+            orderBy: routineAssignmentRequestOrderBy(filters),
         });
 
         if (actor.role === "ADMIN" || actor.role === "CLIENT") {

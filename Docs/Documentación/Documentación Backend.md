@@ -126,7 +126,7 @@ Resumen:
 
 - `POST /api/request/training_program` crea una solicitud `ASIGNAR`.
 - `PATCH /api/clients/:id/programs/:programId` usado por un `CLIENT` crea una solicitud `REASIGNAR` (`Activo`) o `DESASIGNAR` (`Inactivo`).
-- `GET /api/request/training_program` lista las solicitudes visibles según el rol, con filtro opcional `date=YYYY-MM-DD`.
+- `GET /api/request/training_program` lista las solicitudes visibles según el rol. Acepta `search` (nombre de cliente o programa), `type`, `date=YYYY-MM-DD`, rango `dateFrom`/`dateTo` y orden `sortBy`/`sortOrder`.
 - `DELETE /api/request/training_program/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER del programa) o cancela (cliente dueño) una solicitud.
 - `POST /api/programs/:id/clients` acepta la solicitud, inscribe al cliente y elimina la solicitud en una transacción. La solicitud pendiente es obligatoria.
 - Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
@@ -138,7 +138,7 @@ El flujo de solicitudes de rutinas está documentado en detalle en [`Documentaci
 Resumen:
 
 - `POST /api/request/routine_assignment` crea una solicitud `ASIGNAR` para una rutina aprobada que pertenezca a algún programa del cliente.
-- `GET /api/request/routine_assignment` lista las solicitudes visibles según el rol, con filtro opcional `date=YYYY-MM-DD`.
+- `GET /api/request/routine_assignment` lista las solicitudes visibles según el rol. Acepta `search` (nombre de cliente o rutina), `type`, `date=YYYY-MM-DD`, rango `dateFrom`/`dateTo` y orden `sortBy`/`sortOrder`.
 - `DELETE /api/request/routine_assignment/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER que atiendan todos los programas compartidos) o cancela (cliente dueño) una solicitud.
 - `POST /api/routines/:id/assignments` acepta la solicitud y crea la asignación. Para `TRAINER` y `HEAD_TRAINER` la solicitud pendiente es obligatoria y deben atender **todos** los programas compartidos por el cliente y la rutina. Un `ADMIN` puede asignar directamente sin solicitud.
 - La asignación y el borrado de la solicitud se hacen en una única transacción.

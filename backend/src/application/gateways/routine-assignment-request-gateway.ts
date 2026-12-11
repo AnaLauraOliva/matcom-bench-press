@@ -4,6 +4,16 @@ import type {
 } from "../../domain/entities/routine-assignment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 
+export const ROUTINE_ASSIGNMENT_REQUEST_SORT_FIELDS = [
+    "id",
+    "clientName",
+    "routineName",
+    "date",
+    "type",
+] as const;
+export type RoutineAssignmentRequestSortField =
+    (typeof ROUTINE_ASSIGNMENT_REQUEST_SORT_FIELDS)[number];
+
 export interface IRoutineAssignmentRequestDateFilter {
     // Primer instante del día solicitado (inclusive).
     readonly gte: Date;
@@ -11,8 +21,23 @@ export interface IRoutineAssignmentRequestDateFilter {
     readonly lt: Date;
 }
 
+export interface IRoutineAssignmentRequestDateRangeFilter {
+    // Primer instante del rango (inclusive). Si falta, no hay cota inferior.
+    readonly from?: Date;
+    // Primer instante del día siguiente al último incluido (exclusive).
+    readonly to?: Date;
+}
+
 export interface IRoutineAssignmentRequestFilters {
-    readonly date?: IRoutineAssignmentRequestDateFilter;
+    // Texto libre sobre los campos de nombre (cliente y rutina).
+    readonly search?: string | undefined;
+    readonly type?: RoutineAssignmentRequestType | undefined;
+    // Filtro por un día concreto (compatibilidad con la versión anterior).
+    readonly date?: IRoutineAssignmentRequestDateFilter | undefined;
+    // Rango de fechas; `to` es exclusivo (inicio del día siguiente).
+    readonly dateRange?: IRoutineAssignmentRequestDateRangeFilter | undefined;
+    readonly sortBy?: RoutineAssignmentRequestSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 
 export interface IRoutineAssignmentRequestStatus {
