@@ -13,6 +13,7 @@
     "test:validation": "tsx --test test/validation.test.ts",
     "test:accept": "tsx --test test/accept-routine.test.ts",
     "test:reject": "tsx --test test/reject-routine.test.ts",
+    "test:enrollment-request": "tsx --test test/enrollment-request.test.ts",
     "test:auth": "tsx --test test/auth.test.ts",
     "test:users": "tsx --test test/users.test.ts",
     "test:exercises": "tsx --test test/exercises.test.ts",

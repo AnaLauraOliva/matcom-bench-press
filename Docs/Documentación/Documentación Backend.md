@@ -118,6 +118,19 @@ Los cambios en las rutas montadas y los validadores de entrada se reflejan autom
 - `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado.
 - Si el JSON no se puede interpretar, el backend devuelve `400 MALFORMED_JSON`. Para rutas inexistentes devuelve `404 ROUTE_NOT_FOUND`. Los fallos inesperados devuelven `500 INTERNAL_ERROR` sin exponer detalles internos.
 
+## Solicitudes de inscripción a programas
+
+El flujo de inscripción, reincorporación y baja de programas está documentado en detalle en [`Documentación Solicitudes de Inscripción.md`](./Documentación%20Solicitudes%20de%20Inscripción.md).
+
+Resumen:
+
+- `POST /api/request/training_program` crea una solicitud `ASIGNAR`.
+- `PATCH /api/clients/:id/programs/:programId` usado por un `CLIENT` crea una solicitud `REASIGNAR` (`Activo`) o `DESASIGNAR` (`Inactivo`).
+- `GET /api/request/training_program` lista las solicitudes visibles según el rol, con filtro opcional `date=YYYY-MM-DD`.
+- `DELETE /api/request/training_program/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER del programa) o cancela (cliente dueño) una solicitud.
+- `POST /api/programs/:id/clients` acepta la solicitud, inscribe al cliente y elimina la solicitud en una transacción. La solicitud pendiente es obligatoria.
+- Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
+
 ## Relación con el resto del proyecto
 
 El backend expone la API que consume el frontend (ver `docs/Documentación/Documentación Frontend.md`), utiliza PostgreSQL como base de datos relacional (ver `docs/Documentación/Documentación Base de Datos.md`) y MongoDB para las estructuras variables de las rutinas (ver la sección de MongoDB en dicha documentación). Para levantar todo el proyecto de una sola vez, usa los comandos descritos en el `README.md` de la raíz (`make start` en Linux o `.\dev.ps1 start` en Windows).

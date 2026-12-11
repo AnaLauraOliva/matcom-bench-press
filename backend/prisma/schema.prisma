@@ -31,7 +31,11 @@ enum Intensity {
   MEDIA
   ALTA
 }
-
+enum AssignamentType {
+  ASIGNAR
+  REASIGNAR
+  DESASIGNAR
+}
 //Tabla Sede
 
 model Location{
@@ -77,6 +81,8 @@ model Client{
   programEnrollments ProgramEnrollment[]
   adjustmentRequests AdjustmentRequest[]
   assignedRoutines   AssignedRoutine[]
+  enrollmentRequest  EnrollmentRequest[]
+  assignmentRequest  AssignmentRequest[]
   
   @@map("Cliente")
 }
@@ -131,6 +137,7 @@ model TrainingProgram{
   routineBelongPrograms     RoutineBelongProgram[]
   programEnrollments        ProgramEnrollment[]
   programCoversGroups       ProgramCoversGroup[]
+  enrollmentRequest         EnrollmentRequest[]
 
   @@map("Programa_de_Entrenamiento")
 }
@@ -189,6 +196,7 @@ model Routine{
   assignedRoutines     AssignedRoutine[]
   isModificationOld    IsModification[]       @relation("OriginalRoutine")
   isModificationNew    IsModification[]       @relation("ModifiedRoutine")
+  assignmentRequest    AssignmentRequest[]
 
   @@map("Rutina")
 }
@@ -359,4 +367,31 @@ model IsModification{
   new                  Routine @relation("ModifiedRoutine", fields: [modificatedRoutineId], references: [idRoutine])
   @@map("Es_Modificacion")
   @@id([originalRoutineId, modificatedRoutineId])
+}
+
+// Funcionalidad adicional: solicitud de inscripción(solo pendientes) y solicitud de inscripción (solo pendientes)
+model EnrollmentRequest{
+  idRequest         Int             @id @default(autoincrement())
+  clientId          Int             @map("id_cliente")
+  trainingProgramId Int             @map("id_programa_entrenamiento")
+  date              DateTime        @db.Date
+  type              AssignamentType
+  client            Client          @relation(fields: [clientId], references: [idClient])
+  trainingProgram   TrainingProgram @relation(fields: [trainingProgramId], references: [idProgram])
+  @@unique([clientId,trainingProgramId])
+  @@map("Peticion_Inscripcion")
+}
+// Como es la lista de pendientes esto tiene sentido ya que un mismo cliente no va a pedir que se le 
+// inscriba en un programa ya teniendo pendiente la solicitud
+
+model AssignmentRequest{
+  idRequest        Int             @id @default(autoincrement())
+  clientId         Int             @map("id_cliente")
+  routineId        Int             @map("id_rutina")
+  date             DateTime        @db.Date
+  type             AssignamentType
+  client           Client          @relation(fields: [clientId], references: [idClient])
+  routine          Routine         @relation(fields: [routineId], references: [idRoutine])
+  @@unique([clientId,routineId])
+  @@map("Peticion_Asignacion")
 }

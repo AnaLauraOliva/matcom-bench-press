@@ -30,6 +30,7 @@ import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createUserControllers } from "./user-module.js";
 import { createPeopleControllers } from "./people-module.js";
+import { createEnrollmentRequestControllers } from "./enrollment-request-module.js";
 
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
@@ -111,6 +112,7 @@ export async function createContainer() {
                 routines: routineGateway,
             }),
             ...createPeopleControllers({ prisma, sessions }),
+            ...createEnrollmentRequestControllers({ prisma, sessions }),
         },
     };
 }

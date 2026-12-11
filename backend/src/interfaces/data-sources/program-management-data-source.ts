@@ -43,4 +43,9 @@ export interface IProgramManagementDataSource {
     setTrainerPermissions(idProgram: number, idTrainer: number, permissions: ITrainerPermissionsInput): Promise<void>;
     isActiveClient(idClient: number): Promise<boolean>;
     upsertEnrollment(idProgram: number, idClient: number, state: string): Promise<IEnrollmentRecord>;
+    acceptEnrollmentRequest(
+        idProgram: number,
+        idClient: number,
+        state?: string | undefined,
+    ): Promise<IEnrollmentRecord | null>;
 }

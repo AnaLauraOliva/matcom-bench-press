@@ -199,5 +199,7 @@ export const programClientParamsSchema = z.object({
 });
 
 export const enrollClientBodySchema = z.object({
-    state: z.enum(ENROLLMENT_STATES).default("Activo"),
+    clientId: z.number().int().positive(),
+    // Opcional: si falta, el estado lo decide el tipo de solicitud pendiente.
+    state: z.enum(ENROLLMENT_STATES).optional(),
 });

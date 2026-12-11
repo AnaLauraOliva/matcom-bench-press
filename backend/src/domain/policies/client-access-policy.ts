@@ -23,6 +23,10 @@ export class ClientAccessPolicy {
     canManageEnrollments(role: Role): boolean {
         return role === "ADMIN";
     }
+    // Un cliente puede solicitar la baja o la reasignación de su propia inscripción.
+    canRequestEnrollmentChange(actor: IUserActor, clientId: number): boolean {
+        return actor.role === "CLIENT" && actor.idUser === clientId;
+    }
     canSeeContact(role: Role): boolean {
         return role === "ADMIN";
     }

@@ -45,4 +45,11 @@ export class ProgramManagementGatewayImpl implements IProgramManagementGateway {
     async upsertEnrollment(programId: number, clientId: number, state: string): Promise<IEnrollmentResult> {
         return this.dataSource.upsertEnrollment(programId, clientId, state);
     }
+    async acceptEnrollmentRequest(
+        programId: number,
+        clientId: number,
+        state?: string | undefined,
+    ): Promise<IEnrollmentResult | null> {
+        return this.dataSource.acceptEnrollmentRequest(programId, clientId, state);
+    }
 }
