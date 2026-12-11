@@ -131,6 +131,18 @@ Resumen:
 - `POST /api/programs/:id/clients` acepta la solicitud, inscribe al cliente y elimina la solicitud en una transacción. La solicitud pendiente es obligatoria.
 - Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
 
+## Solicitudes de asignación de rutinas
+
+El flujo de solicitudes de rutinas está documentado en detalle en [`Documentación Solicitudes de Rutinas.md`](./Documentación%20Solicitudes%20de%20Rutinas.md).
+
+Resumen:
+
+- `POST /api/request/routine_assignment` crea una solicitud `ASIGNAR` para una rutina aprobada que pertenezca a algún programa del cliente.
+- `GET /api/request/routine_assignment` lista las solicitudes visibles según el rol, con filtro opcional `date=YYYY-MM-DD`.
+- `DELETE /api/request/routine_assignment/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER que atiendan todos los programas compartidos) o cancela (cliente dueño) una solicitud.
+- `POST /api/routines/:id/assignments` acepta la solicitud y crea la asignación. Para `TRAINER` y `HEAD_TRAINER` la solicitud pendiente es obligatoria y deben atender **todos** los programas compartidos por el cliente y la rutina. Un `ADMIN` puede asignar directamente sin solicitud.
+- La asignación y el borrado de la solicitud se hacen en una única transacción.
+
 ## Relación con el resto del proyecto
 
 El backend expone la API que consume el frontend (ver `docs/Documentación/Documentación Frontend.md`), utiliza PostgreSQL como base de datos relacional (ver `docs/Documentación/Documentación Base de Datos.md`) y MongoDB para las estructuras variables de las rutinas (ver la sección de MongoDB en dicha documentación). Para levantar todo el proyecto de una sola vez, usa los comandos descritos en el `README.md` de la raíz (`make start` en Linux o `.\dev.ps1 start` en Windows).

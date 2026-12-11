@@ -41,6 +41,10 @@ import {
     createEnrollmentRequestBodySchema,
     listEnrollmentRequestsQuerySchema,
 } from "../validators/enrollment-request-schemas.js";
+import {
+    createRoutineAssignmentRequestBodySchema,
+    listRoutineAssignmentRequestsQuerySchema,
+} from "../validators/routine-assignment-request-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -83,7 +87,10 @@ export type ControllerName =
     | "changeEnrollmentState"
     | "createEnrollmentRequest"
     | "listEnrollmentRequests"
-    | "deleteEnrollmentRequest";
+    | "deleteEnrollmentRequest"
+    | "createRoutineAssignmentRequest"
+    | "listRoutineAssignmentRequests"
+    | "deleteRoutineAssignmentRequest";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -450,6 +457,50 @@ const clientRoutinesAccessDenied: ApiErrorDoc = {
     description: "Solo ADMIN, TRAINER y HEAD_TRAINER. Un cliente consulta las suyas con GET /api/routines.",
 };
 
+const routineAssignmentRequestAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED",
+    message:
+        "No tienes permiso para esta operación sobre solicitudes de asignación de rutinas.",
+    description:
+        "Solo un CLIENT puede crear su propia solicitud. Intentar crearla para otro cliente o con otro rol devuelve este error.",
+};
+
+const routineAssignmentRequestAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_ALREADY_EXISTS",
+    message:
+        "El cliente 12 ya tiene una solicitud pendiente para la rutina 42.",
+    description:
+        "El par cliente-rutina es único: no puede existir más de una solicitud pendiente para la misma asignación.",
+};
+
+const routineAssignmentRequestNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND",
+    message: "No existe la solicitud de asignación con id 5.",
+    description:
+        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-rutina.",
+};
+
+const routineNotSharedWithClient: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_NOT_SHARED_WITH_CLIENT",
+    message:
+        "La rutina 42 no pertenece a ningún programa en el que esté inscrito el cliente 12.",
+    description:
+        "El cliente solo puede solicitar rutinas que pertenezcan al menos a uno de sus programas.",
+};
+
+const routineAssignmentPermissionDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ASSIGNMENT_PERMISSION_DENIED",
+    message:
+        "No tienes permiso en todos los programas que comparten el cliente 12 y la rutina 42.",
+    description:
+        "Para que un TRAINER o HEAD_TRAINER acepte una solicitud debe poder generar o validar rutinas en TODOS los programas compartidos por el cliente y la rutina.",
+};
+
 const commonErrors: readonly ApiErrorDoc[] = [
     {
         status: 400,
@@ -748,6 +799,47 @@ const enrollmentRequestExample = {
     programId: 1,
     programName: "Hipertrofia inicial",
     date: "2026-12-10T00:00:00.000Z",
+    type: "ASIGNAR",
+};
+
+const routineAssignmentRequestJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "clientId",
+        "clientName",
+        "routineId",
+        "routineName",
+        "date",
+        "type",
+    ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        clientId: { type: "integer", minimum: 1 },
+        clientName: { type: "string" },
+        routineId: { type: "integer", minimum: 1 },
+        routineName: { type: "string" },
+        date: {
+            type: "string",
+            format: "date-time",
+            description: "Fecha en que se realizó la solicitud.",
+        },
+        type: {
+            type: "string",
+            enum: ["ASIGNAR", "REASIGNAR", "DESASIGNAR"],
+            description:
+                "ASIGNAR: asignación nueva; REASIGNAR: reincorporación a una rutina; DESASIGNAR: baja de la rutina.",
+        },
+    },
+} as const;
+
+const routineAssignmentRequestExample = {
+    id: 1,
+    clientId: 9,
+    clientName: "Light Yagami",
+    routineId: 2,
+    routineName: "Resistencia básica",
+    date: "2026-12-11T00:00:00.000Z",
     type: "ASIGNAR",
 };
 
@@ -1513,7 +1605,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Para TRAINER y HEAD_TRAINER la solicitud pendiente es obligatoria: debe existir en `Peticion_Asignacion` y el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina. El ADMIN conserva la asignación directa sin solicitud. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1550,6 +1642,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineNotApproved,
             clientInactive,
             routineAlreadyAssigned,
+            routineNotSharedWithClient,
+            routineAssignmentPermissionDenied,
+            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },
@@ -2404,6 +2499,91 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidData,
             ...enrollmentRequestSessionErrors,
             enrollmentRequestNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/request/routine_assignment",
+        controller: "createRoutineAssignmentRequest",
+        summary: "Solicitar asignación de una rutina",
+        description:
+            "Registra una solicitud pendiente de tipo `ASIGNAR` para que se le asigne una rutina al cliente. Solo un CLIENT puede crear solicitudes y únicamente para su propio id de cliente. La rutina debe existir, estar aprobada y pertenecer al menos a uno de los programas en los que está inscrito el cliente. El par cliente-rutina es único: si ya existe una solicitud pendiente se devuelve un conflicto. La fecha se registra automáticamente. La aceptación se hace con POST /api/routines/:id/assignments.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        requestSchema: createRoutineAssignmentRequestBodySchema,
+        success: {
+            status: 201,
+            description: "Solicitud de asignación registrada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: routineAssignmentRequestJsonSchema },
+            },
+            example: { request: routineAssignmentRequestExample },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineAssignmentRequestAccessDenied,
+            clientNotFound,
+            routineNotFound,
+            routineNotApproved,
+            routineAlreadyAssigned,
+            routineNotSharedWithClient,
+            routineAssignmentRequestAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/request/routine_assignment",
+        controller: "listRoutineAssignmentRequests",
+        summary: "Listar solicitudes de asignación de rutinas",
+        description:
+            "Devuelve las solicitudes pendientes visibles para el actor: un CLIENT solo ve las suyas; un TRAINER o HEAD_TRAINER solo las rutinas en cuyos programas compartidos con el cliente tiene permiso de generación o validación en TODOS; un ADMIN ve todas. Filtro opcional `date` con formato YYYY-MM-DD.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        querySchema: listRoutineAssignmentRequestsQuerySchema,
+        success: {
+            status: 200,
+            description: "Solicitudes pendientes visibles para el actor.",
+            schema: {
+                type: "object",
+                required: ["requests"],
+                properties: {
+                    requests: {
+                        type: "array",
+                        items: routineAssignmentRequestJsonSchema,
+                    },
+                },
+            },
+            example: { requests: [routineAssignmentRequestExample] },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "delete",
+        path: "/api/request/routine_assignment/:id",
+        controller: "deleteRoutineAssignmentRequest",
+        summary: "Rechazar o cancelar solicitud de asignación de rutina",
+        description:
+            "Elimina una solicitud pendiente de la base de datos. Un ADMIN puede rechazar cualquier solicitud; un TRAINER o HEAD_TRAINER, solo las rutinas en cuyos programas compartidos con el cliente tiene permiso en TODOS; un CLIENT, solo la suya. Si la solicitud no existe o el actor no tiene alcance sobre ella, se devuelve un error 404.",
+        tag: "Solicitudes de rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la solicitud de asignación.",
+        success: {
+            status: 204,
+            description: "Solicitud rechazada. La respuesta no tiene cuerpo.",
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },
