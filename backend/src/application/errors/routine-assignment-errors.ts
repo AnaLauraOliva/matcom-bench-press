@@ -4,7 +4,7 @@ import { ApplicationError } from "./application-errors.js";
 export class RoutineAssignmentNotAllowedError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_NOT_ALLOWED";
     constructor(actorRole: Role) {
-        super(`Un ${actorRole} no tiene permiso para asignar rutinas.`);
+        super(`Un ${actorRole} no tiene permiso para gestionar asignaciones de rutinas.`);
     }
 }
 
@@ -35,5 +35,21 @@ export class RoutineAlreadyAssignedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_ASSIGNED";
     constructor(routineId: number, clientId: number) {
         super(`La rutina ${routineId} ya está asignada al cliente ${clientId}.`);
+    }
+}
+
+export class RoutineAssignmentNotFoundError extends ApplicationError {
+    readonly code = "ROUTINE_ASSIGNMENT_NOT_FOUND";
+    constructor(routineId: number, clientId: number) {
+        super(`La rutina ${routineId} no está asignada al cliente ${clientId}.`);
+    }
+}
+
+export class ClientRoutinesAccessDeniedError extends ApplicationError {
+    readonly code = "CLIENT_ROUTINES_ACCESS_DENIED";
+    constructor(actorRole: Role) {
+        super(
+            `Un ${actorRole} no tiene permiso para consultar las rutinas asignadas a un cliente.`,
+        );
     }
 }

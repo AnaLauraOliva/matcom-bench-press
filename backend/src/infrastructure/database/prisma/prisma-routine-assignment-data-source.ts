@@ -1,8 +1,9 @@
-import type { IRoutineAssignmentDataSource } from "../../../interfaces/data-sources/routine-assignment-data-source.js";
+import { INITIAL_ASSIGNMENT_STATE } from "../../../domain/entities/assignment-state.js";
+import type {
+    IRoutineAssignmentDataSource,
+    IRoutineAssignmentRecord,
+} from "../../../interfaces/data-sources/routine-assignment-data-source.js";
 import type { PrismaClient } from "./prisma-client.js";
-
-// Estado con el que nace toda asignación 
-const INITIAL_ASSIGNMENT_STATE = "Activo";
 
 // La clave primaria (idClient, idRoutine) de Rutina_Asignada es la que impide duplicados
 // en la base de datos, aunque dos peticiones lleguen a la vez
@@ -33,6 +34,40 @@ export class PrismaRoutineAssignmentDataSource
             if (isUniqueViolation(error)) return false;
             throw error;
         }
+    }
+
+    async findOne(
+        idRoutine: number,
+        idClient: number,
+    ): Promise<IRoutineAssignmentRecord | null> {
+        return this.prisma.assignedRoutine.findUnique({
+            where: { idClient_idRoutine: { idClient, idRoutine } },
+            select: { idRoutine: true, idClient: true, state: true },
+        });
+    }
+
+    async findByClient(
+        idClient: number,
+        state?: string,
+    ): Promise<readonly IRoutineAssignmentRecord[]> {
+        return this.prisma.assignedRoutine.findMany({
+            where: { idClient, ...(state === undefined ? {} : { state }) },
+            select: { idRoutine: true, idClient: true, state: true },
+            orderBy: { idRoutine: "asc" },
+        });
+    }
+
+    async updateState(
+        idRoutine: number,
+        idClient: number,
+        state: string,
+    ): Promise<boolean> {
+        // updateMany no lanza si la fila no existe: devuelve count = 0.
+        const result = await this.prisma.assignedRoutine.updateMany({
+            where: { idClient, idRoutine },
+            data: { state },
+        });
+        return result.count > 0;
     }
 }
 
