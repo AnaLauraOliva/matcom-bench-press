@@ -1,6 +1,6 @@
 # Documentación Backend
 
-API REST del proyecto **matcom-bench-press**, construida con Node.js 24.21.0, Express 5 y TypeScript. Expone endpoints para la gestión de usuarios, ejercicios, rutinas, programas de entrenamiento, entrenadores, clientes y sus inscripciones.
+API REST del proyecto **matcom-bench-press**, construida con Node.js 24.21.0, Express 5 y TypeScript. Expone endpoints para la gestión de usuarios, ejercicios, rutinas, programas de entrenamiento, entrenadores, clientes, sus inscripciones y solicitudes de ajuste de rutina (ver `Docs/Documentación/Documentación Solicitudes de Ajuste.md`).
 
 ## Arquitectura
 

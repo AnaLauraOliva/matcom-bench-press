@@ -291,19 +291,23 @@ model MuscleGroup{
 }
 
 model AdjustmentRequest{
-  idClient   Int      @map("id_cliente")
-  idTrainer  Int      @map("id_entrenador")
-  idRoutine  Int      @map("id_rutina")
-  // Resultado refleja de qué rutina salió a qué rutina paso, con la forma id_viejo -> id_nuevo
-  result     String   @map("resultado")
-  state      String   @map("estado")
-  date       DateTime @default(now()) @map("fecha") @db.Date
+  idRequest  Int       @id @default(autoincrement()) @map("id_solicitud")
+  idClient   Int       @map("id_cliente")
+  idTrainer  Int       @map("id_entrenador")
+  idRoutine  Int       @map("id_rutina")
+  reason     String?   @map("motivo")
+  // Resultado refleja de qué rutina salió a qué rutina pasó, con la forma id_viejo->id_nuevo
+  result     String?   @map("resultado")
+  state      String    @map("estado")
+  date       DateTime  @default(now()) @map("fecha") @db.Date
+  resolvedAt DateTime? @map("fecha_resolucion") @db.Date
 
-  client     Client   @relation(fields: [idClient], references: [idClient])
-  trainer    Trainer  @relation(fields: [idTrainer], references: [idTrainer])
-  routine    Routine  @relation(fields: [idRoutine], references: [idRoutine])
+  client     Client    @relation(fields: [idClient], references: [idClient])
+  trainer    Trainer   @relation(fields: [idTrainer], references: [idTrainer])
+  routine    Routine   @relation(fields: [idRoutine], references: [idRoutine])
   
-  @@id([idClient,idTrainer,idRoutine])
+  @@index([idClient, idRoutine])
+  @@index([idTrainer])
   @@map("Solicitud_Ajuste")
 }
 

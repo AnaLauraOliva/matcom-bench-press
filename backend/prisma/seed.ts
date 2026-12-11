@@ -470,12 +470,23 @@ async function seedSessions(){
 
 //===Solicitudes de ajustes===
 async function seedAdjustmentRequests(){
-    if(await prisma.adjustmentRequest.count()>0) return;
-    await prisma.adjustmentRequest.createMany({
-        data:[
-            {idClient:9 , idTrainer:6, idRoutine:1, date:new Date('2026-10-16'), state:"Resuelta", result:"Se aumentó el peso del press de banca y de la sentadilla"},
-        ],
-        skipDuplicates:true,
-    });
-    console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    if (await prisma.adjustmentRequest.count() === 0) {
+        await prisma.adjustmentRequest.createMany({
+            data:[
+                {
+                    idClient: 9,
+                    idTrainer: 6,
+                    idRoutine: 1,
+                    reason: "Aumentar el peso en press de banca y sentadilla",
+                    date: new Date('2026-10-16'),
+                    state: "Rechazado",
+                    result: "Mantener cargas actuales antes de incrementar intensidad",
+                    resolvedAt: new Date('2026-10-17'),
+                },
+            ],
+            skipDuplicates:true,
+        });
+        console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    }
+    await resetSequence('Solicitud_Ajuste', 'id_solicitud');
 }
