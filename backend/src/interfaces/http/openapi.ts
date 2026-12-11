@@ -188,6 +188,7 @@ export const openApiDocument = {
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
         { name: "Validación", description: "Rutinas pendientes de validación por parte de los jefes de sala." },
+        { name: "Solicitudes de ajuste", description: "Creación, consulta, cancelación y resolución de solicitudes de ajuste de rutina." },
         { name: "Entrenadores", description: "Entrenadores y los programas en los que participan." },
         { name: "Clientes", description: "Clientes, sus programas e inscripciones." },
         { name: "Solicitudes de inscripción", description: "Solicitudes pendientes de clientes para inscribirse en programas." },

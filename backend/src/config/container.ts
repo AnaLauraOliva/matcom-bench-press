@@ -32,6 +32,7 @@ import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createUserControllers } from "./user-module.js";
 import { createPeopleControllers } from "./people-module.js";
+import { createAdjustmentRequestControllers } from "./adjustment-request-module.js";
 import { createEnrollmentRequestControllers } from "./enrollment-request-module.js";
 import { createRoutineAssignmentRequestControllers } from "./routine-assignment-request-module.js";
 
@@ -120,6 +121,13 @@ export async function createContainer() {
                 routines: routineGateway,
             }),
             ...createPeopleControllers({ prisma, sessions }),
+            ...createAdjustmentRequestControllers({
+                prisma,
+                routines: routineGateway,
+                routineAssignments: routineAssignmentGateway,
+                assignableClients: assignableClientGateway,
+                sessions,
+            }),
             ...createEnrollmentRequestControllers({ prisma, sessions }),
             ...createRoutineAssignmentRequestControllers({
                 requests: routineAssignmentRequestGateway,

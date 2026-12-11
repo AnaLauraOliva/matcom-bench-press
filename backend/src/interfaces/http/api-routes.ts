@@ -2,7 +2,13 @@ import type { ZodType } from "zod";
 import type { IHttpController } from "./http-types.js";
 import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
+import { ADJUSTMENT_REQUEST_STATES } from "../../domain/entities/adjustment-request.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
+import {
+    createAdjustmentRequestBodySchema,
+    listAdjustmentRequestsQuerySchema,
+    updateAdjustmentRequestStateBodySchema,
+} from "../validators/adjustment-request-schemas.js";
 import {
     rejectRoutineBodySchema,
     generateRoutineBodySchema,
@@ -85,6 +91,11 @@ export type ControllerName =
     | "listClients"
     | "listClientPrograms"
     | "changeEnrollmentState"
+    | "listAdjustmentTrainers"
+    | "createAdjustmentRequest"
+    | "listAdjustmentRequests"
+    | "getAdjustmentRequest"
+    | "updateAdjustmentRequestState"
     | "createEnrollmentRequest"
     | "listEnrollmentRequests"
     | "deleteEnrollmentRequest"
@@ -761,6 +772,122 @@ const clientEnrollmentExample = {
     registrationDate: "2026-11-16T00:00:00.000Z",
 };
 
+const adjustmentRequestAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ADJUSTMENT_REQUEST_ACCESS_DENIED",
+    message: "No tienes permiso para realizar esta acción sobre la solicitud de ajuste.",
+    description: "Solo un CLIENT crea solicitudes; para consultar o cambiar estado se verifica rol y alcance sobre la solicitud.",
+};
+
+const adjustmentRequestNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ADJUSTMENT_REQUEST_NOT_FOUND",
+    message: "No existe la solicitud de ajuste con id 1.",
+    description: "El identificador no corresponde a ninguna solicitud de ajuste.",
+};
+
+const adjustmentRequestAlreadyExists: ApiErrorDoc = {
+    status: 409,
+    code: "ADJUSTMENT_REQUEST_ALREADY_EXISTS",
+    message: "Ya existe una solicitud de ajuste abierta para la rutina 1.",
+    description: "El cliente ya tiene una solicitud en estado Pendiente o En revisión para esa rutina.",
+};
+
+const adjustmentRequestInvalidTransition: ApiErrorDoc = {
+    status: 409,
+    code: "ADJUSTMENT_REQUEST_INVALID_STATE_TRANSITION",
+    message: "No se puede cambiar una solicitud de ajuste de estado \"Aplicado\" a \"Cancelada\".",
+    description: "La transición de estado solicitada no es válida para el estado actual.",
+};
+
+const routineAssignmentNotActive: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ASSIGNMENT_NOT_ACTIVE",
+    message: "La rutina 1 no está asignada en estado Activo para solicitar un ajuste.",
+    description: "Solo se pueden solicitar ajustes sobre rutinas asignadas al cliente en estado Activo.",
+};
+
+const trainerInactive: ApiErrorDoc = {
+    status: 409,
+    code: "TRAINER_INACTIVE",
+    message: "El entrenador 7 no tiene la cuenta activa.",
+    description: "No se puede asignar una solicitud de ajuste a un entrenador desactivado.",
+};
+
+const trainerNotEligibleForRoutine: ApiErrorDoc = {
+    status: 422,
+    code: "TRAINER_NOT_ELIGIBLE_FOR_ROUTINE",
+    message: "El entrenador 8 no tiene permisos en ninguno de los programas de la rutina 1.",
+    description: "El entrenador elegido debe tener permiso de generación (o validación si es jefe de sala) en al menos un programa de la rutina.",
+};
+
+const sameRoutineAdjustment: ApiErrorDoc = {
+    status: 422,
+    code: "SAME_ROUTINE_ADJUSTMENT",
+    message: "La nueva rutina no puede ser la misma rutina original (1).",
+    description: "Al aplicar un ajuste, `newRoutineId` debe ser distinto de `routineId`.",
+};
+
+const adjustmentTrainerOptionJsonSchema = {
+    type: "object",
+    required: ["trainerId", "name", "specialty", "isHeadTrainer"],
+    properties: {
+        trainerId: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        specialty: { type: "string" },
+        isHeadTrainer: { type: "boolean" },
+    },
+} as const;
+
+const adjustmentRequestJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "clientId",
+        "clientName",
+        "trainerId",
+        "trainerName",
+        "routineId",
+        "routineName",
+        "reason",
+        "result",
+        "state",
+        "date",
+        "resolvedAt",
+         ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        clientId: { type: "integer", minimum: 1 },
+        clientName: { type: "string" },
+        trainerId: { type: "integer", minimum: 1 },
+        trainerName: { type: "string" },
+        routineId: { type: "integer", minimum: 1 },
+        routineName: { type: "string" },
+        reason: { type: ["string", "null"] },
+        result: {
+            type: ["string", "null"],
+            description: "En `Aplicado` toma el formato `id_viejo->id_nuevo`; en `Rechazado` puede contener el motivo del rechazo.",
+        },
+        state: { type: "string", enum: ADJUSTMENT_REQUEST_STATES },
+        date: { type: "string", format: "date-time" },
+        resolvedAt: { type: ["string", "null"], format: "date-time" },
+    },
+} as const;
+
+const adjustmentRequestExample = {
+    id: 2,
+    clientId: 9,
+    clientName: "Light Yagami",
+    trainerId: 7,
+    trainerName: "Anthony Stark",
+    routineId: 1,
+    routineName: "Fuerza cuerpo completo",
+    reason: "Siento demasiada carga en el último circuito",
+    result: null,
+    state: "Pendiente",
+    date: "2026-12-11T00:00:00.000Z",
+    resolvedAt: null,
+};
 const enrollmentRequestJsonSchema = {
     type: "object",
     required: [
@@ -2584,6 +2711,216 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidData,
             ...enrollmentRequestSessionErrors,
             routineAssignmentRequestNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/routines/:id/adjustment-trainers",
+        controller: "listAdjustmentTrainers",
+        summary: "Listar entrenadores elegibles para ajustar una rutina",
+        description:
+            "Devuelve los entrenadores activos que tienen permiso (generación, o validación si son jefes de sala) en al menos uno de los programas de la rutina. Accesible para cualquier actor con acceso a la rutina (incluido el CLIENT asignado).",
+        tag: "Solicitudes de ajuste",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        success: {
+            status: 200,
+            description: "Entrenadores elegibles para ajustar la rutina.",
+            schema: {
+                type: "object",
+                required: ["routineId", "trainers"],
+                properties: {
+                    routineId: { type: "integer", minimum: 1 },
+                    trainers: {
+                        type: "array",
+                        items: adjustmentTrainerOptionJsonSchema,
+                    },
+                },
+            },
+            example: {
+                routineId: 1,
+                trainers: [
+                    {
+                        trainerId: 7,
+                        name: "Anthony Stark",
+                        specialty: "Resistencia",
+                        isHeadTrainer: false,
+                    },
+                    {
+                        trainerId: 6,
+                        name: "Satoru Gojo",
+                        specialty: "Fuerza e hipertrofia",
+                        isHeadTrainer: true,
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAccessDenied,
+            routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/adjustment-requests",
+        controller: "createAdjustmentRequest",
+        summary: "Crear solicitud de ajuste de rutina",
+        description:
+            "Solo un CLIENT puede crear una solicitud de ajuste sobre una rutina que tenga asignada en estado `Activo`. El cliente elige un entrenador activo con permiso en al menos un programa de la rutina y puede incluir `reason` de forma opcional. Solo se permite una solicitud abierta (`Pendiente` o `En revisión`) por cliente y rutina.",
+        tag: "Solicitudes de ajuste",
+        auth: "required",
+        requestSchema: createAdjustmentRequestBodySchema,
+        success: {
+            status: 201,
+            description: "Solicitud de ajuste creada en estado Pendiente.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: adjustmentRequestJsonSchema },
+            },
+            example: { request: adjustmentRequestExample },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            adjustmentRequestAccessDenied,
+            clientNotFound,
+            clientInactive,
+            routineNotFound,
+            routineAccessDenied,
+            routineAssignmentNotActive,
+            trainerNotFound,
+            trainerInactive,
+            trainerNotEligibleForRoutine,
+            adjustmentRequestAlreadyExists,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/adjustment-requests",
+        controller: "listAdjustmentRequests",
+        summary: "Listar solicitudes de ajuste de rutina",
+        description:
+            "Lista paginada de solicitudes de ajuste visibles según rol: CLIENT ve sus propias solicitudes; TRAINER ve las dirigidas a él; HEAD_TRAINER ve las dirigidas a él y las de los programas que atiende; ADMIN ve todas. Filtros opcionales: `state`, `routineId`, `clientId`, `trainerId`, `dateFrom`, `dateTo`, `page` y `limit`.",
+        tag: "Solicitudes de ajuste",
+        auth: "required",
+        querySchema: listAdjustmentRequestsQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de solicitudes de ajuste.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: {
+                    items: {
+                        type: "array",
+                        items: adjustmentRequestJsonSchema,
+                    },
+                    ...pageJsonProperties,
+                },
+            },
+            example: {
+                items: [adjustmentRequestExample],
+                page: 1,
+                limit: 20,
+                total: 1,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            adjustmentRequestAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/adjustment-requests/:id",
+        controller: "getAdjustmentRequest",
+        summary: "Obtener detalle de una solicitud de ajuste",
+        description:
+            "Devuelve una solicitud de ajuste por ID respetando el mismo alcance por rol que el listado.",
+        tag: "Solicitudes de ajuste",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la solicitud de ajuste.",
+        success: {
+            status: 200,
+            description: "Detalle de la solicitud de ajuste.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: adjustmentRequestJsonSchema },
+            },
+            example: { request: adjustmentRequestExample },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            adjustmentRequestAccessDenied,
+            adjustmentRequestNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/adjustment-requests/:id",
+        controller: "updateAdjustmentRequestState",
+        summary: "Actualizar estado o resolver solicitud de ajuste",
+        description:
+            "Actualiza el estado de la solicitud: CLIENT dueño puede cancelarla (`Cancelada`) mientras siga abierta; TRAINER asignado, HEAD_TRAINER de programas de la rutina o ADMIN pueden pasarla de `Pendiente` a `En revisión`, o resolverla como `Aplicado` (enviando `newRoutineId` aprobado y distinto del original: registra `id_viejo->id_nuevo`, `Es_Modificacion` y reemplaza la asignación activa en `Rutina_Asignada`) o `Rechazado` (con `result` opcional, sin tocar asignaciones ni `Es_Modificacion`).",
+        tag: "Solicitudes de ajuste",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la solicitud de ajuste.",
+        requestSchema: updateAdjustmentRequestStateBodySchema,
+        success: {
+            status: 200,
+            description: "Solicitud de ajuste actualizada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: adjustmentRequestJsonSchema },
+            },
+            example: {
+                request: {
+                    ...adjustmentRequestExample,
+                    state: "Aplicado",
+                    result: "1->4",
+                    resolvedAt: "2026-12-11T00:00:00.000Z",
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            adjustmentRequestAccessDenied,
+            adjustmentRequestNotFound,
+            adjustmentRequestInvalidTransition,
+            sameRoutineAdjustment,
+            routineNotFound,
+            routineAccessDenied,
+            routineNotApproved,
+            clientInactive,
             ...commonErrors,
         ],
     },
