@@ -9,7 +9,11 @@ import {
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
-import { assignRoutineBodySchema } from "../validators/routine-assignment-schemas.js";
+import {
+    assignRoutineBodySchema,
+    changeAssignmentStateBodySchema,
+    clientRoutinesQuerySchema,
+} from "../validators/routine-assignment-schemas.js";
 import {
     createProgramBodySchema,
     enrollClientBodySchema,
@@ -60,6 +64,8 @@ export type ControllerName =
     | "getRoutine"
     | "getRoutineParameters"
     | "assignRoutine"
+    | "changeAssignmentState"
+    | "listClientRoutines"
     | "listPrograms"
     | "listProgramRoutines"
     | "listValidationRoutines"
@@ -404,9 +410,9 @@ const enrollmentRequestStateNotAllowed: ApiErrorDoc = {
 const routineAssignmentNotAllowed: ApiErrorDoc = {
     status: 403,
     code: "ROUTINE_ASSIGNMENT_NOT_ALLOWED",
-    message: "Un CLIENT no tiene permiso para asignar rutinas.",
+    message: "Un CLIENT no tiene permiso para gestionar asignaciones de rutinas.",
     description:
-        "Solo ADMIN, TRAINER y HEAD_TRAINER pueden asignar rutinas, y además deben tener acceso a la rutina.",
+        "Solo ADMIN, TRAINER y HEAD_TRAINER pueden asignar rutinas o cambiar el estado de una asignación, y además deben tener acceso a la rutina.",
 };
 
 const routineNotApproved: ApiErrorDoc = {
@@ -428,6 +434,20 @@ const routineAlreadyAssigned: ApiErrorDoc = {
     code: "ROUTINE_ALREADY_ASSIGNED",
     message: "La rutina 42 ya está asignada al cliente 12.",
     description: "El cliente ya tiene esa rutina asignada (en cualquier estado). No se permiten asignaciones duplicadas.",
+};
+
+const routineAssignmentNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ROUTINE_ASSIGNMENT_NOT_FOUND",
+    message: "La rutina 42 no está asignada al cliente 12.",
+    description: "El cliente existe, pero esa rutina no figura entre sus asignaciones.",
+};
+
+const clientRoutinesAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "CLIENT_ROUTINES_ACCESS_DENIED",
+    message: "Un CLIENT no tiene permiso para consultar las rutinas asignadas a un cliente.",
+    description: "Solo ADMIN, TRAINER y HEAD_TRAINER. Un cliente consulta las suyas con GET /api/routines.",
 };
 
 const commonErrors: readonly ApiErrorDoc[] = [
@@ -1530,6 +1550,124 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineNotApproved,
             clientInactive,
             routineAlreadyAssigned,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/routines/:id/assignments/:clientId",
+        controller: "changeAssignmentState",
+        summary: "Cambiar el estado de una asignación (desasignar)",
+        description:
+            "Cambia el estado de la rutina asignada a un cliente: `Activo`, `Inactivo` o `Completado`. Desasignar es el estado `Inactivo`: la asignación no se borra, para conservar las sesiones ya registradas. Reactivar (`Activo`) exige que el cliente tenga la cuenta activa. Es idempotente: si ya tiene ese estado, responde 200 sin cambios. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Para asignar por primera vez usa POST /api/routines/:id/assignments.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "`id`: identificador de la rutina. `clientId`: identificador del cliente.",
+        requestSchema: changeAssignmentStateBodySchema,
+        success: {
+            status: 200,
+            description: "Estado de la asignación actualizado.",
+            schema: {
+                type: "object",
+                required: ["assignment"],
+                properties: {
+                    assignment: {
+                        type: "object",
+                        required: ["routineId", "clientId", "state"],
+                        properties: {
+                            routineId: { type: "integer", minimum: 1 },
+                            clientId: { type: "integer", minimum: 1 },
+                            state: { type: "string", enum: ["Activo", "Inactivo", "Completado"] },
+                        },
+                    },
+                },
+            },
+            example: { assignment: { routineId: 3, clientId: 11, state: "Inactivo" } },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAssignmentNotAllowed,
+            routineAccessDenied,
+            routineNotFound,
+            routineAssignmentNotFound,
+            clientNotFound,
+            clientInactive,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/clients/:id/routines",
+        controller: "listClientRoutines",
+        summary: "Rutinas asignadas a un cliente",
+        description:
+            "Devuelve las rutinas asignadas a un cliente, con el estado de cada asignación. Para ADMIN, TRAINER y HEAD_TRAINER: ADMIN ve todas; TRAINER y HEAD_TRAINER solo las rutinas a las que tienen acceso (permiso de generación, o de validación para el jefe de sala). Un cliente ve las suyas con GET /api/routines. Filtro opcional `state` (Activo, Inactivo, Completado). Orden: más recientes primero. No incluye bloques ni consulta MongoDB.",
+        tag: "Clientes",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del cliente.",
+        querySchema: clientRoutinesQuerySchema,
+        success: {
+            status: 200,
+            description: "Rutinas asignadas al cliente.",
+            schema: {
+                type: "object",
+                required: ["clientId", "routines"],
+                properties: {
+                    clientId: { type: "integer", minimum: 1 },
+                    routines: {
+                        type: "array",
+                        items: {
+                            allOf: [
+                                { $ref: "#/components/schemas/RoutineSummary" },
+                                {
+                                    type: "object",
+                                    required: ["assignmentState"],
+                                    properties: {
+                                        assignmentState: { type: "string", enum: ["Activo", "Inactivo", "Completado"] },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+            example: {
+                clientId: 11,
+                routines: [
+                    {
+                        id: 3,
+                        name: "Movilidad general",
+                        date: "2026-12-09T00:00:00.000Z",
+                        idCreator: 8,
+                        creatorName: "Escanor Lion",
+                        parameters: { strength: 1, cardio: 2, flexibility: 4, exercisesNumber: 6 },
+                        programNames: ["Movilidad y Bienestar"],
+                        assignedClientsCount: 2,
+                        creatorSpecialty: "Movilidad",
+                        validation: {
+                            status: "Aprobada",
+                            date: "2026-12-10T00:00:00.000Z",
+                            validatorId: 6,
+                            validatorName: "Satoru Gojo",
+                            observations: "Cumple con los requisitos del programa",
+                        },
+                        assignmentState: "Activo",
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            clientRoutinesAccessDenied,
+            clientNotFound,
             ...commonErrors,
         ],
     },
