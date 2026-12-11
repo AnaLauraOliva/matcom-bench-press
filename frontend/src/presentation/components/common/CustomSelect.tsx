@@ -1,28 +1,37 @@
-
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
-// Define la estructura de cada opción del selector.
+
+/** Opción seleccionable del selector personalizado. */
 export type SelectOption = {
   value: string
   label: string
 }
 
-// Propiedades que recibe el componente.
+/** Propiedades del selector: controlado, como un `<select>` nativo. */
 type CustomSelectProps = {
   value: string
   options: SelectOption[]
   placeholder: string
   onChange: (value: string) => void
   disabled?: boolean
+  /** Nombre accesible del selector cuando no hay una etiqueta visible. */
+  ariaLabel?: string
 }
 
+/**
+ * Selector accesible con listbox propia.
+ *
+ * Reemplaza al `<select>` nativo para respetar el diseño visual. Soporta ratón
+ * y teclado (flechas, Enter, Home, End y Escape) y se cierra al pulsar fuera.
+ */
 function CustomSelect({
   value,
   options,
   placeholder,
   onChange,
   disabled = false,
+  ariaLabel,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -112,6 +121,7 @@ function CustomSelect({
         className={`custom-select-trigger ${isOpen ? 'is-open' : ''}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => {
           if (disabled || options.length === 0) return
@@ -151,7 +161,7 @@ function CustomSelect({
       </button>
 
       {isOpen && (
-        <div className="custom-select-menu" role="listbox">
+        <div className="custom-select-menu scroll-area" role="listbox">
           {options.map((option, index) => (
             <div
               key={option.value}

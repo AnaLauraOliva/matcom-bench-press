@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest'
+
+import type { MuscleGroup } from '../../domain/entities/Exercise'
+import {
+  mapExercise,
+  mapMuscleGroup,
+  mapProgram,
+  mapRoutine,
+  mapRoutineStructure,
+  type ApiExercise,
+  type ApiProgram,
+  type ApiRoutineDetail,
+} from './httpMappers'
+
+describe('mapeo del contrato de ejercicios', () => {
+  const groups: MuscleGroup[] = [
+    { id: 1, name: 'Pectorales' },
+    { id: 2, name: 'Espalda' },
+  ]
+
+  it('mapea los campos devueltos por el backend', () => {
+    const apiExercise: ApiExercise = {
+      id: 11,
+      name: 'Peso muerto',
+      description: 'Levantamiento de barra desde el suelo',
+      intensity: 'ALTA',
+      types: ['FUERZA', 'CARDIO'],
+      muscleGroupIds: [1, 2],
+      date: '2026-12-06T00:00:00.000Z',
+      creatorId: 5,
+    }
+
+    expect(mapExercise(apiExercise, groups)).toEqual({
+      id: 11,
+      name: 'Peso muerto',
+      description: 'Levantamiento de barra desde el suelo',
+      intensity: 'Alto',
+      types: ['Fuerza', 'Cardio'],
+      muscleGroups: groups,
+    })
+  })
+
+  it('mapea los grupos musculares con el id del backend', () => {
+    expect(mapMuscleGroup({ id: 3, name: 'Hombros' })).toEqual({
+      id: 3,
+      name: 'Hombros',
+    })
+  })
+})
+
+describe('mapeo del contrato de programas', () => {
+  it('mapea los campos y permisos devueltos por el backend', () => {
+    const apiProgram: ApiProgram = {
+      programId: 2,
+      name: 'Resistencia general',
+      active: true,
+      objective: 'Mejorar capacidad cardiovascular',
+      description: 'Programa centrado en actividades aeróbicas continuas.',
+      routineCount: 4,
+      enrolledClientsCount: 7,
+      permissions: { canGenerate: true, canValidate: false },
+    }
+
+    expect(mapProgram(apiProgram)).toEqual({
+      id: 2,
+      name: 'Resistencia general',
+      active: true,
+      objective: 'Mejorar capacidad cardiovascular',
+      description: 'Programa centrado en actividades aeróbicas continuas.',
+      enrolledClientsCount: 7,
+      routineCount: 4,
+      permissions: { canGenerate: true, canValidate: false },
+    })
+  })
+})
+
+describe('mapeo del contrato de rutinas', () => {
+  const apiRoutine: ApiRoutineDetail = {
+    id: 1,
+    name: 'Fuerza cuerpo completo',
+    date: '2026-12-09T00:00:00.000Z',
+    idCreator: 6,
+    creatorName: 'Satoru Gojo',
+    programNames: ['Hipertrofia inicial'],
+    assignedClientsCount: 2,
+    validation: { status: 'Aprobada' },
+    blocks: [
+      {
+        type: 'Circuito',
+        order: 1,
+        duration: null,
+        repetitions: 3,
+        rest: 2,
+        exercises: [
+          {
+            exerciseId: 1,
+            exerciseName: 'Press de banca',
+            order: 1,
+            sets: 4,
+            repetitions: 8,
+            time: null,
+            intensity: 'Alto',
+          },
+        ],
+        blocks: [
+          {
+            type: 'Serie',
+            order: 1,
+            duration: null,
+            repetitions: null,
+            rest: 1,
+            exercises: [],
+            blocks: [],
+          },
+        ],
+      },
+    ],
+    hasStructure: true,
+    structureVersion: 1,
+  }
+
+  it('mapea el resumen de la rutina', () => {
+    expect(mapRoutine(apiRoutine)).toEqual({
+      id: 1,
+      name: 'Fuerza cuerpo completo',
+      date: '2026-12-09T00:00:00.000Z',
+      idCreator: 6,
+      creatorName: 'Satoru Gojo',
+      programNames: ['Hipertrofia inicial'],
+      assignedClientsCount: 2,
+      validationStatus: 'Aprobada',
+    })
+  })
+
+  it('mapea la estructura con bloques anidados', () => {
+    expect(mapRoutineStructure(apiRoutine)).toEqual({
+      hasStructure: true,
+      blocks: [
+        {
+          type: 'Circuito',
+          order: 1,
+          duration: null,
+          repetitions: 3,
+          rest: 2,
+          exercises: [
+            {
+              exerciseId: 1,
+              exerciseName: 'Press de banca',
+              order: 1,
+              sets: 4,
+              repetitions: 8,
+              time: null,
+              intensity: 'Alto',
+            },
+          ],
+          blocks: [
+            {
+              type: 'Serie',
+              order: 1,
+              duration: null,
+              repetitions: null,
+              rest: 1,
+              exercises: [],
+              blocks: [],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('trata los bloques nulos como una estructura vacía', () => {
+    expect(
+      mapRoutineStructure({ ...apiRoutine, blocks: null, hasStructure: false }),
+    ).toEqual({ blocks: [], hasStructure: false })
+  })
+})

@@ -1,7 +1,7 @@
 // Datos iniciales de la base de datos
 
 import 'dotenv/config'
-import { createPrismaClient } from '../src/infrastructure/database/prisma-client.js'
+import { createPrismaClient } from '../src/infrastructure/database/prisma/prisma-client.js'
 import { Gender, Type } from '../src/infrastructure/database/generated/enums.js'
 import { BcryptPasswordHashGateway } from '../src/interfaces/gateways/bcrypt-password-hash-gateway.js'
 
@@ -289,20 +289,20 @@ async function seedTrainingPrograms(){
                 {
                     name:"Hipertrofia inicial",
                     active:true,
-                    objetive:"Aumentar fuerza y masa muscular con progresión gradual",
-                    desciption:"Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
+                    objective:"Aumentar fuerza y masa muscular con progresión gradual",
+                    description:"Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.",
                 },
                 {
                     name:"Resistencia general",
                     active:true,
-                    objetive:"Mejorar capacidad cardiovascular y resistencia muscular",
-                    desciption:"Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.",
+                    objective:"Mejorar capacidad cardiovascular y resistencia muscular",
+                    description:"Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.",
                 },
                 {
                     name:"Movilidad y Bienestar",
                     active:true,
-                    objetive:"Mejorar movilidad articular y flexibilidad",
-                    desciption:"Programa basado en estiramientos y ejercicios de movilidad articular para mejorar la flexibilidad y prevenir lesiones.",
+                    objective:"Mejorar movilidad articular y flexibilidad",
+                    description:"Programa basado en estiramientos y ejercicios de movilidad articular para mejorar la flexibilidad y prevenir lesiones.",
                 },
             ],
             skipDuplicates:true,
@@ -470,12 +470,23 @@ async function seedSessions(){
 
 //===Solicitudes de ajustes===
 async function seedAdjustmentRequests(){
-    if(await prisma.adjustmentRequest.count()>0) return;
-    await prisma.adjustmentRequest.createMany({
-        data:[
-            {idClient:9 , idTrainer:6, idRoutine:1, date:new Date('2026-10-16'), state:"Resuelta", result:"Se aumentó el peso del press de banca y de la sentadilla"},
-        ],
-        skipDuplicates:true,
-    });
-    console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    if (await prisma.adjustmentRequest.count() === 0) {
+        await prisma.adjustmentRequest.createMany({
+            data:[
+                {
+                    idClient: 9,
+                    idTrainer: 6,
+                    idRoutine: 1,
+                    reason: "Aumentar el peso en press de banca y sentadilla",
+                    date: new Date('2026-10-16'),
+                    state: "Rechazado",
+                    result: "Mantener cargas actuales antes de incrementar intensidad",
+                    resolvedAt: new Date('2026-10-17'),
+                },
+            ],
+            skipDuplicates:true,
+        });
+        console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    }
+    await resetSequence('Solicitud_Ajuste', 'id_solicitud');
 }

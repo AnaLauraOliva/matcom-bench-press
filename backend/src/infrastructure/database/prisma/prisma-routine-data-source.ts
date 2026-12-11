@@ -1,0 +1,703 @@
+import {
+    INewRoutineData,
+    IRoutineFilters,
+} from "../../../application/gateways/routine-gateway.js";
+import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
+import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
+import { IUserActor } from "../../../domain/entities/user-actor.js";
+import { RoutineAccessScope } from "../../../domain/policies/routine-access-policy.js";
+import {
+    IListPendingRoutinesRecordPage,
+    IListRoutinesPagination,
+    IListRoutinesRecordPage,
+    IPendingRoutineRecord,
+    IRegisterRoutineValidationRecordResult,
+    IRoutineBaseRecord,
+    IRoutineDataSource,
+    IRoutineWithAccessRecord,
+} from "../../../interfaces/data-sources/routine-data-source.js";
+import type { Prisma, PrismaClient } from "../generated/client.js";
+type RoutineBaseRow = Prisma.RoutineGetPayload<{
+    select: ReturnType<typeof routineListSelect>;
+}>;
+
+function prismaErrorCode(error: unknown): string | undefined {
+    if (typeof error !== "object" || error === null || !("code" in error)) {
+        return undefined;
+    }
+    const code = (error as { readonly code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+}
+
+// Este es el where de consultar por rutinas
+function routineWhere(scope: RoutineAccessScope): Prisma.RoutineWhereInput {
+    switch (scope.kind) {
+        case "all":
+            return {};
+        case "assigned":
+            return {
+                assignedRoutines: {
+                    some: { idClient: scope.idClient },
+                },
+            };
+        case "generation":
+            return {
+                routineBelongProgram: {
+                    some: {
+                        trainingProgram: {
+                            generateRoutinePermission: {
+                                some: { idTrainer: scope.idTrainer },
+                            },
+                        },
+                    },
+                },
+            };
+        case "any":
+            return {
+                OR: [
+                    {
+                        routineBelongProgram: {
+                            some: {
+                                trainingProgram: {
+                                    generateRoutinePermission: {
+                                        some: { idTrainer: scope.idTrainer },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    {
+                        routineBelongProgram: {
+                            some: {
+                                trainingProgram: {
+                                    validateRoutinePermission: {
+                                        some: {
+                                            idTrainer: scope.idTrainer,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                ],
+            };
+    }
+}
+
+// Este es el where de consultar rutinas dentro de un programa de entrenamiento
+function routineProgramWhere(
+    programId: number,
+    filters: IRoutineFilters,
+): Prisma.RoutineWhereInput {
+    const conditions: Prisma.RoutineWhereInput[] = [
+        { routineBelongProgram: { some: { idProgram: programId } } },
+    ];
+
+    if (filters.search !== undefined) {
+        conditions.push({
+            name: { contains: filters.search, mode: "insensitive" },
+        });
+    }
+    if (filters.creatorId !== undefined) {
+        conditions.push({ idCreator: filters.creatorId });
+    }
+    if (filters.creatorName !== undefined) {
+        conditions.push({
+            creator: {
+                user: {
+                    name: {
+                        contains: filters.creatorName,
+                        mode: "insensitive",
+                    },
+                },
+            },
+        });
+    }
+    switch (filters.validationStatus) {
+        case "Pendiente":
+            conditions.push({ validateRoutine: null });
+            break;
+        case "Aprobada":
+            conditions.push({
+                validateRoutine: { is: { approved: true } },
+            });
+            break;
+        case "Rechazada":
+            conditions.push({
+                validateRoutine: { is: { approved: false } },
+            });
+            break;
+    }
+    if (filters.validatorId != undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { idValdidator: filters.validatorId },
+            },
+        });
+    }
+    if (filters.validationDateFrom !== undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { date: { gte: filters.validationDateFrom } },
+            },
+        });
+    }
+    if (filters.validationDateTo !== undefined) {
+        conditions.push({
+            validateRoutine: {
+                is: { date: { lte: filters.validationDateTo } },
+            },
+        });
+    }
+
+    if (filters.dateFrom !== undefined) {
+        conditions.push({ date: { gte: filters.dateFrom } });
+    }
+    if (filters.dateTo !== undefined) {
+        conditions.push({ date: { lte: filters.dateTo } });
+    }
+
+    if (filters.minStrength !== undefined) {
+        conditions.push({ strength: { gte: filters.minStrength } });
+    }
+    if (filters.maxStrength !== undefined) {
+        conditions.push({ strength: { lte: filters.maxStrength } });
+    }
+    if (filters.minCardio !== undefined) {
+        conditions.push({ cardio: { gte: filters.minCardio } });
+    }
+    if (filters.maxCardio !== undefined) {
+        conditions.push({ cardio: { lte: filters.maxCardio } });
+    }
+    if (filters.minFlexibility !== undefined) {
+        conditions.push({ flexibility: { gte: filters.minFlexibility } });
+    }
+    if (filters.maxFlexibility !== undefined) {
+        conditions.push({ flexibility: { lte: filters.maxFlexibility } });
+    }
+    if (filters.minExercisesNumber !== undefined) {
+        conditions.push({
+            exercisesNumber: { gte: filters.minExercisesNumber },
+        });
+    }
+    if (filters.maxExercisesNumber !== undefined) {
+        conditions.push({
+            exercisesNumber: { lte: filters.maxExercisesNumber },
+        });
+    }
+
+    if (filters.assignedClientId !== undefined) {
+        conditions.push({
+            assignedRoutines: {
+                some: { idClient: filters.assignedClientId },
+            },
+        });
+    }
+
+    return { AND: conditions };
+}
+
+function routineOrderBy(filters: IRoutineFilters): Prisma.RoutineOrderByWithRelationInput[] {
+    const sortOrder = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "name":
+            return [{name: sortOrder}, {idRoutine: "desc"}]
+        case "strength":
+            return [{strength: sortOrder}, {idRoutine: "desc"}]
+        case "cardio":
+            return [{cardio: sortOrder}, {idRoutine: "desc"}]
+        case "flexibility":
+            return [{flexibility: sortOrder}, {idRoutine: "desc"}]
+        case "exercisesNumber":
+            return [{exercisesNumber: sortOrder}, {idRoutine: "desc"}]
+        case "validationDate":
+            return [
+                {validateRoutine: {date: sortOrder}},
+                {idRoutine: "desc"},
+            ]
+        case "date":
+        case undefined:
+            return [{date: sortOrder}, {idRoutine: "desc"}]
+    }
+}
+function toValidationRecord(
+    record: RoutineBaseRow["validateRoutine"],
+): IRoutineValidation {
+    if (record === null) {
+        return {
+            status: "Pendiente",
+            date: null,
+            validatorId: null,
+            validatorName: null,
+            observations: null,
+        };
+    }
+    return {
+        status: record.approved ? "Aprobada" : "Rechazada",
+        date: record.date,
+        validatorId: record.idValdidator,
+        validatorName: record.validator.trainer.user.name ?? "Desconocido",
+        observations: record.observations,
+    };
+}
+function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
+    return {
+        idRoutine: row.idRoutine,
+        name: row.name,
+        date: row.date,
+        idCreator: row.idCreator,
+        creatorName: row.creator.user.name ?? "Desconocido",
+        creatorSpecialty: row.creator.specialty,
+        validation: toValidationRecord(row.validateRoutine),
+        parameters: {
+            strength: Number(row.strength),
+            cardio: Number(row.cardio),
+            flexibility: Number(row.flexibility),
+            exercisesNumber: row.exercisesNumber,
+        },
+        programNames: row.routineBelongProgram.map(
+            (p) => p.trainingProgram.name,
+        ),
+        assignedClientsCount: row._count.assignedRoutines,
+    };
+}
+
+const routineListSelect = () =>
+    ({
+        idRoutine: true,
+        name: true,
+        date: true,
+        strength: true,
+        flexibility: true,
+        cardio: true,
+        exercisesNumber: true,
+        idCreator: true,
+
+        creator: {
+            select: {
+                specialty: true,
+                user: { select: { name: true } },
+            },
+        },
+        routineBelongProgram: {
+            select: {
+                trainingProgram: {
+                    select: { name: true },
+                },
+            },
+        },
+        validateRoutine: {
+            select: {
+                idValdidator: true,
+                date: true,
+                approved: true,
+                observations: true,
+                validator: {
+                    select: {
+                        trainer: {
+                            select: { user: { select: { name: true } } },
+                        },
+                    },
+                },
+            },
+        },
+
+        _count: {
+            select: {
+                assignedRoutines: true,
+            },
+        },
+    }) satisfies Prisma.RoutineSelect;
+const routineBaseSelect = (actorId: number) =>
+    ({
+        idRoutine: true,
+        name: true,
+        date: true,
+        strength: true,
+        flexibility: true,
+        cardio: true,
+        exercisesNumber: true,
+        idCreator: true,
+
+        creator: {
+            select: {
+                specialty: true,
+                user: { select: { name: true } },
+            },
+        },
+        routineBelongProgram: {
+            select: {
+                trainingProgram: {
+                    select: {
+                        name: true,
+                        generateRoutinePermission: {
+                            where: { idTrainer: actorId },
+                            select: { idTrainer: true },
+                        },
+                        validateRoutinePermission: {
+                            where: { idTrainer: actorId },
+                            select: { idTrainer: true },
+                        },
+                    },
+                },
+            },
+        },
+        validateRoutine: {
+            select: {
+                idValdidator: true,
+                date: true,
+                approved: true,
+                observations: true,
+                validator: {
+                    select: {
+                        trainer: {
+                            select: { user: { select: { name: true } } },
+                        },
+                    },
+                },
+            },
+        },
+        assignedRoutines: {
+            where: { idClient: actorId },
+            select: { idClient: true },
+        },
+        _count: { select: { assignedRoutines: true } },
+    }) satisfies Prisma.RoutineSelect;
+
+// Las rutinas pendientes son las que todavía no tienen fila en Validar_Rutina.
+// Solo se consideran las que pertenecen a programas en los que el jefe de sala
+// (que también es entrenador) tiene permiso de validar en TODOS ellos.
+function pendingRoutineWhere(idTrainer: number): Prisma.RoutineWhereInput {
+    return {
+        validateRoutine: null,
+        routineBelongProgram: {
+            some: {},
+            every: {
+                trainingProgram: {
+                    validateRoutinePermission: {
+                        some: { idTrainer },
+                    },
+                },
+            },
+        },
+    };
+}
+
+const pendingRoutineSelect = (idTrainer: number) =>
+    ({
+        idRoutine: true,
+        name: true,
+        date: true,
+        idCreator: true,
+        creator: {
+            select: {
+                user: { select: { name: true } },
+            },
+        },
+        routineBelongProgram: {
+            where: {
+                trainingProgram: {
+                    validateRoutinePermission: {
+                        some: { idTrainer },
+                    },
+                },
+            },
+            select: {
+                trainingProgram: {
+                    select: { idProgram: true, name: true },
+                },
+            },
+            orderBy: { idProgram: "asc" },
+            take: 1,
+        },
+    }) satisfies Prisma.RoutineSelect;
+
+type PendingRoutineRow = Prisma.RoutineGetPayload<{
+    select: ReturnType<typeof pendingRoutineSelect>;
+}>;
+
+function toPendingRoutineRecord(
+    row: PendingRoutineRow,
+): IPendingRoutineRecord | null {
+    const program = row.routineBelongProgram[0]?.trainingProgram;
+    if (program === undefined) return null;
+    return {
+        idRoutine: row.idRoutine,
+        name: row.name,
+        date: row.date,
+        idCreator: row.idCreator,
+        creatorName: row.creator.user.name ?? "Desconocido",
+        idProgram: program.idProgram,
+        programName: program.name,
+    };
+}
+
+export class PrismaRoutineDataSource implements IRoutineDataSource {
+    constructor(private readonly prisma: PrismaClient) {}
+    async findByIdWithAccess(
+        idRoutine: number,
+        actor: IUserActor,
+    ): Promise<IRoutineWithAccessRecord | null> {
+        const row = await this.prisma.routine.findUnique({
+            where: { idRoutine },
+            select: routineBaseSelect(actor.idUser),
+        });
+        if (row === null) return null;
+        return {
+            ...toBaseRecord(row),
+            isAssigned: row.assignedRoutines.length > 0,
+            hasGenerationPermission: row.routineBelongProgram.some(
+                (p) => p.trainingProgram.generateRoutinePermission.length > 0,
+            ),
+            hasValidationPermission: row.routineBelongProgram.some(
+                (p) => p.trainingProgram.validateRoutinePermission.length > 0,
+            ),
+            // La validación (aceptar/rechazar/listar pendientes) exige permiso
+            // en TODOS los programas de la rutina.
+            hasValidationPermissionInAllPrograms:
+                row.routineBelongProgram.length > 0 &&
+                row.routineBelongProgram.every(
+                    (p) =>
+                        p.trainingProgram.validateRoutinePermission.length > 0,
+                ),
+        };
+    }
+    async findManyByScope(
+        scope: RoutineAccessScope,
+        { page, limit }: IListRoutinesPagination,
+    ): Promise<IListRoutinesRecordPage> {
+        const where = routineWhere(scope);
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: routineListSelect(),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
+        return {
+            routines: rows.map((row) => toBaseRecord(row)),
+            total,
+        };
+    }
+    async findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
+        { page, limit }: IListRoutinesPagination,
+    ): Promise<IListRoutinesRecordPage> {
+        const where = routineProgramWhere(programId, filters);
+        // Se hacen dos consultas, una por los valores no nulos que se ordenan
+        // por fecha y una para los nulos. La paginación se reparte entre ambos
+        // grupos para respetar el orden concatenado.
+        if (filters.sortBy === "validationDate") {
+            const sortOrder = filters.sortOrder ?? "desc";
+            const validatedWhere: Prisma.RoutineWhereInput = {
+                AND: [where, { validateRoutine: { isNot: null } }],
+            };
+            const pendingWhere: Prisma.RoutineWhereInput = {
+                AND: [where, { validateRoutine: null }],
+            };
+            const [validatedTotal, pendingTotal] = await Promise.all([
+                this.prisma.routine.count({ where: validatedWhere }),
+                this.prisma.routine.count({ where: pendingWhere }),
+            ]);
+
+            const offset = (page - 1) * limit;
+            const validatedTake = Math.max(
+                0,
+                Math.min(limit, validatedTotal - offset),
+            );
+            const pendingSkip = Math.max(0, offset - validatedTotal);
+            const pendingTake = limit - validatedTake;
+
+            const validatedPromise: Promise<RoutineBaseRow[]> =
+                validatedTake === 0
+                    ? Promise.resolve([])
+                    : this.prisma.routine.findMany({
+                          where: validatedWhere,
+                          select: routineListSelect(),
+                          orderBy: [
+                              { validateRoutine: { date: sortOrder } },
+                              { idRoutine: "desc" },
+                          ],
+                          skip: Math.min(offset, validatedTotal),
+                          take: validatedTake,
+                      });
+            const pendingPromise: Promise<RoutineBaseRow[]> =
+                pendingTake === 0
+                    ? Promise.resolve([])
+                    : this.prisma.routine.findMany({
+                          where: pendingWhere,
+                          select: routineListSelect(),
+                          orderBy: [{ idRoutine: "desc" }],
+                          skip: pendingSkip,
+                          take: pendingTake,
+                      });
+
+            const [validated, pending] = await Promise.all([
+                validatedPromise,
+                pendingPromise,
+            ]);
+            return {
+                routines: [...validated, ...pending].map(toBaseRecord),
+                total: validatedTotal + pendingTotal,
+            };
+        }
+
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: routineListSelect(),
+                orderBy: routineOrderBy(filters),
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
+        return {
+            routines: rows.map((row) => toBaseRecord(row)),
+            total,
+        };
+    }
+    async findPendingByValidationPermission(
+        idTrainer: number,
+        { page, limit }: IListRoutinesPagination,
+    ): Promise<IListPendingRoutinesRecordPage> {
+        const where = pendingRoutineWhere(idTrainer);
+        const [rows, total] = await Promise.all([
+            this.prisma.routine.findMany({
+                where,
+                select: pendingRoutineSelect(idTrainer),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.routine.count({ where }),
+        ]);
+        return {
+            routines: rows
+                .map(toPendingRoutineRecord)
+                .filter(
+                    (record): record is IPendingRoutineRecord =>
+                        record !== null,
+                ),
+            total,
+        };
+    }
+    async registerRoutineValidation(
+        idRoutine: number,
+        idTrainer: number,
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationRecordResult> {
+        try {
+            const row = await this.prisma.validateRoutine.create({
+                data: {
+                    idValdidator: idTrainer,
+                    idRoutine,
+                    approved,
+                    observations,
+                },
+                select: {
+                    date: true,
+                    approved: true,
+                    observations: true,
+                    routine: { select: { name: true } },
+                    validator: {
+                        select: {
+                            idHeadTrainer: true,
+                            trainer: {
+                                select: { user: { select: { name: true } } },
+                            },
+                        },
+                    },
+                },
+            });
+            return {
+                outcome: "validated",
+                routine: {
+                    idRoutine,
+                    name: row.routine.name,
+                    validationDate: row.date,
+                    idValidator: row.validator.idHeadTrainer,
+                    validatorName:
+                        row.validator.trainer.user.name ?? "Desconocido",
+                    approved: row.approved,
+                    observations: row.observations,
+                },
+            };
+        } catch (error) {
+            switch (prismaErrorCode(error)) {
+                // En general P2002 es violación de clave unitaria. Como el id de rutina tiene que ser
+                // único quien sea que intente agregar una aceptación y la rutina ya esté en la tabla
+                // va a lanzar este error.
+                case "P2002":
+                    return { outcome: "already_validated", routine: null };
+                case "P2003":
+                    return { outcome: "not_found", routine: null };
+                default:
+                    throw error;
+            }
+        }
+    }
+    async findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]> {
+        const ids = [...new Set(programIds)];
+        if (ids.length === 0) return [];
+        const rows = await this.prisma.trainingProgram.findMany({
+            where: { idProgram: { in: ids } },
+            select: {
+                idProgram: true,
+                name: true,
+                active: true,
+                generateRoutinePermission: {
+                    where: { idTrainer: trainerId },
+                    select: { idTrainer: true },
+                },
+                programCoversGroups: {
+                    select: { idGroup: true },
+                },
+            },
+        });
+        return rows.map((row) => ({
+            id: row.idProgram,
+            name: row.name,
+            active: row.active,
+            hasGenerationPermission: row.generateRoutinePermission.length > 0,
+            muscleGroupIds: row.programCoversGroups.map((g) => g.idGroup),
+        }));
+    }
+
+    async create(data: INewRoutineData): Promise<IRoutineBaseRecord> {
+        const row = await this.prisma.routine.create({
+            data: {
+                name: data.name,
+                idCreator: data.creatorId,
+                strength: data.parameters.strength,
+                cardio: data.parameters.cardio,
+                flexibility: data.parameters.flexibility,
+                exercisesNumber: data.parameters.exercisesNumber,
+                routineBelongProgram: {
+                    create: data.programIds.map((idProgram) => ({ idProgram })),
+                },
+                includesExercises: {
+                    create: data.exerciseIds.map((idExercise) => ({ idExercise })),
+                },
+            },
+            select: routineListSelect(),
+        });
+        return toBaseRecord(row);
+    }
+
+    async deleteById(idRoutine: number): Promise<void> {
+        await this.prisma.$transaction([
+            this.prisma.includesExercise.deleteMany({ where: { idRoutine } }),
+            this.prisma.routineBelongProgram.deleteMany({ where: { idRoutine } }),
+            this.prisma.routine.deleteMany({ where: { idRoutine } }),
+        ]);
+    }
+}

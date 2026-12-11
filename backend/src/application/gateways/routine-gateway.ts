@@ -1,0 +1,110 @@
+import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
+import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
+import { IRegisterRoutineValidationResult } from "../../domain/entities/routine-validation-result.js";
+import {
+    IGenerationParameters,
+    IRoutineSummary,
+} from "../../domain/entities/routine-summary.js";
+import { IUserActor } from "../../domain/entities/user-actor.js";
+import {
+    IRoutineAccessFacts,
+    RoutineAccessScope,
+} from "../../domain/policies/routine-access-policy.js";
+
+export interface INewRoutineData {
+    readonly name: string;
+    readonly creatorId: number;
+    readonly parameters: IGenerationParameters;
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
+
+export interface IRoutineWithAccess {
+    readonly routine: IRoutineSummary;
+    readonly facts: IRoutineAccessFacts;
+}
+export interface IRoutinePagination {
+    readonly page: number;
+    readonly limit: number;
+}
+
+export interface IListRoutinesPage {
+    readonly routines: readonly IRoutineSummary[];
+    readonly total: number;
+}
+
+export interface IListPendingRoutinesPage {
+    readonly routines: readonly IPendingRoutine[];
+    readonly total: number;
+}
+
+// Filtros de rutina por programa
+// Todos los filtros son opcionales, si no se especifica ninguno, se devolverán todas las rutinas
+export interface IRoutineFilters {
+    // Filtros de identidad y texto
+    readonly search?: string;
+    readonly creatorId?: number;
+    readonly creatorName?: string;
+    // Filtos de validación
+    readonly validationStatus?: "Pendiente" | "Aprobada" | "Rechazada";
+    readonly validatorId?: number;
+    readonly validationDateTo?: Date;
+    readonly validationDateFrom?: Date;
+    // Filtros de fecha de la rutina
+    readonly dateFrom?: Date;
+    readonly dateTo?: Date;
+    // Filtros de asignación de la rutina
+    readonly assignedClientId?: number;
+    // Filtros de parámetros de generación de la rutina
+    readonly minStrength?: number;
+    readonly maxStrength?: number;
+    readonly minCardio?: number;
+    readonly maxCardio?: number;
+    readonly minFlexibility?: number;
+    readonly maxFlexibility?: number;
+    readonly minExercisesNumber?: number;
+    readonly maxExercisesNumber?: number;
+    // Orden
+    readonly sortBy?: RoutineSortField;
+    readonly sortOrder?: "asc" | "desc";
+}
+
+export type RoutineSortField =
+    | "date"
+    | "name"
+    | "strength"
+    | "cardio"
+    | "flexibility"
+    | "exercisesNumber"
+    | "validationDate";
+export interface IRoutineGateway {
+    findByIdWithAccess(
+        actor: IUserActor,
+        routineId: number,
+    ): Promise<IRoutineWithAccess | null>;
+    findManyByScope(
+        scope: RoutineAccessScope,
+        pagination: IRoutinePagination,
+    ): Promise<IListRoutinesPage>;
+    findManyByProgram(
+        programId: number,
+        filters: IRoutineFilters,
+        pagination: IRoutinePagination,
+    ): Promise<IListRoutinesPage>;
+    findPendingByValidationPermission(
+        idTrainer: number,
+        pagination: IRoutinePagination,
+    ): Promise<IListPendingRoutinesPage>;
+    registerRoutineValidation(
+        idRoutine: number,
+        idTrainer: number,
+        approved: boolean,
+        observations: string,
+    ): Promise<IRegisterRoutineValidationResult>;
+    findProgramsForGeneration(
+        trainerId: number,
+        programIds: readonly number[],
+    ): Promise<readonly IProgramGenerationTarget[]>;
+    create(data: INewRoutineData): Promise<IRoutineSummary>;
+    deleteById(routineId: number): Promise<void>;
+}

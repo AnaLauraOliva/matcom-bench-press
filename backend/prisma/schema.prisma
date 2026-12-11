@@ -26,6 +26,12 @@ enum Type {
   FLEXIBILIDAD
 }
 
+enum Intensity {
+  BAJA
+  MEDIA
+  ALTA
+}
+
 //Tabla Sede
 
 model Location{
@@ -93,6 +99,10 @@ model Trainer{
   exercises                 Exercise[]
   routines                  Routine[]
   generateRoutinePermission GenerateRoutinePermission[]
+  //Razón por la que trainer tiene este permiso: en el pdf de orientación se dice
+  //De cada entrenador se almacenará su identificador único, nombre, especialidad, 
+  //y los programas de entrenamiento para los cuales está autorizado a generar o 
+  //validar rutinas
   validateRoutinePermission ValidateRoutinePermission[]
   adjustmentRequests        AdjustmentRequest[]
   
@@ -100,11 +110,11 @@ model Trainer{
 }
 
 model HeadTrainer{
-  idHeadTrainer      Int               @id @map("id_usuario")
+  idHeadTrainer             Int                         @id @map("id_usuario")
 
-  trainer            Trainer           @relation(fields: [idHeadTrainer],references: [idTrainer])
+  trainer                   Trainer                     @relation(fields: [idHeadTrainer],references: [idTrainer])
 
-  validations        ValidateRoutine[]
+  validations               ValidateRoutine[]
 
   @@map("Jefe_de_sala")
 }
@@ -113,8 +123,8 @@ model TrainingProgram{
   idProgram                 Int                         @id @default(autoincrement()) @map("id_programa")
   name                      String                      @map("nombre")
   active                    Boolean                     @default(true) @map("activo")
-  objetive                  String                      @map("objetivo")
-  desciption                String                      @map("descripcion")
+  objective                  String                      @map("objetivo")
+  description                String                      @map("descripcion")
 
   generateRoutinePermission GenerateRoutinePermission[]
   validateRoutinePermission ValidateRoutinePermission[]
@@ -177,12 +187,13 @@ model Routine{
   adjustmentRequests   AdjustmentRequest[]
   includesExercises    IncludesExercise[]
   assignedRoutines     AssignedRoutine[]
+  isModificationOld    IsModification[]       @relation("OriginalRoutine")
+  isModificationNew    IsModification[]       @relation("ModifiedRoutine")
 
   @@map("Rutina")
 }
 // Como jefe de sala valida rutina tiene más campos se pondrá en una tabla aparte y no dentro de rutina
 
-//Esperando confirmacion de una cosa
 model ValidateRoutine{
   idValdidator Int         @map("id_validador")
   idRoutine    Int         @map("id_rutina") @unique  
@@ -209,7 +220,8 @@ model Exercise{
   classificationByType         ClassificationByType[]
   classificationByMuscleGroups ClassificationByMuscleGroup[] 
   includesExercises            IncludesExercise[]
-
+  intensity Intensity                                        @default(MEDIA) @map("intensidad")
+  
   @@map("Ejercicio")
 }
 
@@ -279,18 +291,23 @@ model MuscleGroup{
 }
 
 model AdjustmentRequest{
-  idClient   Int      @map("id_cliente")
-  idTrainer  Int      @map("id_entrenador")
-  idRoutine  Int      @map("id_rutina")
-  result     String   @map("resultado")
-  state      String   @map("estado")
-  date       DateTime @default(now()) @map("fecha") @db.Date
+  idRequest  Int       @id @default(autoincrement()) @map("id_solicitud")
+  idClient   Int       @map("id_cliente")
+  idTrainer  Int       @map("id_entrenador")
+  idRoutine  Int       @map("id_rutina")
+  reason     String?   @map("motivo")
+  // Resultado refleja de qué rutina salió a qué rutina pasó, con la forma id_viejo->id_nuevo
+  result     String?   @map("resultado")
+  state      String    @map("estado")
+  date       DateTime  @default(now()) @map("fecha") @db.Date
+  resolvedAt DateTime? @map("fecha_resolucion") @db.Date
 
-  client     Client   @relation(fields: [idClient], references: [idClient])
-  trainer    Trainer  @relation(fields: [idTrainer], references: [idTrainer])
-  routine    Routine  @relation(fields: [idRoutine], references: [idRoutine])
+  client     Client    @relation(fields: [idClient], references: [idClient])
+  trainer    Trainer   @relation(fields: [idTrainer], references: [idTrainer])
+  routine    Routine   @relation(fields: [idRoutine], references: [idRoutine])
   
-  @@id([idClient,idTrainer,idRoutine])
+  @@index([idClient, idRoutine])
+  @@index([idTrainer])
   @@map("Solicitud_Ajuste")
 }
 
@@ -331,4 +348,19 @@ model Session{
   
   @@id([idSession,idClient,idRoutine])
   @@map("Sesion")
+}
+
+// Flujo para solicitud de ajuste. Cuando se aprueba un ajuste, se crea una nueva rutina a partir de la 
+// original y el cliente en cuestión pasa de tener la rutina original a tener la rutina modificada. Si
+// se vuelve a solicitar un ajuste sobre la rutina ya ajustada, esta tabla lo reflejará. La llave la com-
+// ponen ambas rutinas (no tiene sentido que la misma rutina sea una modificación de la misma rutina ori-
+// ginal, si un cliente solicita un ajuste y dicho ajuste coincide con uno ya hecho, lo que pasa es que
+// se le asigna esa misma rutina)
+model IsModification{
+  originalRoutineId    Int     @map("id_rutina_original")
+  modificatedRoutineId Int     @map("id_rutina_modificada")
+  old                  Routine @relation("OriginalRoutine", fields: [originalRoutineId], references: [idRoutine])
+  new                  Routine @relation("ModifiedRoutine", fields: [modificatedRoutineId], references: [idRoutine])
+  @@map("Es_Modificacion")
+  @@id([originalRoutineId, modificatedRoutineId])
 }
