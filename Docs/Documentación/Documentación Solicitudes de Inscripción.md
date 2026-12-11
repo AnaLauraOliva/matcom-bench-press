@@ -324,6 +324,7 @@ Comparación de caminos:
 7. Un `TRAINER` o `HEAD_TRAINER` solo puede rechazar solicitudes de los programas que atiende.
 8. La inscripción no se elimina al pedir o aceptar una baja: pasa a `Inactivo`.
 9. `Completado` solo lo puede fijar un administrador, ya sea con el `PATCH` directo o al aceptar una solicitud. Ningún cliente, entrenador o jefe de sala puede establecerlo.
+10. Al desactivar un programa se eliminan sus solicitudes pendientes de inscripción. Al desactivar o eliminar un cliente se eliminan todas sus solicitudes pendientes de inscripción.
 
 ## 7. Detalles de implementación a tener en cuenta
 

@@ -115,7 +115,7 @@ Los cambios en las rutas montadas y los validadores de entrada se reflejan autom
 - Los cuerpos de solicitud y las respuestas con contenido usan `application/json`.
 - Los errores usan la forma `{ "error": { "code": "...", "message": "...", "details": [...] } }`. `details` aparece en `INVALID_DATA` y contiene `field` y `message` por cada problema de validación.
 - Las rutas protegidas requieren `Authorization: Bearer <token>`. El token se obtiene al iniciar sesión. El registro permite omitirlo para auto-registrar clientes; si se envía, el token debe ser válido.
-- `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado.
+- `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado. En ambos casos destructivos se eliminan las solicitudes pendientes del cliente en `Peticion_Inscripcion` y `Peticion_Asignacion`.
 - Si el JSON no se puede interpretar, el backend devuelve `400 MALFORMED_JSON`. Para rutas inexistentes devuelve `404 ROUTE_NOT_FOUND`. Los fallos inesperados devuelven `500 INTERNAL_ERROR` sin exponer detalles internos.
 
 ## Solicitudes de inscripción a programas
@@ -130,6 +130,7 @@ Resumen:
 - `DELETE /api/request/training_program/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER del programa) o cancela (cliente dueño) una solicitud.
 - `POST /api/programs/:id/clients` acepta la solicitud, inscribe al cliente y elimina la solicitud en una transacción. La solicitud pendiente es obligatoria.
 - Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
+- Al desactivar un programa se eliminan sus solicitudes pendientes de inscripción; al desactivar o eliminar un cliente se eliminan las suyas.
 
 ## Solicitudes de asignación de rutinas
 
@@ -142,6 +143,7 @@ Resumen:
 - `DELETE /api/request/routine_assignment/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER que atiendan todos los programas compartidos) o cancela (cliente dueño) una solicitud.
 - `POST /api/routines/:id/assignments` acepta la solicitud y crea la asignación. Para `TRAINER` y `HEAD_TRAINER` la solicitud pendiente es obligatoria y deben atender **todos** los programas compartidos por el cliente y la rutina. Un `ADMIN` puede asignar directamente sin solicitud.
 - La asignación y el borrado de la solicitud se hacen en una única transacción.
+- Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación; al desactivar o eliminar un cliente se eliminan las suyas.
 
 ## Relación con el resto del proyecto
 

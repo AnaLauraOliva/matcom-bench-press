@@ -1189,7 +1189,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/users/:id",
         controller: "deleteUser",
         summary: "Eliminar usuario",
-        description: "Realiza el borrado lógico del usuario: conserva su identificador para las relaciones, anonimiza los datos personales y bloquea su sesión. Se conserva siempre al menos un administrador activo.",
+        description: "Realiza el borrado lógico del usuario: conserva su identificador para las relaciones, anonimiza los datos personales y bloquea su sesión. Si es un cliente, también se eliminan sus solicitudes pendientes de inscripción y de asignación de rutinas. Se conserva siempre al menos un administrador activo.",
         tag: "Usuarios",
         auth: "required",
         success: {
@@ -1223,7 +1223,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/users/:id/deactivate",
         controller: "deactivateUser",
         summary: "Desactivar usuario",
-        description: "Desactiva la cuenta sin anonimizar ni eliminar sus datos. La cuenta ya no puede iniciar sesión; se conserva siempre al menos un administrador activo.",
+        description: "Desactiva la cuenta sin anonimizar ni eliminar sus datos. La cuenta ya no puede iniciar sesión; si es un cliente, también se eliminan sus solicitudes pendientes de inscripción y de asignación de rutinas. Se conserva siempre al menos un administrador activo.",
         tag: "Usuarios",
         auth: "required",
         success: {
@@ -1941,7 +1941,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateProgram",
         summary: "Editar programa de entrenamiento",
         description:
-            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico). Solo ADMIN.",
+            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico) y elimina sus solicitudes pendientes de inscripción. Solo ADMIN.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",

@@ -1,0 +1,153 @@
+/**
+ * Pruebas de limpieza de solicitudes pendientes al desactivar o borrar
+ * programas, rutinas y clientes.
+ *
+ * Usan dobles de Prisma: no necesitan base de datos ni servidor.
+ *
+ * Ejecutar:
+ *   npm run test:request-cleanup
+ */
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import type { PrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
+import { PrismaProgramManagementDataSource } from "../src/infrastructure/database/prisma/prisma-program-management-data-source.js";
+import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/prisma-routine-data-source.js";
+import { PrismaUserProfileDataSource } from "../src/infrastructure/database/prisma/prisma-user-profile-data-source.js";
+
+// Los dobles solo implementan los métodos que usan los flujos bajo prueba.
+const asPrisma = (fake: unknown): PrismaClient => fake as PrismaClient;
+
+function programPrisma() {
+    const deleted: unknown[] = [];
+    const tx = {
+        trainingProgram: {
+            findUnique: async () => ({ idProgram: 1 }),
+            update: async () => ({ idProgram: 1 }),
+        },
+        programCoversGroup: {
+            deleteMany: async () => ({ count: 0 }),
+            createMany: async () => ({ count: 0 }),
+        },
+        enrollmentRequest: {
+            deleteMany: async (args: unknown) => {
+                deleted.push(args);
+                return { count: 1 };
+            },
+        },
+    };
+    const prisma = {
+        $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> =>
+            fn(tx),
+    };
+    return { prisma: asPrisma(prisma), deleted };
+}
+
+function routinePrisma() {
+    const calls: string[] = [];
+    const table = (name: string) => ({
+        deleteMany: async () => {
+            calls.push(name);
+            return { count: 1 };
+        },
+    });
+    const prisma = {
+        assignmentRequest: table("assignmentRequest"),
+        includesExercise: table("includesExercise"),
+        routineBelongProgram: table("routineBelongProgram"),
+        routine: table("routine"),
+        $transaction: async (operations: Promise<unknown>[]) =>
+            Promise.all(operations),
+    };
+    return { prisma: asPrisma(prisma), calls };
+}
+
+function userPrisma() {
+    const deleted: string[] = [];
+    const tx = {
+        $executeRaw: async () => 1,
+        user: {
+            findUnique: async () => ({ active: true, admin: null }),
+            count: async () => 0,
+            update: async () => ({ idUser: 9 }),
+        },
+        enrollmentRequest: {
+            deleteMany: async () => {
+                deleted.push("enrollmentRequest");
+                return { count: 1 };
+            },
+        },
+        assignmentRequest: {
+            deleteMany: async () => {
+                deleted.push("assignmentRequest");
+                return { count: 1 };
+            },
+        },
+    };
+    const prisma = {
+        $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> =>
+            fn(tx),
+    };
+    return { prisma: asPrisma(prisma), deleted };
+}
+
+describe("Limpieza al desactivar un programa", () => {
+    test("elimina las solicitudes de inscripción del programa", async () => {
+        const { prisma, deleted } = programPrisma();
+        const dataSource = new PrismaProgramManagementDataSource(prisma);
+
+        const updated = await dataSource.updateProgram(1, { active: false });
+
+        assert.equal(updated, true);
+        assert.deepEqual(deleted, [{ where: { trainingProgramId: 1 } }]);
+    });
+
+    test("no elimina solicitudes si el programa sigue activo", async () => {
+        const { prisma, deleted } = programPrisma();
+        const dataSource = new PrismaProgramManagementDataSource(prisma);
+
+        await dataSource.updateProgram(1, { active: true, name: "Nuevo" });
+
+        assert.deepEqual(deleted, []);
+    });
+});
+
+describe("Limpieza al eliminar una rutina", () => {
+    test("elimina las solicitudes de asignación de la rutina", async () => {
+        const { prisma, calls } = routinePrisma();
+        const dataSource = new PrismaRoutineDataSource(prisma);
+
+        await dataSource.deleteById(3);
+
+        assert.ok(calls.includes("assignmentRequest"));
+        assert.ok(calls.includes("routine"));
+    });
+});
+
+describe("Limpieza al desactivar o eliminar un cliente", () => {
+    test("desactivar elimina sus solicitudes de inscripción y asignación", async () => {
+        const { prisma, deleted } = userPrisma();
+        const dataSource = new PrismaUserProfileDataSource(prisma);
+
+        const outcome = await dataSource.deactivateById(9);
+
+        assert.equal(outcome, "ok");
+        assert.deepEqual(deleted, [
+            "enrollmentRequest",
+            "assignmentRequest",
+        ]);
+    });
+
+    test("borrar también elimina sus solicitudes pendientes", async () => {
+        const { prisma, deleted } = userPrisma();
+        const dataSource = new PrismaUserProfileDataSource(prisma);
+
+        const outcome = await dataSource.deleteById(9);
+
+        assert.equal(outcome, "ok");
+        assert.deepEqual(deleted, [
+            "enrollmentRequest",
+            "assignmentRequest",
+        ]);
+    });
+});

@@ -76,6 +76,15 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
             if (Object.keys(data).length > 0) {
                 await tx.trainingProgram.update({ where: { idProgram }, data });
             }
+
+            // Al desactivar un programa, sus solicitudes pendientes de inscripción
+            // dejan de ser válidas y se eliminan.
+            if (changes.active === false) {
+                await tx.enrollmentRequest.deleteMany({
+                    where: { trainingProgramId: idProgram },
+                });
+            }
+
             if (changes.muscleGroupIds !== undefined) {
                 await tx.programCoversGroup.deleteMany({ where: { idProgram } });
                 await tx.programCoversGroup.createMany({
