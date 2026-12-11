@@ -54,7 +54,7 @@ export class MockTrainerDashboardRepository
         },
       ],
       exercises: [
-        { id: 1, name: 'Sentadilla', description: 'Ejercicio de fuerza que consiste en flexionar las rodillas y las caderas para descender el cuerpo y volver a la posición inicial.', types: ['Fuerza'], intensity: 'Bajo', muscleGroups: [{ id: 7, name: 'Cuádriceps' }, { id: 9, name: 'Glúteos' }] },
+        { id: 1, name: 'Sentadilla', description: 'Ejercicio de fuerza que consiste en flexionar las rodillas y las caderas para descender el cuerpo y volver a la posición inicial.' , types: ['Fuerza'], intensity: 'Bajo', muscleGroups: [{ id: 7, name: 'Cuádriceps' }, { id: 9, name: 'Glúteos' }] },
         { id: 2, name: 'Flexiones', description: 'Ejercicio de fuerza que trabaja principalmente el pecho, los hombros y los tríceps utilizando el peso corporal.', types: ['Fuerza'], intensity: 'Medio', muscleGroups: [{ id: 1, name: 'Pecho' }, { id: 5, name: 'Tríceps' }, { id: 3, name: 'Hombros' }] },
         { id: 3, name: 'Plancha', description: "Ejercicio isométrico que fortalece el abdomen y mejora la estabilidad del core.", types: ['Fuerza'], intensity: 'Bajo', muscleGroups: [{ id: 6, name: 'Abdomen' }] },
         { id: 4, name: 'Caminata rápida', description: "Actividad cardiovascular que mejora la resistencia física y favorece la salud del corazón.", types: ['Cardio'], intensity: 'Alto', muscleGroups: [{ id: 7, name: 'Cuádriceps' }, { id: 8, name: 'Isquiotibiales' }] },

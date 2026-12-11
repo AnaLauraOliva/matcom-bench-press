@@ -4,21 +4,15 @@ import type {
   GeneratedRoutine,
   GeneratedRoutineBlock,
 } from '../../domain/entities/GeneratedRoutine'
+import type { RoutineStructureExercise } from '../../domain/entities/Routine'
 import type { Exercise, ExerciseType, IntensityLevel } from '../../domain/entities/Exercise'
 import type { RoutineStructureExercise } from '../../domain/entities/Routine'
 
-const EXERCISE_TYPES: ExerciseType[] = ['Fuerza', 'Cardio', 'Flexibilidad']
-
-const INTENSITY_RANK: Record<IntensityLevel, number> = {
-  Bajo: 0,
-  Medio: 1,
-  Alto: 2,
-}
-
-const STRENGTH_PRESCRIPTION: Record<IntensityLevel, { sets: number; repetitions: number }> = {
-  Bajo: { sets: 3, repetitions: 12 },
-  Medio: { sets: 3, repetitions: 10 },
-  Alto: { sets: 4, repetitions: 8 },
+/** Repeticiones sugeridas por intensidad en el mock. */
+const REPETITIONS: Record<IntensityLevel, number> = {
+  Bajo: 14,
+  Medio: 10,
+  Alto: 6,
 }
 
 const CARDIO_SECONDS: Record<IntensityLevel, number> = {
@@ -34,8 +28,12 @@ const CIRCUIT_ROUNDS: Record<IntensityLevel, number> = {
 }
 
 /**
- * Genera una rutina en memoria respetando proporciones, grupos musculares e intensidad.
- * Funciona tanto si el entrenador marcó ejercicios como si no marcó ninguno.
+ * Genera una rutina en memoria a partir de los parámetros de creación.
+ *
+ * El mock distribuye los ejercicios seleccionados respetando la proporción
+ * de ejercicios por tipo y devuelve la estructura que MongoDB guarda para una
+ * rutina: calentamiento, bloque principal (serie o circuitos anidados) y
+ * descanso, con la misma forma que muestra la sección de Rutinas.
  */
 export class MockGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
@@ -79,10 +77,10 @@ export class MockGenerateRoutine implements GenerateRoutinePort {
     }
 
     for (const type of EXERCISE_TYPES) {
-      while (quotas[type] > 0 && selected.length < targetCount) {
-        const candidate = pickBest(bank, chosenIds, type, request.intensity, targetMuscles, coveredMuscles)
-        if (!candidate) break
-        record(candidate, type)
+      const share = Math.round(count * proportions[type])
+      for (const exercise of request.exercises.filter((item) => item.types.includes(type))) {
+        if (selected.length >= share) break
+        add(exercise)
       }
     }
 
@@ -117,56 +115,98 @@ function deduplicate(items: Exercise[]): Exercise[] {
   return result
 }
 
-function allocateQuotas(total: number, input: Record<ExerciseType, number>): Record<ExerciseType, number> {
-  const sum = EXERCISE_TYPES.reduce((acc, type) => acc + Math.max(0, input[type] ?? 0), 0)
-  const quotas: Record<ExerciseType, number> = { Fuerza: 0, Cardio: 0, Flexibilidad: 0 }
-  if (sum <= 0) {
-    quotas.Fuerza = total
-    return quotas
+  /** Convierte ejercicios a la forma que tienen dentro de un bloque en MongoDB. */
+  private toBlockExercises(exercises: Exercise[]): RoutineStructureExercise[] {
+    return exercises.map((exercise, index) => ({
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      order: index + 1,
+      sets: 3,
+      repetitions: REPETITIONS[exercise.intensity],
+      time: null,
+      intensity: exercise.intensity,
+    }))
   }
 
-  const remainders = EXERCISE_TYPES.map((type) => {
-    const exact = (Math.max(0, input[type] ?? 0) / sum) * total
-    const base = Math.floor(exact)
-    quotas[type] = base
-    return { type, remainder: exact - base }
-  }).sort((a, b) => b.remainder - a.remainder)
+  /**
+   * Arma la estructura con la misma forma que se guarda en MongoDB:
+   * calentamiento, serie o circuito principal y descanso final.
+   *
+   * Con más de dos ejercicios principales, el bloque principal es un circuito
+   * que anida circuitos de dos ejercicios, igual que las rutinas del seed.
+   */
+  private buildBlocks(selected: Exercise[]): GeneratedRoutineBlock[] {
+    const warmup = selected.length > 1 ? selected.slice(0, 1) : []
+    const main = selected.slice(warmup.length)
+    const blocks: GeneratedRoutineBlock[] = []
 
-  let left = total - EXERCISE_TYPES.reduce((acc, t) => acc + quotas[t], 0)
-  for (const item of remainders) {
-    if (left <= 0) break
-    quotas[item.type] += 1
-    left -= 1
-  }
-  return quotas
-}
-
-function pickBest(
-  pool: Exercise[],
-  chosenIds: Set<number>,
-  requiredType: ExerciseType | null,
-  targetIntensity: IntensityLevel,
-  targetMuscles: Set<number>,
-  coveredMuscles: Map<number, number>,
-): Exercise | null {
-  let best: Exercise | null = null
-  let bestScore = -Infinity
-
-  for (const candidate of pool) {
-    if (chosenIds.has(candidate.id)) continue
-    if (requiredType && !candidate.types.includes(requiredType)) continue
-
-    const dist = Math.abs(INTENSITY_RANK[candidate.intensity] - INTENSITY_RANK[targetIntensity])
-    const intensityScore = dist === 0 ? 30 : dist === 1 ? 15 : 0
-    let muscleScore = 0
-    for (const group of candidate.muscleGroups) {
-      if (targetMuscles.size > 0 && !targetMuscles.has(group.id)) continue
-      muscleScore += (coveredMuscles.get(group.id) ?? 0) === 0 ? 20 : 5
+    if (warmup.length > 0) {
+      blocks.push({
+        type: 'Calentamiento',
+        order: 1,
+        duration: 5,
+        repetitions: null,
+        rest: null,
+        exercises: warmup.map((exercise) => ({
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          order: 1,
+          sets: null,
+          repetitions: null,
+          time: 5,
+          intensity: 'Bajo',
+        })),
+        blocks: [],
+      })
     }
-    const score = intensityScore + muscleScore + (candidate.types.length === 1 ? 3 : 0)
-    if (score > bestScore || (score === bestScore && best !== null && candidate.id < best.id)) {
-      bestScore = score
-      best = candidate
+
+    if (main.length > 0) {
+      const mainOrder = blocks.length + 1
+
+      if (main.length <= 2) {
+        blocks.push({
+          type: 'Serie',
+          order: mainOrder,
+          duration: null,
+          repetitions: null,
+          rest: 1,
+          exercises: this.toBlockExercises(main),
+          blocks: [],
+        })
+      } else {
+        const nested: GeneratedRoutineBlock[] = []
+        for (let index = 0; index < main.length; index += 2) {
+          nested.push({
+            type: 'Circuito',
+            order: nested.length + 1,
+            duration: null,
+            repetitions: 3,
+            rest: 1,
+            exercises: this.toBlockExercises(main.slice(index, index + 2)),
+            blocks: [],
+          })
+        }
+
+        blocks.push({
+          type: 'Circuito',
+          order: mainOrder,
+          duration: null,
+          repetitions: 3,
+          rest: null,
+          exercises: [],
+          blocks: nested,
+        })
+      }
+
+      blocks.push({
+        type: 'Descanso',
+        order: blocks.length + 1,
+        duration: 3,
+        repetitions: null,
+        rest: null,
+        exercises: [],
+        blocks: [],
+      })
     }
   }
   return best
@@ -186,26 +226,7 @@ function buildBlocks(
   const warmup = selected.filter((s) => warmupIds.has(s.exercise.id))
   const main = selected.filter((s) => !warmupIds.has(s.exercise.id))
 
-  const blocks: GeneratedRoutineBlock[] = []
-
-  if (warmup.length > 0) {
-    blocks.push({
-      type: 'Calentamiento',
-      order: blocks.length + 1,
-      duration: warmup.length * 5,
-      repetitions: null,
-      rest: null,
-      exercises: warmup.map((s, idx): RoutineStructureExercise => ({
-        exerciseId: s.exercise.id,
-        exerciseName: s.exercise.name,
-        order: idx + 1,
-        sets: s.assignedType === 'Fuerza' || s.assignedType === 'Flexibilidad' ? 2 : null,
-        repetitions: s.assignedType === 'Fuerza' ? 10 : null,
-        time: s.assignedType === 'Cardio' ? 60 : s.assignedType === 'Flexibilidad' ? 30 : null,
-        intensity: s.exercise.intensity,
-      })),
-      blocks: [],
-    })
+    return blocks
   }
 
   const strength = main.filter((s) => s.assignedType === 'Fuerza')

@@ -1,0 +1,138 @@
+import type { RoutineAssignmentRepository } from '../../application/ports/RoutineAssignmentRepository'
+import type {
+  ClientProgramEnrollment,
+  PendingClientAssignment,
+} from '../../domain/entities/ClientAssignment'
+
+/**
+ * Inscripciones de demostración a los programas que atiende el entrenador.
+ *
+ * Las que esperan una nueva rutina alimentan la lista de espera, tengan o no
+ * rutinas asignadas; el resto ya no espera ninguna.
+ */
+const ENROLLMENTS: ClientProgramEnrollment[] = [
+  {
+    clientId: 9,
+    clientName: 'Ana Pérez',
+    locationName: 'Sede Centro',
+    programId: 1,
+    programName: 'Hipertrofia inicial',
+    enrollmentDate: '2026-10-01T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 11,
+    clientName: 'Luis Martín',
+    locationName: 'Sede Norte',
+    programId: 1,
+    programName: 'Hipertrofia inicial',
+    enrollmentDate: '2026-10-03T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 10,
+    clientName: 'Marta Ruiz',
+    locationName: 'Sede Centro',
+    programId: 2,
+    programName: 'Resistencia general',
+    enrollmentDate: '2026-10-05T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 12,
+    clientName: 'Diego Fernández',
+    locationName: 'Sede Sur',
+    programId: 2,
+    programName: 'Resistencia general',
+    enrollmentDate: '2026-10-08T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 13,
+    clientName: 'Carmen López',
+    locationName: 'Sede Norte',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    enrollmentDate: '2026-10-12T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 14,
+    clientName: 'Javier Torres',
+    locationName: 'Sede Sur',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    enrollmentDate: '2026-10-15T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 15,
+    clientName: 'Sofía Herrera',
+    locationName: 'Sede Centro',
+    programId: 1,
+    programName: 'Hipertrofia inicial',
+    enrollmentDate: '2026-09-20T00:00:00.000Z',
+    state: 'Completado',
+    routineIds: [7, 1],
+    awaitingNewRoutine: false,
+  },
+  {
+    clientId: 16,
+    clientName: 'Pablo Navarro',
+    locationName: 'Sede Norte',
+    programId: 2,
+    programName: 'Resistencia general',
+    enrollmentDate: '2026-09-28T00:00:00.000Z',
+    state: 'Activo',
+    routineIds: [8],
+    awaitingNewRoutine: true,
+  },
+  {
+    clientId: 17,
+    clientName: 'Elena Castro',
+    locationName: 'Sede Sur',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    enrollmentDate: '2026-09-15T00:00:00.000Z',
+    state: 'Inactivo',
+    routineIds: [9],
+    awaitingNewRoutine: false,
+  },
+]
+
+/** Proporciona inscripciones y asignaciones pendientes de demostración sin backend. */
+export class MockRoutineAssignmentRepository implements RoutineAssignmentRepository {
+  async getPending(): Promise<PendingClientAssignment[]> {
+    return ENROLLMENTS.filter((enrollment) => enrollment.awaitingNewRoutine).map(
+      ({ clientId, clientName, locationName, programId, programName, enrollmentDate }) => ({
+        clientId,
+        clientName,
+        locationName,
+        programId,
+        programName,
+        enrollmentDate,
+      }),
+    )
+  }
+
+  async getEnrollments(): Promise<ClientProgramEnrollment[]> {
+    return ENROLLMENTS
+  }
+
+  /**
+   * shortcut: el mock no guarda asignaciones; la UI elimina la fila en memoria.
+   */
+  async assign(): Promise<void> {}
+}

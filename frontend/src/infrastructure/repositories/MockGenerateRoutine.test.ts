@@ -1,77 +1,80 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Exercise } from '../../domain/entities/Exercise'
-import type { TrainingProgram } from '../../domain/entities/TrainerDashboard'
+import type { GenerateRoutineRequest } from '../../domain/entities/GeneratedRoutine'
 import { MockGenerateRoutine } from './MockGenerateRoutine'
 
-const programs: TrainingProgram[] = [
-  { id: 1, name: 'Hipertrofia inicial', active: true, objetive: 'Fuerza', desciption: '' },
-]
+function exercise(id: number, name: string, intensity: Exercise['intensity'] = 'Medio'): Exercise {
+  return { id, name, description: '', types: ['Fuerza'], intensity, muscleGroups: [] }
+}
 
-const bankExercises: Exercise[] = [
-  { id: 1, name: 'Press de banca', description: '', types: ['Fuerza'], intensity: 'Alto', muscleGroups: [{ id: 1, name: 'Pecho' }] },
-  { id: 2, name: 'Sentadilla', description: '', types: ['Fuerza'], intensity: 'Alto', muscleGroups: [{ id: 7, name: 'Cuádriceps' }] },
-  { id: 3, name: 'Remo con mancuerna', description: '', types: ['Fuerza'], intensity: 'Medio', muscleGroups: [{ id: 2, name: 'Espalda' }] },
-  { id: 4, name: 'Caminata rápida', description: '', types: ['Cardio'], intensity: 'Bajo', muscleGroups: [{ id: 7, name: 'Cuádriceps' }] },
-  { id: 5, name: 'Estiramiento pectoral', description: '', types: ['Flexibilidad'], intensity: 'Bajo', muscleGroups: [{ id: 1, name: 'Pecho' }] },
-]
+function request(exercises: Exercise[]): GenerateRoutineRequest {
+  return {
+    programs: [{ id: 1, name: 'Acondicionamiento físico', active: true, objetive: '', desciption: '' }],
+    exercises,
+    exerciseCount: exercises.length,
+    muscleGroupIds: [],
+    typeProportions: { Fuerza: 100, Cardio: 0, Flexibilidad: 0 },
+    intensity: 'Medio',
+    name: 'Rutina de prueba',
+  }
+}
 
 describe('MockGenerateRoutine', () => {
-  it('genera automáticamente desde availableExercises cuando no hay ejercicios seleccionados', async () => {
-    const generator = new MockGenerateRoutine()
+  it('genera la estructura de MongoDB con circuito anidado y descanso', async () => {
+    const exercises = [
+      exercise(1, 'Sentadilla', 'Alto'),
+      exercise(2, 'Flexiones', 'Medio'),
+      exercise(3, 'Plancha', 'Bajo'),
+      exercise(4, 'Caminata rápida', 'Medio'),
+    ]
 
-    const routine = await generator.generate({
-      programs,
-      exercises: [],
-      availableExercises: bankExercises,
-      exerciseCount: 4,
-      muscleGroupIds: [1, 2],
-      typeProportions: { Fuerza: 50, Cardio: 25, Flexibilidad: 25 },
-      intensity: 'Alto',
-      name: '',
+    const routine = await new MockGenerateRoutine().generate(request(exercises))
+
+    expect(routine.blocks.map((block) => block.type)).toEqual([
+      'Calentamiento',
+      'Circuito',
+      'Descanso',
+    ])
+
+    const [warmup, main, rest] = routine.blocks
+
+    expect(warmup.duration).toBe(5)
+    expect(warmup.exercises[0]).toMatchObject({
+      exerciseId: 1,
+      exerciseName: 'Sentadilla',
+      order: 1,
+      sets: null,
+      time: 5,
+      intensity: 'Bajo',
     })
 
-    expect(routine.name).toBe('Rutina · Hipertrofia inicial')
-    expect(routine.exercises).toHaveLength(4)
-    expect(routine.blocks[0]?.type).toBe('Calentamiento')
-    const allBlockExercises = routine.blocks.flatMap((block) => block.exercises)
-    expect(allBlockExercises).toHaveLength(4)
-  })
-
-  it('conserva la intensidad propia de cada ejercicio dentro de los bloques', async () => {
-    const generator = new MockGenerateRoutine()
-
-    const routine = await generator.generate({
-      programs,
-      exercises: [bankExercises[0], bankExercises[3]],
-      availableExercises: bankExercises,
-      exerciseCount: 2,
-      muscleGroupIds: [],
-      typeProportions: { Fuerza: 50, Cardio: 50, Flexibilidad: 0 },
+    expect(main.repetitions).toBe(3)
+    expect(main.exercises).toEqual([])
+    expect(main.blocks).toHaveLength(2)
+    expect(main.blocks[0].exercises[0]).toMatchObject({
+      exerciseId: 2,
+      sets: 3,
+      repetitions: 10,
       intensity: 'Medio',
-      name: 'Mixta',
     })
+    expect(main.blocks[1].exercises).toHaveLength(1)
 
-    const press = routine.blocks
-      .flatMap((block) => block.exercises)
-      .find((entry) => entry.exerciseId === 1)
-    expect(press?.intensity).toBe('Alto')
+    expect(rest).toMatchObject({ duration: 3, exercises: [], blocks: [] })
   })
 
-  it('rechaza generar si hay más ejercicios seleccionados que exerciseCount', async () => {
-    const generator = new MockGenerateRoutine()
+  it('usa un bloque de serie cuando solo quedan dos ejercicios principales', async () => {
+    const routine = await new MockGenerateRoutine().generate(
+      request([exercise(1, 'Sentadilla'), exercise(2, 'Flexiones'), exercise(3, 'Plancha')]),
+    )
 
-    await expect(
-      generator.generate({
-        programs,
-        exercises: [bankExercises[0], bankExercises[1], bankExercises[2]],
-        availableExercises: bankExercises,
-        exerciseCount: 2,
-        muscleGroupIds: [],
-        typeProportions: { Fuerza: 50, Cardio: 30, Flexibilidad: 20 },
-        intensity: 'Medio',
-        name: '',
-      }),
-    ).rejects.toThrow(/no puede ser menor/i)
+    // Un ejercicio calienta y los otros dos forman la serie principal.
+    expect(routine.blocks.map((block) => block.type)).toEqual([
+      'Calentamiento',
+      'Serie',
+      'Descanso',
+    ])
+    expect(routine.blocks[1].exercises).toHaveLength(2)
+    expect(routine.blocks[1].rest).toBe(1)
   })
 })

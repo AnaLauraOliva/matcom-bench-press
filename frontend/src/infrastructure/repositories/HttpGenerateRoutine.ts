@@ -6,12 +6,29 @@ import type {
 } from '../../domain/entities/GeneratedRoutine'
 import {
   intensityToApi,
+  mapExercise,
   mapStructureBlocks,
-  type ApiRoutineDetail,
+  type ApiExercise,
+  type ApiStructureBlock,
 } from './httpMappers'
 
+/** Rutina generada como la devuelve el API de backend. */
+type ApiGeneratedRoutine = {
+  name: string
+  program: string
+  exercises: ApiExercise[]
+  blocks: ApiStructureBlock[]
+}
+
 /**
- * Adaptador HTTP para la generación automática de rutinas (`POST /api/routines`).
+ * Adaptador HTTP de la generación de rutinas.
+ *
+ * Contrato esperado del backend: POST /routines recibe
+ * { programIds, exercises: [{idExercise, intensity}], exerciseCount,
+ *   muscleGroupIds, typeProportions: {FUERZA, CARDIO, FLEXIBILIDAD}, intensity }
+ * y devuelve { routine: { name, program, exercises: ApiExercise[],
+ *   blocks: ApiStructureBlock[] } }, con los bloques en la misma forma que
+ * guarda MongoDB (GET /routines/:id?blocks=true).
  */
 export class HttpGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
@@ -35,11 +52,9 @@ export class HttpGenerateRoutine implements GenerateRoutinePort {
     const { routine } = response.data
 
     return {
-      id: routine.id,
-      name: routine.name,
-      program: routine.programNames.join(', '),
-      exercises: request.exercises,
-      blocks: mapStructureBlocks(routine.blocks ?? []),
+      ...routine,
+      exercises: routine.exercises.map((exercise) => mapExercise(exercise)),
+      blocks: mapStructureBlocks(routine.blocks),
     }
   }
 }

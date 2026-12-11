@@ -1,4 +1,3 @@
-
 import { Search } from 'lucide-react'
 
 type SearchFieldProps = {

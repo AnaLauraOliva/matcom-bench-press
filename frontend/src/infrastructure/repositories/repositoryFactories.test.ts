@@ -4,6 +4,8 @@ import { createAuthRepository } from './authRepositoryFactory'
 import { createLocationRepository } from './locationRepositoryFactory'
 import { createExerciseRepository } from './exerciseRepositoryFactory'
 import { createGenerateRoutinePort } from './generateRoutineFactory'
+import { createProgramRepository } from './programRepositoryFactory'
+import { createRoutineRepository } from './routineRepositoryFactory'
 
 import { HttpAuthRepository } from './HttpAuthRepository'
 import { MockAuthRepository } from './MockAuthRepository'
@@ -13,6 +15,10 @@ import { HttpExerciseRepository } from './HttpExerciseRepository'
 import { MockExerciseRepository } from './MockExerciseRepository'
 import { HttpGenerateRoutine } from './HttpGenerateRoutine'
 import { MockGenerateRoutine } from './MockGenerateRoutine'
+import { HttpProgramRepository } from './HttpProgramRepository'
+import { MockProgramRepository } from './MockProgramRepository'
+import { HttpRoutineRepository } from './HttpRoutineRepository'
+import { MockRoutineRepository } from './MockRoutineRepository'
 
 // `stubEnv` modifica `import.meta.env` durante la prueba; se restaura aquí.
 afterEach(() => {
@@ -39,6 +45,18 @@ describe.each([
     createGenerateRoutinePort,
     MockGenerateRoutine,
     HttpGenerateRoutine,
+  ],
+  [
+    'programs',
+    createProgramRepository,
+    MockProgramRepository,
+    HttpProgramRepository,
+  ],
+  [
+    'routines',
+    createRoutineRepository,
+    MockRoutineRepository,
+    HttpRoutineRepository,
   ],
 ] as const)(
   'factory de %s',

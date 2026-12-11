@@ -3,7 +3,8 @@ import type { GeneratedRoutine } from '../../../domain/entities/GeneratedRoutine
 import RoutineBlocks from './RoutineBlocks'
 
 /**
- * Muestra la rutina generada dividida por sus bloques estructurales.
+ * Muestra la rutina generada con la misma estructura de bloques que la
+ * sección de Rutinas.
  */
 function GeneratedRoutinePanel({ routine }: { routine: GeneratedRoutine }) {
   return (

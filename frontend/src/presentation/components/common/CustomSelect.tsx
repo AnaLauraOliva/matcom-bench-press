@@ -15,6 +15,8 @@ type CustomSelectProps = {
   placeholder: string
   onChange: (value: string) => void
   disabled?: boolean
+  /** Nombre accesible del selector cuando no hay una etiqueta visible. */
+  ariaLabel?: string
 }
 
 /**
@@ -29,6 +31,7 @@ function CustomSelect({
   placeholder,
   onChange,
   disabled = false,
+  ariaLabel,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -118,6 +121,7 @@ function CustomSelect({
         className={`custom-select-trigger ${isOpen ? 'is-open' : ''}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => {
           if (disabled || options.length === 0) return
@@ -157,7 +161,7 @@ function CustomSelect({
       </button>
 
       {isOpen && (
-        <div className="custom-select-menu" role="listbox">
+        <div className="custom-select-menu scroll-area" role="listbox">
           {options.map((option, index) => (
             <div
               key={option.value}

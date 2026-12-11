@@ -2,10 +2,10 @@ import type { TrainingProgram } from './TrainerDashboard'
 import type { Exercise, ExerciseType, IntensityLevel } from './Exercise'
 import type { RoutineStructureBlock } from './Routine'
 
-/** Bloque estructural de una rutina generada. */
+/** Bloque generado con la misma forma que se guarda en MongoDB. */
 export type GeneratedRoutineBlock = RoutineStructureBlock
 
-/** Rutina generada, lista para mostrar en la vista de previsualización. */
+/** Rutina generada, lista para mostrar o conectar al backend. */
 export type GeneratedRoutine = {
   id?: number
   name: string

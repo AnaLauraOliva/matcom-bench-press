@@ -1,7 +1,7 @@
 /** Tipos admitidos para clasificar un ejercicio en el banco. */
 export type ExerciseType = 'Fuerza' | 'Cardio' | 'Flexibilidad'
 
-/** Nivel de intensidad asignado al ejercicio. */
+/** Nivel de intensidad del ejercicio. */
 export type IntensityLevel = 'Bajo' | 'Medio' | 'Alto'
 
 /** Intensidades disponibles para ejercicios. */
@@ -18,6 +18,7 @@ export type Exercise = {
   id: number
   name: string
   description: string
+  /** El backend admite uno o varios tipos por ejercicio. */
   types: ExerciseType[]
   intensity: IntensityLevel
   muscleGroups: MuscleGroup[]
