@@ -25,7 +25,11 @@ import type {
 } from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
-import type { RoutineSummary, RoutineValidationInput } from '../../domain/entities/Routine'
+import {
+  pendingRoutinesToValidate,
+  type RoutineSummary,
+  type RoutineValidationInput,
+} from '../../domain/entities/Routine'
 import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
@@ -81,41 +85,18 @@ function TrainerPage() {
   const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
 
-  const pendingRoutines = routines.filter(
-    (routine) =>
-      routine.validationStatus === 'Pendiente' && !decidedRoutineIds.includes(routine.id),
-  )
+  const pendingRoutines = pendingRoutinesToValidate(routines, programs, decidedRoutineIds)
+
+  const generablePrograms = programs.filter((program) => program.canGenerate)
 
   useEffect(() => {
     let isMounted = true
-    const useMock = import.meta.env.VITE_USE_MOCK === 'true'
-    const programsPromise: Promise<TrainingProgram[] | null> = useMock
-      ? Promise.resolve(null)
-      : apiClient
-          .get<{
-            programs: {
-              programId: number
-              name: string
-              active: boolean
-              objective: string
-              description: string
-            }[]
-          }>('/programs', { params: { canGenerate: 'true', active: 'true', limit: 100 } })
-          .then((response) =>
-            response.data.programs.map((program) => ({
-              id: program.programId,
-              name: program.name,
-              active: program.active,
-              objetive: program.objective,
-              desciption: program.description,
-            })),
-          )
 
     Promise.all([
       getTrainerDashboard.execute(),
       getExercises.execute(),
       getMuscleGroups.execute(),
-      getPrograms.execute(),
+      getPrograms.execute(session?.user.idUser),
       getRoutines.execute(),
       getPendingClientAssignments.execute(),
       getClientEnrollments.execute(),
@@ -124,7 +105,6 @@ function TrainerPage() {
         if (!isMounted) return
         setDashboard({
           ...data,
-          programs: realPrograms ?? data.programs,
           exercises,
           summary: { ...data.summary, registeredExercises: exercises.length },
         })
@@ -145,7 +125,7 @@ function TrainerPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [session?.user.idUser])
 
   const pageTitles: Record<TrainerSection, { title: string; description: string }> = {
     overview: {
@@ -292,7 +272,7 @@ function TrainerPage() {
 
             {(section == "overview" || section == "reports" || section == "clients") && <WorkInProgressNotice />}
             
-            {(section == "generate" || section == "programs" || section == "review") && <BackendIntegrationNotice /> }
+            {(section == "generate" || section == "review") && <BackendIntegrationNotice /> }
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -348,7 +328,7 @@ function TrainerPage() {
 
                 {section === 'generate' && (
                   <GenerateSection
-                    programs={dashboard.programs}
+                    programs={generablePrograms}
                     exercises={dashboard.exercises}
                     muscleGroups={muscleGroups}
                   />

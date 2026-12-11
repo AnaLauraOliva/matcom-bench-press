@@ -51,10 +51,22 @@ export type ApiProgram = {
   description: string
   routineCount: number
   enrolledClientsCount: number
+  attends: boolean
+}
+
+/** Programa de un entrenador con sus permisos, según GET /trainers/:id/programs. */
+export type ApiTrainerProgram = {
+  programId: number
   permissions: {
     canGenerate: boolean
     canValidate: boolean
   }
+}
+
+/** Respuesta de GET /trainers/:id/programs. */
+export type ApiTrainerPrograms = {
+  trainerId: number
+  programs: ApiTrainerProgram[]
 }
 
 /** Página de programas devuelta por GET /programs. */
@@ -196,7 +208,10 @@ export function mapRoutineStructure(routine: ApiRoutineDetail): RoutineStructure
 }
 
 /** Convierte un programa del API a la entidad del dominio. */
-export function mapProgram(program: ApiProgram): TrainingProgramSummary {
+export function mapProgram(
+  program: ApiProgram,
+  permissions?: ApiTrainerProgram['permissions'],
+): TrainingProgramSummary {
   return {
     id: program.programId,
     name: program.name,
@@ -205,10 +220,8 @@ export function mapProgram(program: ApiProgram): TrainingProgramSummary {
     description: program.description,
     enrolledClientsCount: program.enrolledClientsCount,
     routineCount: program.routineCount,
-    permissions: {
-      canGenerate: program.permissions.canGenerate,
-      canValidate: program.permissions.canValidate,
-    },
+    canGenerate: permissions?.canGenerate ?? false,
+    canValidate: permissions?.canValidate ?? false,
   }
 }
 
@@ -232,29 +245,4 @@ export function mapExercise(exercise: ApiExercise, groups: MuscleGroup[] = []): 
       return group ? [group] : []
     }),
   }
-}
-
-function mapStructureBlock(block: ApiStructureBlock): RoutineStructureBlock {
-  return {
-    type: block.type,
-    order: block.order,
-    duration: block.duration,
-    repetitions: block.repetitions,
-    rest: block.rest,
-    exercises: block.exercises.map((exercise) => ({
-      exerciseId: exercise.exerciseId,
-      exerciseName: exercise.exerciseName,
-      order: exercise.order,
-      sets: exercise.sets,
-      repetitions: exercise.repetitions,
-      time: exercise.time,
-      intensity: exercise.intensity,
-    })),
-    blocks: block.blocks.map(mapStructureBlock),
-  }
-}
-
-/** Convierte una lista de bloques estructurales del API al dominio. */
-export function mapStructureBlocks(blocks: ApiStructureBlock[]): RoutineStructureBlock[] {
-  return blocks.map(mapStructureBlock)
 }

@@ -1,3 +1,5 @@
+import type { TrainingProgramSummary } from './TrainingProgram'
+
 /** Estado de validación de una rutina, tal como lo expone el backend. */
 export type RoutineValidationStatus = 'Pendiente' | 'Aprobada' | 'Rechazada'
 
@@ -87,6 +89,30 @@ export function approvedRoutinesForProgram(
   return routines.filter(
     (routine) =>
       routine.validationStatus === 'Aprobada' && routine.programNames.includes(programName),
+  )
+}
+
+/**
+ * Rutinas pendientes que el entrenador puede validar.
+ *
+ * Se incluye una rutina si alguno de sus programas tiene `canValidate`. Las
+ * rutinas ya decididas en esta sesión se excluyen.
+ */
+export function pendingRoutinesToValidate(
+  routines: readonly RoutineSummary[],
+  programs: readonly TrainingProgramSummary[],
+  decidedRoutineIds: readonly number[] = [],
+): RoutineSummary[] {
+  // shortcut: se compara por nombre porque RoutineSummary solo expone programNames; pasar a ids si el backend los añade.
+  const validatablePrograms = new Set(
+    programs.filter((program) => program.canValidate).map((program) => program.name),
+  )
+
+  return routines.filter(
+    (routine) =>
+      routine.validationStatus === 'Pendiente' &&
+      !decidedRoutineIds.includes(routine.id) &&
+      routine.programNames.some((name) => validatablePrograms.has(name)),
   )
 }
 

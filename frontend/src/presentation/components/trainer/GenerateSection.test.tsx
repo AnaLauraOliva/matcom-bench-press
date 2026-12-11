@@ -1,84 +1,100 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import type { Exercise, MuscleGroup } from '../../../domain/entities/Exercise'
-import type { TrainingProgram } from '../../../domain/entities/TrainerDashboard'
+import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
+import GenerateSection from './GenerateSection'
 
-afterEach(() => {
-  cleanup()
-  vi.unstubAllEnvs()
-  vi.resetModules()
-})
+afterEach(cleanup)
 
-const programs: TrainingProgram[] = [
-  { id: 1, name: 'Hipertrofia inicial', active: true, objetive: 'Fuerza', desciption: '' },
+const programs: TrainingProgramSummary[] = [
+  {
+    id: 1,
+    name: 'Hipertrofia inicial',
+    active: true,
+    objective: '',
+    description: '',
+    enrolledClientsCount: 0,
+    routineCount: 0,
+    canGenerate: true,
+    canValidate: true,
+  },
+  {
+    id: 2,
+    name: 'Resistencia general',
+    active: true,
+    objective: '',
+    description: '',
+    enrolledClientsCount: 0,
+    routineCount: 0,
+    canGenerate: true,
+    canValidate: true,
+  },
+  {
+    id: 3,
+    name: 'Movilidad y Bienestar',
+    active: true,
+    objective: '',
+    description: '',
+    enrolledClientsCount: 0,
+    routineCount: 0,
+    canGenerate: true,
+    canValidate: true,
+  },
 ]
 
-const muscleGroups: MuscleGroup[] = [
-  { id: 1, name: 'Pecho' },
-  { id: 7, name: 'Cuádriceps' },
-]
+const muscleGroups: MuscleGroup[] = [{ id: 1, name: 'Pecho' }]
 
 const exercises: Exercise[] = [
-  { id: 1, name: 'Press de banca', description: '', types: ['Fuerza'], intensity: 'Alto', muscleGroups: [muscleGroups[0]] },
-  { id: 2, name: 'Caminata rápida', description: '', types: ['Cardio'], intensity: 'Bajo', muscleGroups: [muscleGroups[1]] },
-  { id: 3, name: 'Estiramiento pectoral', description: '', types: ['Flexibilidad'], intensity: 'Bajo', muscleGroups: [muscleGroups[0]] },
+  {
+    id: 1,
+    name: 'Press de banca',
+    description: '',
+    types: ['Fuerza'],
+    intensity: 'Alto',
+    muscleGroups: [muscleGroups[0]],
+  },
 ]
 
+function renderSection() {
+  render(<GenerateSection programs={programs} exercises={exercises} muscleGroups={muscleGroups} />)
+}
+
 describe('GenerateSection', () => {
-  it('permite generar una rutina seleccionando solo programa, sin marcar ejercicios', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'true')
-    const { default: GenerateSection } = await import('./GenerateSection')
+  it('muestra los programas recibidos y filtra por nombre', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar programas' }))
 
-    render(
-      <GenerateSection
-        programs={programs}
-        exercises={exercises}
-        muscleGroups={muscleGroups}
-      />,
-    )
+    expect(screen.getByRole('checkbox', { name: 'Hipertrofia inicial' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Resistencia general' })).toBeInTheDocument()
 
-    const generateButton = screen.getByRole('button', { name: 'Generar rutina' })
-    expect(generateButton).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Buscar programa'), { target: { value: 'movilidad' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hipertrofia inicial' }))
-    expect(generateButton).toBeEnabled()
-
-    // Cada ejercicio muestra su intensidad propia como etiqueta, no como selector editable.
-    expect(screen.getByText('Alto')).toBeInTheDocument()
-
-    fireEvent.click(generateButton)
-
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Rutina · Hipertrofia inicial')
-    })
-    expect(screen.getByRole('status')).toHaveTextContent('Calentamiento')
+    expect(screen.getByRole('checkbox', { name: 'Movilidad y Bienestar' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Hipertrofia inicial' })).not.toBeInTheDocument()
   })
 
-  it('deshabilita el botón y avisa si los ejercicios seleccionados superan exerciseCount', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'true')
-    const { default: GenerateSection } = await import('./GenerateSection')
+  it('selecciona varios programas y los muestra como chips', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar programas' }))
 
-    render(
-      <GenerateSection
-        programs={programs}
-        exercises={exercises}
-        muscleGroups={muscleGroups}
-      />,
-    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hipertrofia inicial' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Resistencia general' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hipertrofia inicial' }))
-    const countInput = screen.getByLabelText(/Cantidad de ejercicios/i)
-    fireEvent.change(countInput, { target: { value: '2' } })
+    expect(screen.getByRole('button', { name: '2 programas seleccionados' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar Hipertrofia inicial' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar Resistencia general' })).toBeInTheDocument()
+  })
 
-    const checkboxes = screen.getAllByRole('checkbox')
-    // Hay 2 checkboxes de grupos musculares + 3 checkboxes de ejercicios; tomamos los 3 últimos.
-    for (const checkbox of checkboxes.slice(-3)) {
-      fireEvent.click(checkbox)
-    }
+  it('cierra el panel al tocar fuera y conserva la selección', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar programas' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hipertrofia inicial' }))
 
-    const generateButton = screen.getByRole('button', { name: 'Generar rutina' })
-    expect(generateButton).toBeDisabled()
-    expect(screen.getByRole('alert')).toHaveTextContent(/3 ejercicios obligatorios.*2/i)
+    fireEvent.pointerDown(document.body)
+
+    expect(screen.queryByLabelText('Buscar programa')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1 programa seleccionado' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar Hipertrofia inicial' })).toBeInTheDocument()
   })
 })

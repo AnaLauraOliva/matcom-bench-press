@@ -22,11 +22,6 @@ export class MockTrainerDashboardRepository
         createdRoutines: 12,
         registeredExercises: 36,
       },
-      programs: [
-        { id: 1, name: 'Acondicionamiento físico', active: true, objetive: 'Mejorar la capacidad aeróbica', desciption: '' },
-        { id: 2, name: 'Bienestar integral', active: true, objetive: 'Salud general y movilidad', desciption: '' },
-        { id: 3, name: 'Preparación deportiva', active: true, objetive: 'Preparación específica para el rendimiento', desciption: '' },
-      ],
       recentRoutines: [
         {
           id: 1,
