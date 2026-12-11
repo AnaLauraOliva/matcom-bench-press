@@ -14,7 +14,7 @@ export const listProgramsQuerySchema = z.object({
     active: booleanQuery.optional(),
     canGenerate: booleanQuery.optional(),
     canValidate: booleanQuery.optional(),
-    page: z.coerce
+     page: z.coerce
         .number()
         .int()
         .min(1)
@@ -67,7 +67,7 @@ export const programRoutinesQuerySchema = z
         validationDateTo: isoDateEnd.optional(),
         sortBy: z.enum(ROUTINE_SORT_FIELDS).optional(),
         sortOrder: z.enum(["asc", "desc"]).optional(),
-        page: z.coerce
+         page: z.coerce
             .number()
             .int()
             .min(1)
@@ -145,3 +145,59 @@ export const programRoutinesQuerySchema = z
             }
         }
     });
+
+
+// ═══════════════ Gestión de programas (alta, edición, permisos, inscripciones) ═══════════════
+
+export const ENROLLMENT_STATES = ["Activo", "Inactivo", "Completado"] as const;
+
+const programText = {
+    name: z.string().trim().min(1).max(100),
+    objective: z.string().trim().min(1).max(255),
+    description: z.string().trim().min(1).max(1000),
+};
+
+// Un programa debe cubrir al menos un grupo muscular y sin repetidos
+const muscleGroupIdsSchema = z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, {
+        message: "muscleGroupIds no puede contener ids repetidos",
+    });
+
+export const createProgramBodySchema = z.object({
+    ...programText,
+    muscleGroupIds: muscleGroupIdsSchema,
+});
+
+export const updateProgramBodySchema = z
+    .object({
+        name: programText.name.optional(),
+        objective: programText.objective.optional(),
+        description: programText.description.optional(),
+        active: z.boolean().optional(),
+        muscleGroupIds: muscleGroupIdsSchema.optional(),
+    })
+    .refine((data) => Object.values(data).some((v) => v !== undefined), {
+        message: "Debe indicarse al menos un campo a modificar",
+    });
+
+export const programTrainerParamsSchema = z.object({
+    id: z.coerce.number().int().positive(),
+    trainerId: z.coerce.number().int().positive(),
+});
+
+export const trainerPermissionsBodySchema = z.object({
+    canGenerate: z.boolean(),
+    canValidate: z.boolean(),
+});
+
+export const programClientParamsSchema = z.object({
+    id: z.coerce.number().int().positive(),
+    clientId: z.coerce.number().int().positive(),
+});
+
+export const enrollClientBodySchema = z.object({
+    state: z.enum(ENROLLMENT_STATES).default("Activo"),
+});

@@ -349,9 +349,9 @@ async function seedValidateRoutinePermissions(){
     if(await prisma.validateRoutinePermission.count()>0) return;
     await prisma.validateRoutinePermission.createMany({
         data:[
-            {idHeadTrainer:6, idProgram:1},
-            {idHeadTrainer:6, idProgram:2},
-            {idHeadTrainer:6, idProgram:3},
+            {idTrainer:6, idProgram:1},
+            {idTrainer:6, idProgram:2},
+            {idTrainer:6, idProgram:3},
         ],
         skipDuplicates:true,
     });

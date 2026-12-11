@@ -32,7 +32,7 @@ type ApiGeneratedRoutine = {
  */
 export class HttpGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
-    const response = await apiClient.post<{ routine: ApiGeneratedRoutine }>('/routines', {
+    const response = await apiClient.post<{ routine: ApiRoutineDetail }>('/routines', {
       programIds: request.programs.map((program) => program.id),
       exercises: request.exercises.map((exercise) => ({
         idExercise: exercise.id,

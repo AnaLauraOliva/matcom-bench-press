@@ -233,3 +233,28 @@ export function mapExercise(exercise: ApiExercise, groups: MuscleGroup[] = []): 
     }),
   }
 }
+
+function mapStructureBlock(block: ApiStructureBlock): RoutineStructureBlock {
+  return {
+    type: block.type,
+    order: block.order,
+    duration: block.duration,
+    repetitions: block.repetitions,
+    rest: block.rest,
+    exercises: block.exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      exerciseName: exercise.exerciseName,
+      order: exercise.order,
+      sets: exercise.sets,
+      repetitions: exercise.repetitions,
+      time: exercise.time,
+      intensity: exercise.intensity,
+    })),
+    blocks: block.blocks.map(mapStructureBlock),
+  }
+}
+
+/** Convierte una lista de bloques estructurales del API al dominio. */
+export function mapStructureBlocks(blocks: ApiStructureBlock[]): RoutineStructureBlock[] {
+  return blocks.map(mapStructureBlock)
+}

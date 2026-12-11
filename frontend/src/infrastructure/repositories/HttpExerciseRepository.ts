@@ -12,7 +12,7 @@ import {
   type ApiExercise,
   type ApiExercisePage,
   type ApiMuscleGroup,
-  typeToApi
+  typeToApi,
 } from './httpMappers'
 
 /** Tamaño máximo de página aceptado por GET /exercises. */

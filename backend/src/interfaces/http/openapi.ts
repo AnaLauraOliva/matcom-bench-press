@@ -186,6 +186,7 @@ export const openApiDocument = {
         { name: "Usuarios", description: "Consulta, actualización, desactivación y eliminación de usuarios." },
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
+        { name: "Validación", description: "Rutinas pendientes de validación por parte de los jefes de sala." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
@@ -579,36 +580,30 @@ export const openApiDocument = {
                     },
                 },
             },
-            ProgramPermissions: {
-                type: "object",
-                required: ["canGenerate", "canValidate"],
-                properties: {
-                    canGenerate: { type: "boolean" },
-                    canValidate: { type: "boolean" },
-                },
-            },
             ProgramSummary: {
                 type: "object",
                 required: [
                     "programId",
                     "name",
-                    "objective",
                     "description",
+                    "objective",
                     "active",
                     "routineCount",
                     "enrolledClientsCount",
-                    "permissions",
+                    "attends",
                 ],
                 properties: {
                     programId: { type: "integer", minimum: 1 },
                     name: { type: "string" },
-                    objective: { type: "string" },
                     description: { type: "string" },
+                    objective: { type: "string" },
                     active: { type: "boolean" },
                     routineCount: { type: "integer", minimum: 0 },
                     enrolledClientsCount: { type: "integer", minimum: 0 },
-                    permissions: {
-                        $ref: "#/components/schemas/ProgramPermissions",
+                    attends: {
+                        type: "boolean",
+                        description:
+                            "Verdadero solo para TRAINER y HEAD_TRAINER con permiso de generación o de validación sobre el programa. ADMIN y CLIENT siempre reciben false.",
                     },
                 },
             },
@@ -624,7 +619,7 @@ export const openApiDocument = {
                         type: "integer",
                         minimum: 0,
                         description:
-                            "Total de programas visibles para el actor, sin paginar.",
+                            "Total de programas, sin paginar.",
                     },
                     page: {
                         type: "integer",
@@ -665,6 +660,128 @@ export const openApiDocument = {
                         minimum: 0,
                         description:
                             "Total de rutinas del programa que cumplen los filtros, sin paginar.",
+                    },
+                    page: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Página actual.",
+                    },
+                    limit: {
+                        type: "integer",
+                        minimum: 1,
+                        description: "Rutinas por página.",
+                    },
+                    totalPages: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Cantidad total de páginas para el tamaño de página solicitado.",
+                    },
+                },
+            },
+            PendingValidationRoutine: {
+                type: "object",
+                required: ["id", "name", "program", "creator", "date"],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    program: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    creator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    date: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha de creación de la rutina (ISO 8601).",
+                    },
+                },
+            },
+            AcceptedRoutineValidation: {
+                type: "object",
+                required: ["id", "name", "validationDate", "validator"],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    validationDate: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha en que se registró la validación (ISO 8601).",
+                    },
+                    validator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                },
+            },
+            RejectedRoutineValidation: {
+                type: "object",
+                required: [
+                    "id",
+                    "name",
+                    "validationDate",
+                    "validator",
+                    "observations",
+                ],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                    validationDate: {
+                        type: "string",
+                        format: "date-time",
+                        description: "Fecha en que se registró la validación (ISO 8601).",
+                    },
+                    validator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string" },
+                        },
+                    },
+                    observations: {
+                        type: "string",
+                        minLength: 1,
+                        description: "Motivo del rechazo indicado por el validador.",
+                    },
+                },
+            },
+            PendingValidationRoutinesResponse: {
+                type: "object",
+                required: [
+                    "routines",
+                    "total",
+                    "page",
+                    "limit",
+                    "totalPages",
+                ],
+                properties: {
+                    routines: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/PendingValidationRoutine",
+                        },
+                    },
+                    total: {
+                        type: "integer",
+                        minimum: 0,
+                        description:
+                            "Total de rutinas pendientes de validación, sin paginar.",
                     },
                     page: {
                         type: "integer",

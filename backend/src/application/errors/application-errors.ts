@@ -140,10 +140,63 @@ export class ProgramAccessDeniedError extends ApplicationError {
     }
 }
 
+export class ValidationAccessDeniedError extends ApplicationError {
+    readonly code = "VALIDATION_ACCESS_DENIED";
+    constructor(
+        message = "No tienes permiso para realizar esta acción de validación.",
+    ) {
+        super(message);
+    }
+}
+
+export class RoutineAlreadyAcceptedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_ACCEPTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya fue aceptada.`);
+    }
+}
+
+export class RoutineAlreadyRejectedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_REJECTED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya fue rechazada.`);
+    }
+}
+
+export class RoutineAlreadyValidatedError extends ApplicationError {
+    readonly code = "ROUTINE_ALREADY_VALIDATED";
+    constructor(idRoutine: number) {
+        super(`La rutina ${idRoutine} ya tiene una validación registrada.`);
+    }
+}
+
 export class InvalidDataError extends ApplicationError {
     readonly code = "INVALID_DATA";
     constructor() {
         super("Los filtros o parámetros proporcionados no son válidos.");
+    }
+}
+
+export class RoutineGenerationForbiddenError extends ApplicationError {
+    readonly code = "ROUTINE_GENERATION_FORBIDDEN";
+    constructor(message = "No tienes permisos para generar rutinas en alguno de los programas seleccionados.") {
+        super(message);
+    }
+}
+
+export class InvalidRoutineDataError extends ApplicationError {
+    readonly code = "INVALID_ROUTINE_DATA";
+    constructor(problems: readonly string[]) {
+        super(problems.join(" "));
+    }
+}
+
+export class InsufficientExercisesError extends ApplicationError {
+    readonly code = "INSUFFICIENT_EXERCISES";
+    constructor(available: number, requested: number) {
+        super(
+            `No hay suficientes ejercicios disponibles para generar la rutina: se pidieron ${requested} y solo hay ${available}.`,
+        );
     }
 }
 

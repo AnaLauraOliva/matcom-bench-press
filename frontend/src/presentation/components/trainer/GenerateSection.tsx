@@ -1,5 +1,5 @@
-
 import { useMemo, useState } from 'react'
+import axios from 'axios'
 import { BicepsFlexed, Check, Sparkles } from 'lucide-react'
 
 import CustomSelect from '../common/CustomSelect'
@@ -23,7 +23,7 @@ import GeneratedRoutinePanel from './GeneratedRoutinePanel'
 
 const generateRoutine = new GenerateRoutine(createGenerateRoutinePort())
 
-/** Presenta los parámetros de la generación de una rutina y muestra el resultado. */
+/** Presenta los parámetros de la generación automática de una rutina y muestra el resultado. */
 function GenerateSection({
   programs,
   exercises,
@@ -88,8 +88,21 @@ function GenerateSection({
 
   const handleGenerate = async () => {
     const requestPrograms = programs.filter((program) => selectedProgramIds.includes(String(program.id)))
-    if (requestPrograms.length === 0 || selectedExercises.length === 0) {
-      setGenerateError('Selecciona al menos un programa y un ejercicio.')
+    if (requestPrograms.length === 0) {
+      setGenerateError('Selecciona al menos un programa.')
+      return
+    }
+
+    const parsedCount = Number(exerciseCount)
+    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
+      setGenerateError('La cantidad de ejercicios debe ser al menos 1.')
+      return
+    }
+
+    if (selectedExercises.length > parsedCount) {
+      setGenerateError(
+        `Has seleccionado ${selectedExercises.length} ejercicios obligatorios, pero la rutina es de ${parsedCount}. Aumenta la cantidad o desmarca alguno.`,
+      )
       return
     }
 
@@ -105,21 +118,40 @@ function GenerateSection({
       const routine = await generateRoutine.execute({
         programs: requestPrograms,
         exercises: selectedExercises,
-        exerciseCount: Number(exerciseCount) || 1,
+        availableExercises: exercises,
+        exerciseCount: parsedCount,
         muscleGroupIds,
         typeProportions,
         intensity,
         name: routineName.trim(),
       })
       setGeneratedRoutine(routine)
-    } catch {
-      setGenerateError('No se pudo generar la rutina.')
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        const apiError = error.response?.data?.error as
+          | { message?: string; details?: { message?: string }[] }
+          | undefined
+        setGenerateError(
+          apiError?.details?.[0]?.message ??
+            apiError?.message ??
+            'No se pudo generar la rutina.',
+        )
+      } else if (error instanceof Error) {
+        setGenerateError(error.message)
+      } else {
+        setGenerateError('No se pudo generar la rutina.')
+      }
     } finally {
       setGenerating(false)
     }
   }
 
   const proportionTotal = Object.values(typeProportions).reduce((sum, value) => sum + value, 0)
+  const parsedExerciseCount = Number(exerciseCount)
+  const tooManySelected =
+    Number.isInteger(parsedExerciseCount) &&
+    parsedExerciseCount >= 1 &&
+    selectedExercises.length > parsedExerciseCount
 
   return (
     <div className="flex flex-col gap-5 xl:flex-row xl:flex-wrap">
@@ -147,28 +179,34 @@ function GenerateSection({
 
           <div>
             <span className="mb-3 block text-sm font-semibold text-[#52716d]">Programas de entrenamiento (mínimo 1)</span>
-            <div className="flex flex-wrap gap-2">
-              {programs.map((program) => {
-                const selected = selectedProgramIds.includes(String(program.id))
-                return (
-                  <button
-                    key={program.id}
-                    type="button"
-                    onClick={() => toggleProgram(program.id)}
-                    className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${selected ? 'border-[#8ccdc5] bg-[#eaf5f3] text-[#00645d]' : 'border-[#dce8e7] text-[#718783] hover:bg-[#f7faf9]'}`}
-                  >
-                    {selected && <Check size={14} className="mr-1 inline" />}
-                    {program.name}
-                  </button>
-                )
-              })}
-            </div>
+            {programs.length === 0 ? (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                No tienes programas autorizados para generar rutinas.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {programs.map((program) => {
+                  const selected = selectedProgramIds.includes(String(program.id))
+                  return (
+                    <button
+                      key={program.id}
+                      type="button"
+                      onClick={() => toggleProgram(program.id)}
+                      className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${selected ? 'border-[#8ccdc5] bg-[#eaf5f3] text-[#00645d]' : 'border-[#dce8e7] text-[#718783] hover:bg-[#f7faf9]'}`}
+                    >
+                      {selected && <Check size={14} className="mr-1 inline" />}
+                      {program.name}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           <div className="text-sm font-semibold text-[#52716d] sm:col-span-2">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span>Cobertura de grupos musculares</span>
-              <span className="font-normal text-[#91a29f]">Selecciona los objetivos</span>
+              <span className="font-normal text-[#91a29f]">Opcional: si no eliges, usa los del programa</span>
             </div>
             {muscleGroups.length === 0 ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 font-normal text-amber-800">No hay grupos musculares disponibles.</p>
@@ -216,12 +254,17 @@ function GenerateSection({
 
           <button
             onClick={handleGenerate}
-            disabled={generating || selectedProgramIds.length === 0 || selectedExercises.length === 0}
+            disabled={generating || selectedProgramIds.length === 0 || tooManySelected}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#00645d] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             <Sparkles size={17} /> {generating ? 'Generando…' : 'Generar rutina'}
           </button>
-          {generateError && <p role="alert" className="text-sm text-rose-700">{generateError}</p>}
+          {tooManySelected && (
+            <p role="alert" className="text-sm text-rose-700">
+              Has seleccionado {selectedExercises.length} ejercicios obligatorios, pero la rutina es de {parsedExerciseCount}. Aumenta la cantidad o desmarca alguno.
+            </p>
+          )}
+          {generateError && !tooManySelected && <p role="alert" className="text-sm text-rose-700">{generateError}</p>}
           {generatedRoutine && <GeneratedRoutinePanel routine={generatedRoutine} />}
         </div>
       </section>
@@ -230,8 +273,19 @@ function GenerateSection({
         <div className="mb-5 flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-xl bg-[#eaf5f3] text-[#008d82]"><BicepsFlexed size={21} /></span>
           <div>
-            <h3 className="font-bold text-[#214c48]">Banco disponible</h3>
-            <p className="mt-1 text-xs text-[#91a29f]">Selecciona ejercicios para confeccionar la rutina.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-bold text-[#214c48]">Banco disponible</h3>
+              {selectedExercises.length > 0 && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tooManySelected ? 'bg-rose-50 text-rose-700' : 'bg-[#eaf5f3] text-[#00645d]'}`}
+                >
+                  {selectedExercises.length} seleccionado(s)
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-[#91a29f]">
+              Opcional: marca ejercicios para incluirlos; sin selección se eligen automáticamente.
+            </p>
           </div>
         </div>
         <SearchField

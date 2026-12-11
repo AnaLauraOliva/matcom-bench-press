@@ -1,4 +1,5 @@
 import { IRoutineStructureGateway } from "../../application/gateways/routine-structure-gateway.js";
+import type { BlockType } from "../../domain/entities/block-types.js";
 import {
     IRoutineBlock,
     IRoutineBlockExercises,
@@ -8,6 +9,7 @@ import {
     IRoutineBlockExerciseRecord,
     IRoutineBlockRecord,
     IRoutineStructureDataSource,
+    type RoutineBlockTypeRecord,
 } from "../data-sources/routine-structure-data-source.js";
 
 export const BLOCK_TYPE_MAP = {
@@ -17,24 +19,26 @@ export const BLOCK_TYPE_MAP = {
     descanso: "Descanso",
 } as const;
 
-export const INTENSITY_LEVEL_MAP = {
-    bajo: "Bajo",
-    medio: "Medio",
-    alto: "Alto",
-} as const;
+const BLOCK_TYPE_DOCUMENT_MAP: Readonly<Record<BlockType, RoutineBlockTypeRecord>> = {
+    Calentamiento: "calentamiento",
+    Circuito: "circuito",
+    Serie: "serie",
+    Descanso: "descanso",
+};
 
 export function toExercise(
     record: IRoutineBlockExerciseRecord,
 ): IRoutineBlockExercises {
     return {
         exerciseId: record.id_ejercicio,
-        // El nombre vive en PostgreSQL; se completa después de leer la estructura.
+        // El nombre y la intensidad viven en PostgreSQL; se completan después
+        // de leer la estructura.
         exerciseName: null,
         order: record.orden,
         sets: record.series,
         repetitions: record.repeticiones,
         time: record.tiempo,
-        intensity: INTENSITY_LEVEL_MAP[record.nivel_intensidad],
+        intensity: "Medio",
     };
 }
 
@@ -51,6 +55,32 @@ export function toBlock(record: IRoutineBlockRecord): IRoutineBlock {
     };
 }
 
+export function toExerciseRecord(
+    exercise: IRoutineBlockExercises,
+): IRoutineBlockExerciseRecord {
+    return {
+        id_ejercicio: exercise.exerciseId,
+        orden: exercise.order,
+        series: exercise.sets,
+        repeticiones: exercise.repetitions,
+        tiempo: exercise.time,
+    };
+}
+
+export function toBlockRecord(block: IRoutineBlock): IRoutineBlockRecord {
+    return {
+        tipo: BLOCK_TYPE_DOCUMENT_MAP[block.type],
+        orden: block.order,
+        duracion: block.duration,
+        repeticiones: block.repetitions,
+        descanso: block.rest,
+        ejercicios: block.exercises.map(toExerciseRecord),
+        ...(block.blocks.length > 0
+            ? { bloques: block.blocks.map(toBlockRecord) }
+            : {}),
+    };
+}
+
 export class RoutineStructureGatewayImpl implements IRoutineStructureGateway {
     constructor(private readonly datasource: IRoutineStructureDataSource) {}
     async findStructureByRoutineId(
@@ -60,5 +90,16 @@ export class RoutineStructureGatewayImpl implements IRoutineStructureGateway {
         return record
             ? { version: record.version, blocks: record.bloques.map(toBlock) }
             : null;
+    }
+
+    saveStructure(
+        routineId: number,
+        structure: IRoutineStructureData,
+    ): Promise<void> {
+        return this.datasource.save({
+            _id: routineId,
+            version: structure.version,
+            bloques: structure.blocks.map(toBlockRecord),
+        });
     }
 }

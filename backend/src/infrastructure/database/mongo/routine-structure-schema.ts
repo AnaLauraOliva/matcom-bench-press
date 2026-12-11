@@ -7,9 +7,8 @@ import type {
 
 export const ROUTINE_STRUCTURE_COLLECTION = "rutina_estructura";
 
-// Deben coincidir con BlockTypeDocument e IntensityDocument.
+// Deben coincidir con BlockTypeDocument.
 const BLOCK_TYPES = ["calentamiento", "circuito", "serie", "descanso"] as const;
-const INTENSITY_LEVELS = ["bajo", "medio", "alto"] as const;
 
 const exerciseSchema = new Schema<IExerciseDocument>(
     {
@@ -18,10 +17,6 @@ const exerciseSchema = new Schema<IExerciseDocument>(
         series: Number,
         repeticiones: Number,
         tiempo: Number,
-        nivel_intensidad: {
-            type: String,
-            enum: [...INTENSITY_LEVELS],
-        },
     },
     { _id: false },
 );

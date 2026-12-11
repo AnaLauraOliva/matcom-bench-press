@@ -4,15 +4,12 @@ export type RoutineBlockTypeRecord =
     | "serie"
     | "descanso";
 
-export type IntensityRecord = "bajo" | "medio" | "alto";
-
 export interface IRoutineBlockExerciseRecord {
     readonly id_ejercicio: number;
     readonly orden: number;
     readonly series: number | null;
     readonly repeticiones: number | null;
     readonly tiempo: number | null;
-    readonly nivel_intensidad: IntensityRecord;
 }
 
 export interface IRoutineBlockRecord {
@@ -34,4 +31,5 @@ export interface IRoutineStructureRecord {
 }
 export interface IRoutineStructureDataSource {
     findByRoutineId(routineId: number): Promise<IRoutineStructureRecord | null>;
+    save(record: IRoutineStructureRecord): Promise<void>;
 }

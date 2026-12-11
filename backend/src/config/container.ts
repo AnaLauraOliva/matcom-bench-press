@@ -1,16 +1,22 @@
 import { createPrismaClient } from "../infrastructure/database/prisma/prisma-client.js";
 import { connectMongo } from "../infrastructure/database/mongo/connect-mongo.js";
 import { MongoRoutineStructureDataSource } from "../infrastructure/database/mongo/mongo-routine-structure-data-source.js";
+import { PrismaAssignableClientDataSource } from "../infrastructure/database/prisma/prisma-assignable-client-data-source.js";
 import { PrismaExerciseDataSource } from "../infrastructure/database/prisma/prisma-exercise-data-source.js";
 import { PrismaLocationDataSource } from "../infrastructure/database/prisma/prisma-location-data-source.js";
+import { PrismaMuscleGroupDataSource } from "../infrastructure/database/prisma/prisma-muscle-group-data-source.js";
+import { PrismaRoutineAssignmentDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-data-source.js";
 import { PrismaRoutineDataSource } from "../infrastructure/database/prisma/prisma-routine-data-source.js";
 import { PrismaUserDataSource } from "../infrastructure/database/prisma/prisma-user-data-source.js";
 import { PrismaUserProfileDataSource } from "../infrastructure/database/prisma/prisma-user-profile-data-source.js";
+import { AssignableClientGatewayImpl } from "../interfaces/gateways/assignable-client-gateway-impl.js";
 import { BcryptPasswordHashGateway } from "../interfaces/gateways/bcrypt-password-hash-gateway.js";
 import { CachedRoutineStructureGateway } from "../interfaces/gateways/cached-routine-structure-gateway.js";
 import { ExerciseGatewayImpl } from "../interfaces/gateways/exercise-gateway-impl.js";
 import { JwtTokenGateway } from "../interfaces/gateways/jwt-token-gateway.js";
 import { LocationGatewayImpl } from "../interfaces/gateways/location-gateway-impl.js";
+import { MuscleGroupGatewayImpl } from "../interfaces/gateways/muscle-group-gateway-impl.js";
+import { RoutineAssignmentGatewayImpl } from "../interfaces/gateways/routine-assignment-gateway-impl.js";
 import { RoutineGatewayImpl } from "../interfaces/gateways/routine-gateway-impl.js";
 import { RoutineStructureGatewayImpl } from "../interfaces/gateways/routine-structure-gateway-impl.js";
 import { UserGatewayImpl } from "../interfaces/gateways/user-gateway-impl.js";
@@ -23,6 +29,7 @@ import { createLocationControllers } from "./location-module.js";
 import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createUserControllers } from "./user-module.js";
+import { createPeopleControllers } from "./people-module.js";
 
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
@@ -42,8 +49,17 @@ export async function createContainer() {
     const exerciseGateway = new ExerciseGatewayImpl(
         new PrismaExerciseDataSource(prisma),
     );
+    const muscleGroupGateway = new MuscleGroupGatewayImpl(
+        new PrismaMuscleGroupDataSource(prisma),
+    );
     const routineGateway = new RoutineGatewayImpl(
         new PrismaRoutineDataSource(prisma),
+    );
+    const routineAssignmentGateway = new RoutineAssignmentGatewayImpl( 
+        new PrismaRoutineAssignmentDataSource(prisma),
+    );
+    const assignableClientGateway = new AssignableClientGatewayImpl( 
+        new PrismaAssignableClientDataSource(prisma),
     );
     const routineStructureGateway = new CachedRoutineStructureGateway(
         new RoutineStructureGatewayImpl(
@@ -83,6 +99,9 @@ export async function createContainer() {
                 routines: routineGateway,
                 routineStructures: routineStructureGateway,
                 exercises: exerciseGateway,
+                muscleGroups: muscleGroupGateway,
+                routineAssignments: routineAssignmentGateway, 
+                assignableClients: assignableClientGateway, 
                 sessions,
             }),
             ...createExerciseControllers({ prisma, sessions }),
@@ -91,6 +110,7 @@ export async function createContainer() {
                 sessions,
                 routines: routineGateway,
             }),
+            ...createPeopleControllers({ prisma, sessions }),
         },
     };
 }
