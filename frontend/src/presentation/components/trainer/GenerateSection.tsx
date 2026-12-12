@@ -28,10 +28,14 @@ function GenerateSection({
   programs,
   exercises,
   muscleGroups,
+  onGenerated,
 }: {
   programs: TrainingProgramSummary[]
   exercises: Exercise[]
   muscleGroups: MuscleGroup[]
+  /** Se invoca tras generar una rutina con éxito, para que la página refresque
+   *  las secciones de Programas, Rutinas y Validación sin recargar. */
+  onGenerated?: () => void
 }) {
   const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([])
   const [selectedExercises, setSelectedExercises] = useState<Exercise[]>([])
@@ -133,6 +137,7 @@ function GenerateSection({
         name: routineName.trim(),
       })
       setGeneratedRoutine(routine)
+      onGenerated?.()
     } catch {
       setGenerateError('No se pudo generar la rutina.')
     } finally {

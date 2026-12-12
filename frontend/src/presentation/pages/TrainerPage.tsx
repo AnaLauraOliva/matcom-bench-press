@@ -186,6 +186,17 @@ function TrainerPage() {
     )
   }
 
+  /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
+   *  sin recargar la página en Programas, Rutinas y Validación. */
+  const refreshAfterGenerate = async () => {
+    const [programList, routineList] = await Promise.all([
+      getPrograms.execute(session?.user.idUser),
+      getRoutines.execute(),
+    ])
+    setPrograms(programList)
+    setRoutines(routineList)
+  }
+
   /** Asigna la rutina, retira la pareja de la espera y actualiza su inscripción. */
   const assignRoutineToClient = async (input: AssignRoutineInput) => {
     await assignRoutine.execute(input)
@@ -337,6 +348,7 @@ function TrainerPage() {
                     programs={generablePrograms}
                     exercises={dashboard.exercises}
                     muscleGroups={muscleGroups}
+                    onGenerated={refreshAfterGenerate}
                   />
                 )}
 

@@ -1,11 +1,25 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Exercise, MuscleGroup } from '../../../domain/entities/Exercise'
 import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
+
+const { generate: generateMock } = vi.hoisted(() => ({
+  generate: vi.fn(),
+}))
+
+vi.mock('../../../infrastructure/repositories/generateRoutineFactory', () => ({
+  createGenerateRoutinePort: vi.fn(() => ({
+    generate: generateMock,
+  })),
+}))
+
 import GenerateSection from './GenerateSection'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  generateMock.mockReset()
+})
 
 const programs: TrainingProgramSummary[] = [
   {
@@ -96,5 +110,33 @@ describe('GenerateSection', () => {
     expect(screen.queryByLabelText('Buscar programa')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1 programa seleccionado' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quitar Hipertrofia inicial' })).toBeInTheDocument()
+  })
+
+  it('notifica a la página cuando se genera una rutina con éxito', async () => {
+    const onGenerated = vi.fn()
+    generateMock.mockResolvedValue({
+      name: 'Rutina nueva',
+      program: 'Hipertrofia inicial',
+      blocks: [],
+    })
+
+    render(
+      <GenerateSection
+        programs={programs}
+        exercises={exercises}
+        muscleGroups={muscleGroups}
+        onGenerated={onGenerated}
+      />,
+    )
+
+    // Seleccionar un programa y un ejercicio para habilitar la generación.
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar programas' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hipertrofia inicial' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Press de banca/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generar rutina' }))
+
+    await waitFor(() => expect(generateMock).toHaveBeenCalled())
+    expect(onGenerated).toHaveBeenCalled()
   })
 })
