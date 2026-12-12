@@ -5,6 +5,7 @@ import {
 import {
     INewRoutineData,
     IRoutineFilters,
+    IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
@@ -40,6 +41,13 @@ export interface IRoutineAccessRecord {
 
 export interface IRoutineWithAccessRecord
     extends IRoutineBaseRecord, IRoutineAccessRecord {}
+
+// Estado completo que necesita la edición manual para poder restaurar la
+// rutina si falla la escritura en MongoDB.
+export interface IRoutineEditRecord extends IRoutineBaseRecord {
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
 export interface IListRoutinesPagination {
     readonly page: number;
     readonly limit: number;
@@ -108,6 +116,11 @@ export interface IRoutineDataSource {
         trainerId: number,
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
+    findByIdForEdit(idRoutine: number): Promise<IRoutineEditRecord | null>;
     create(data: INewRoutineData): Promise<IRoutineBaseRecord>;
+    update(
+        idRoutine: number,
+        data: IUpdateRoutineData,
+    ): Promise<IRoutineBaseRecord>;
     deleteById(idRoutine: number): Promise<void>;
 }

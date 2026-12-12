@@ -31,4 +31,8 @@ export class MongoRoutineStructureDataSource
             upsert: true,
         });
     }
+
+    async deleteByRoutineId(routineId: number): Promise<void> {
+        await this.model.deleteOne({ _id: routineId });
+    }
 }

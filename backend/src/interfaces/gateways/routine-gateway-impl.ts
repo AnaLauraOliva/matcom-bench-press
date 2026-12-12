@@ -2,10 +2,12 @@ import {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
     IRoutineWithAccess,
+    IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import {
@@ -169,8 +171,26 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     ): Promise<readonly IProgramGenerationTarget[]> {
         return this.dataSource.findProgramsForGeneration(trainerId, programIds);
     }
+    async findByIdForEdit(
+        routineId: number,
+    ): Promise<IRoutineEditState | null> {
+        const record = await this.dataSource.findByIdForEdit(routineId);
+        if (record === null) return null;
+        return {
+            routine: toRoutineSummary(record),
+            programIds: record.programIds,
+            exerciseIds: record.exerciseIds,
+        };
+    }
     async create(data: INewRoutineData): Promise<IRoutineSummary> {
         const record = await this.dataSource.create(data);
+        return toRoutineSummary(record);
+    }
+    async update(
+        routineId: number,
+        data: IUpdateRoutineData,
+    ): Promise<IRoutineSummary> {
+        const record = await this.dataSource.update(routineId, data);
         return toRoutineSummary(record);
     }
     deleteById(routineId: number): Promise<void> {

@@ -1,6 +1,7 @@
 import {
     INewRoutineData,
     IRoutineFilters,
+    IUpdateRoutineData,
 } from "../../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
@@ -14,6 +15,7 @@ import {
     IRegisterRoutineValidationRecordResult,
     IRoutineBaseRecord,
     IRoutineDataSource,
+    IRoutineEditRecord,
     IRoutineWithAccessRecord,
 } from "../../../interfaces/data-sources/routine-data-source.js";
 import type { Prisma, PrismaClient } from "../generated/client.js";
@@ -328,6 +330,37 @@ const routineListSelect = () =>
             },
         },
     }) satisfies Prisma.RoutineSelect;
+
+// Para editar una rutina se leen también los ids de sus programas y ejercicios,
+// necesarios para comprobar permisos y restaurar el estado si algo falla.
+const routineEditSelect = () =>
+    ({
+        ...routineListSelect(),
+        routineBelongProgram: {
+            select: {
+                idProgram: true,
+                trainingProgram: { select: { name: true } },
+            },
+            orderBy: { idProgram: "asc" },
+        },
+        includesExercises: {
+            select: { idExercise: true },
+            orderBy: { idExercise: "asc" },
+        },
+    }) satisfies Prisma.RoutineSelect;
+
+type RoutineEditRow = Prisma.RoutineGetPayload<{
+    select: ReturnType<typeof routineEditSelect>;
+}>;
+
+function toEditRecord(row: RoutineEditRow): IRoutineEditRecord {
+    return {
+        ...toBaseRecord(row),
+        programIds: row.routineBelongProgram.map((p) => p.idProgram),
+        exerciseIds: row.includesExercises.map((e) => e.idExercise),
+    };
+}
+
 const routineBaseSelect = (actorId: number) =>
     ({
         idRoutine: true,
@@ -692,6 +725,14 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         }));
     }
 
+    async findByIdForEdit(idRoutine: number): Promise<IRoutineEditRecord | null> {
+        const row = await this.prisma.routine.findUnique({
+            where: { idRoutine },
+            select: routineEditSelect(),
+        });
+        return row === null ? null : toEditRecord(row);
+    }
+
     async create(data: INewRoutineData): Promise<IRoutineBaseRecord> {
         const row = await this.prisma.routine.create({
             data: {
@@ -710,6 +751,44 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             },
             select: routineListSelect(),
         });
+        return toBaseRecord(row);
+    }
+
+    async update(
+        idRoutine: number,
+        data: IUpdateRoutineData,
+    ): Promise<IRoutineBaseRecord> {
+        // Borrar y recrear las relaciones dentro de la misma transacción evita
+        // choques con las claves compuestas y deja la rutina consistente.
+        const [, , row] = await this.prisma.$transaction([
+            this.prisma.routineBelongProgram.deleteMany({
+                where: { idRoutine },
+            }),
+            this.prisma.includesExercise.deleteMany({
+                where: { idRoutine },
+            }),
+            this.prisma.routine.update({
+                where: { idRoutine },
+                data: {
+                    name: data.name,
+                    strength: data.parameters.strength,
+                    cardio: data.parameters.cardio,
+                    flexibility: data.parameters.flexibility,
+                    exercisesNumber: data.parameters.exercisesNumber,
+                    routineBelongProgram: {
+                        create: data.programIds.map((idProgram) => ({
+                            idProgram,
+                        })),
+                    },
+                    includesExercises: {
+                        create: data.exerciseIds.map((idExercise) => ({
+                            idExercise,
+                        })),
+                    },
+                },
+                select: routineListSelect(),
+            }),
+        ]);
         return toBaseRecord(row);
     }
 

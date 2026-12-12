@@ -19,6 +19,21 @@ export interface INewRoutineData {
     readonly exerciseIds: readonly number[];
 }
 
+// Datos que se reemplazan al modificar manualmente una rutina. El creador y la
+// fecha no cambian.
+export interface IUpdateRoutineData {
+    readonly name: string;
+    readonly parameters: IGenerationParameters;
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
+
+export interface IRoutineEditState {
+    readonly routine: IRoutineSummary;
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
+
 export interface IRoutineWithAccess {
     readonly routine: IRoutineSummary;
     readonly facts: IRoutineAccessFacts;
@@ -122,6 +137,8 @@ export interface IRoutineGateway {
         trainerId: number,
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
+    findByIdForEdit(routineId: number): Promise<IRoutineEditState | null>;
     create(data: INewRoutineData): Promise<IRoutineSummary>;
+    update(routineId: number, data: IUpdateRoutineData): Promise<IRoutineSummary>;
     deleteById(routineId: number): Promise<void>;
 }

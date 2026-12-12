@@ -22,8 +22,10 @@ import type { MuscleGroupGateway } from "../src/application/gateways/muscle-grou
 import type {
     IListPendingRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineGateway,
     IRoutinePagination,
+    IUpdateRoutineData,
 } from "../src/application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
 import { MuscleGroupChecker } from "../src/application/services/muscle-group-checker.js";
@@ -357,6 +359,7 @@ function createFakes(options?: {
         findManyByScope: async () => ({ routines: [], total: 0 }),
         findManyByProgram: async () => ({ routines: [], total: 0 }),
         findProgramsForGeneration: async () => options?.programs ?? SAMPLE_PROGRAMS,
+        findByIdForEdit: async (): Promise<IRoutineEditState | null> => null,
         create: async (data): Promise<IRoutineSummary> => {
             savedInPostgres.push(data);
             const id = nextId++;
@@ -379,6 +382,9 @@ function createFakes(options?: {
                 },
             };
         },
+        update: async (_id, _data: IUpdateRoutineData): Promise<IRoutineSummary> => {
+            throw new Error("No usado en las pruebas del generador automático.");
+        },
         deleteById: async (routineId) => {
             deletedFromPostgres.push(routineId);
         },
@@ -398,6 +404,9 @@ function createFakes(options?: {
                 throw new Error("Mongo connection failed");
             }
             savedInMongo.set(id, structure);
+        },
+        deleteStructure: async (id) => {
+            savedInMongo.delete(id);
         },
     };
     const routineStructures = new CachedRoutineStructureGateway(

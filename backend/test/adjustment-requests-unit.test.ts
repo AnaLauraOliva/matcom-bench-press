@@ -29,6 +29,7 @@ import type {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineGateway,
     IRoutineWithAccess,
 } from "../src/application/gateways/routine-gateway.js";
@@ -354,7 +355,13 @@ class FakeRoutineGateway implements IRoutineGateway {
     findProgramsForGeneration(): Promise<readonly IProgramGenerationTarget[]> {
         return Promise.resolve([]);
     }
+    findByIdForEdit(): Promise<IRoutineEditState | null> {
+        return Promise.resolve(null);
+    }
     create(_data: INewRoutineData): Promise<IRoutineSummary> {
+        throw new Error("No usado");
+    }
+    update(): Promise<IRoutineSummary> {
         throw new Error("No usado");
     }
     deleteById(): Promise<void> {

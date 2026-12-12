@@ -8,4 +8,7 @@ export interface IRoutineStructureGateway {
         routineId: number,
         structure: IRoutineStructureData,
     ): Promise<void>;
+    // Se usa como compensación si falla la creación para no dejar documentos
+    // huérfanos en MongoDB.
+    deleteStructure(routineId: number): Promise<void>;
 }

@@ -12,6 +12,7 @@ import {
 import {
     rejectRoutineBodySchema,
     generateRoutineBodySchema,
+    manualRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
@@ -70,6 +71,8 @@ export type ControllerName =
     | "listExercises"
     | "listMuscleGroups"
     | "generateRoutine"
+    | "createManualRoutine"
+    | "updateManualRoutine"
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
@@ -104,7 +107,7 @@ export type ControllerName =
     | "deleteRoutineAssignmentRequest";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
-export type ApiMethod = "get" | "post" | "patch" | "delete";
+export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
 export interface ApiErrorDoc {
     readonly status: number;
@@ -260,6 +263,15 @@ const invalidRoutineData: ApiErrorDoc = {
     description: "Los parámetros de generación no cumplen las reglas de negocio.",
 };
 
+const insufficientMuscleCoverage: ApiErrorDoc = {
+    status: 422,
+    code: "INSUFFICIENT_MUSCLE_COVERAGE",
+    message:
+        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos). Envía force=true para guardar la rutina de todos modos.',
+    description:
+        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas. Con `force: true` la rutina se guarda igualmente.",
+};
+
 const programNotFound: ApiErrorDoc = {
     status: 404,
     code: "PROGRAM_NOT_FOUND",
@@ -306,6 +318,14 @@ const routineAlreadyAccepted: ApiErrorDoc = {
     message: "La rutina 42 ya fue aceptada.",
     description:
         "La rutina ya tiene una validación registrada con resultado aprobado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
+};
+
+const routineAcceptedCannotEdit: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ALREADY_ACCEPTED",
+    message: "La rutina 42 ya fue aceptada.",
+    description:
+        "Solo las rutinas pendientes o rechazadas pueden modificarse. Una rutina aprobada ya fue validada y no admite cambios. El mensaje real incluye el identificador de la rutina.",
 };
 
 const routineAlreadyRejected: ApiErrorDoc = {
@@ -1582,6 +1602,166 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             muscleGroupNotFound,
             exerciseNotFound,
             insufficientExercises,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/routines/manual",
+        controller: "createManualRoutine",
+        summary: "Crear rutina manualmente",
+        description:
+            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
+        tag: "Rutinas",
+        auth: "required",
+        requestSchema: manualRoutineBodySchema,
+        success: {
+            status: 201,
+            description: "Rutina creada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina manual de fuerza",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.67,
+                        cardio: 0.33,
+                        flexibility: 0,
+                        exercisesNumber: 3,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Serie",
+                            order: 1,
+                            duration: null,
+                            repetitions: null,
+                            rest: 2,
+                            exercises: [
+                                {
+                                    exerciseId: 1,
+                                    exerciseName: "Press de banca",
+                                    order: 1,
+                                    sets: 4,
+                                    repetitions: 8,
+                                    time: null,
+                                    intensity: "Alto",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            insufficientMuscleCoverage,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "put",
+        path: "/api/routines/:id",
+        controller: "updateManualRoutine",
+        summary: "Modificar rutina manualmente",
+        description:
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas pendientes o rechazadas; una rutina ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: manualRoutineBodySchema,
+        success: {
+            status: 200,
+            description: "Rutina modificada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina manual actualizada",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.67,
+                        cardio: 0.33,
+                        flexibility: 0,
+                        exercisesNumber: 3,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Serie",
+                            order: 1,
+                            duration: null,
+                            repetitions: null,
+                            rest: 2,
+                            exercises: [
+                                {
+                                    exerciseId: 1,
+                                    exerciseName: "Press de banca",
+                                    order: 1,
+                                    sets: 4,
+                                    repetitions: 8,
+                                    time: null,
+                                    intensity: "Alto",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineNotFound,
+            routineAccessDenied,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            insufficientMuscleCoverage,
+            routineAcceptedCannotEdit,
             ...commonErrors,
         ],
     },

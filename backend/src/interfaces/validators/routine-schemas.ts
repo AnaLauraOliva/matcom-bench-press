@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
+import type { BlockType } from "../../domain/entities/block-types.js";
 import { EXERCISE_INTENSITIES } from "../../domain/entities/exercise.js";
 import {
     MAX_ROUTINE_EXERCISES,
@@ -89,3 +91,77 @@ export const generateRoutineBodySchema = z
             path: ["exerciseCount"],
         },
     );
+
+// ── Generación manual ───────────────────────────────────────────────────────
+// Todos los campos del bloque son obligatorios; los que no aplican se envían
+// explícitamente como null.
+export interface ManualRoutineBlockExerciseBody {
+    readonly exerciseId: number;
+    readonly order: number;
+    readonly sets: number | null;
+    readonly repetitions: number | null;
+    readonly time: number | null;
+}
+
+export interface ManualRoutineBlockBody {
+    readonly type: BlockType;
+    readonly order: number;
+    readonly duration: number | null;
+    readonly repetitions: number | null;
+    readonly rest: number | null;
+    readonly exercises: readonly ManualRoutineBlockExerciseBody[];
+    readonly blocks: readonly ManualRoutineBlockBody[];
+}
+
+const manualRoutineBlockExerciseSchema: z.ZodType<ManualRoutineBlockExerciseBody> =
+    z
+        .object({
+            exerciseId: positiveInt,
+            order: z.number().int().positive(),
+            sets: z.number().int().positive().nullable(),
+            repetitions: z.number().int().positive().nullable(),
+            time: z.number().int().positive().nullable(),
+        })
+        .strict();
+
+const manualRoutineBlockSchema: z.ZodType<ManualRoutineBlockBody> = z.lazy(
+    () =>
+        z
+            .object({
+                type: z.enum(BLOCK_TYPES),
+                order: z.number().int().positive(),
+                duration: z.number().int().nonnegative().nullable(),
+                repetitions: z.number().int().nonnegative().nullable(),
+                rest: z.number().int().nonnegative().nullable(),
+                exercises: z.array(manualRoutineBlockExerciseSchema),
+                blocks: z.array(manualRoutineBlockSchema),
+            })
+            .strict(),
+);
+
+export const manualRoutineBodySchema = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(1, "El nombre de la rutina es obligatorio.")
+            .max(ROUTINE_NAME_MAX_LENGTH),
+        programIds: z
+            .array(positiveInt)
+            .min(1, "Debe seleccionarse al menos un programa.")
+            .max(20),
+        exerciseIds: z
+            .array(positiveInt)
+            .min(MIN_ROUTINE_EXERCISES, "Debe seleccionarse al menos un ejercicio.")
+            .max(MAX_ROUTINE_EXERCISES),
+        structure: z
+            .object({
+                version: z.number().int().positive(),
+                blocks: z
+                    .array(manualRoutineBlockSchema)
+                    .min(1, "La estructura debe contener al menos un bloque."),
+            })
+            .strict(),
+        force: z.boolean().default(false),
+    })
+    .strict();
