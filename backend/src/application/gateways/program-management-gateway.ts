@@ -50,13 +50,13 @@ export interface IProgramManagementGateway {
         clientId: number,
         state: string,
     ): Promise<IEnrollmentResult>;
-    // Acepta una solicitud de inscripción: verifica que exista, inscribe al cliente
-    // y elimina la solicitud. Si no hay estado explícito, el tipo de solicitud
-    // decide el estado final (DESASIGNAR -> Inactivo; ASIGNAR/REASIGNAR -> Activo).
-    // Devuelve null si no había solicitud pendiente.
+    // Inscribe al cliente y, si existe, elimina su solicitud pendiente. Si no
+    // hay estado explícito, el tipo de solicitud decide el estado final
+    // (DESASIGNAR -> Inactivo; ASIGNAR/REASIGNAR -> Activo) y sin solicitud
+    // se usa Activo.
     acceptEnrollmentRequest(
         programId: number,
         clientId: number,
         state?: string | undefined,
-    ): Promise<IEnrollmentResult | null>;
+    ): Promise<IEnrollmentResult>;
 }

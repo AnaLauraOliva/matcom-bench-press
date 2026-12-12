@@ -61,6 +61,7 @@ async function main(){
     await seedRoutineBelongPrograms();
     await seedIncludesExercises();
     await seedValidateRoutines();
+    await seedRoutineValidationHistory();
     await seedAssignedRoutines();
     await seedAssignmentRequests();
     await seedSessions();
@@ -436,6 +437,25 @@ async function seedValidateRoutines(){
         skipDuplicates:true,
     });
     console.log("Datos de la tabla Validar_Rutina añadidos correctamente")
+}
+
+//===Historial de validación de rutinas===
+async function seedRoutineValidationHistory(){
+    if(await prisma.routineValidationHistory.count()>0) return;
+    await prisma.routineValidationHistory.createMany({
+        data:[
+            // Rutina 1: creada por el jefe de sala 6 y aprobada por él mismo.
+            {idRoutine:1, state:"Pendiente", date:new Date('2026-10-10'), observations:"", idActor:6},
+            {idRoutine:1, state:"Aprobada" , date:new Date('2026-10-12'), observations:"Rutina revisada; carga inicial adecuada", idActor:6},
+            // Rutina 2: creada por el entrenador 7 y aprobada por el jefe de sala 6.
+            {idRoutine:2, state:"Pendiente", date:new Date('2026-10-11'), observations:"", idActor:7},
+            {idRoutine:2, state:"Aprobada" , date:new Date('2026-10-13'), observations:"Distribución equilibrada de actividades", idActor:6},
+            // Rutina 3: creada por el entrenador 8 y rechazada por el jefe de sala 6.
+            {idRoutine:3, state:"Pendiente", date:new Date('2026-10-12'), observations:"", idActor:8},
+            {idRoutine:3, state:"Rechazada", date:new Date('2026-10-14'), observations:"Ajustar selección de ejercicios y volver a presentar", idActor:6},
+        ],
+    });
+    console.log("Datos de la tabla Historial_Validacion_Rutina añadidos correctamente")
 }
 
 //===Asignación de rutinas===

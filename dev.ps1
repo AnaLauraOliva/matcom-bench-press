@@ -1,7 +1,7 @@
 ﻿# Comandos de desarrollo para Windows. Equivale al Makefile en Linux/macOS.
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('help', 'install', 'start', 'stop', 'db-migrate', 'db-seed', 'mongo-seed', 'db-studio', 'check', 'reset')]
+    [ValidateSet('help', 'install', 'start', 'stop', 'db-migrate', 'db-seed', 'mongo-seed', 'mongo-check', 'mongo-fix', 'db-studio', 'check', 'reset')]
     [string]$Command = 'help'
 )
 
@@ -174,6 +174,8 @@ Uso: .\dev.ps1 <comando>
   db-migrate  Aplica migraciones de Prisma
   db-seed      Carga datos de ejemplo
   mongo-seed  Carga estructuras de rutina en MongoDB
+  mongo-check Informa rutinas y estructuras inconsistentes (no borra)
+  mongo-fix   Elimina estructuras huérfanas en MongoDB
   db-studio   Abre Prisma Studio
   check       Typecheck, lint y build de ambos proyectos
   reset       Borra la BD y la reconstruye (DESTRUCTIVO)
@@ -189,6 +191,8 @@ try {
         'db-migrate' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'prisma:migrate') }
         'db-seed' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'prisma:seed') }
         'mongo-seed' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'mongo:seed') }
+        'mongo-check' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'mongo:consistency') }
+        'mongo-fix' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'mongo:consistency:fix') }
         'db-studio' { Invoke-Npm -Directory 'backend' -Arguments @('run', 'prisma:studio') }
         'check' { Invoke-Check }
         'reset' { Invoke-Reset }

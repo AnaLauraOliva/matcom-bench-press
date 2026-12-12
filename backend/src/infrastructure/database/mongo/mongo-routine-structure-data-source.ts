@@ -31,4 +31,25 @@ export class MongoRoutineStructureDataSource
             upsert: true,
         });
     }
+
+    async deleteByRoutineId(routineId: number): Promise<void> {
+        await this.model.deleteOne({ _id: routineId });
+    }
+
+    async findAllRoutineIds(): Promise<number[]> {
+        const documents = await this.model
+            .find({}, { _id: 1 })
+            .lean<Array<{ _id: number }>>();
+        return documents.map((document) => document._id);
+    }
+
+    async deleteByRoutineIds(
+        routineIds: readonly number[],
+    ): Promise<number> {
+        if (routineIds.length === 0) return 0;
+        const result = await this.model.deleteMany({
+            _id: { $in: [...routineIds] },
+        });
+        return result.deletedCount;
+    }
 }

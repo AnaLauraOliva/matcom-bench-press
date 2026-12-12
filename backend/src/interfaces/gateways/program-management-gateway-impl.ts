@@ -49,7 +49,7 @@ export class ProgramManagementGatewayImpl implements IProgramManagementGateway {
         programId: number,
         clientId: number,
         state?: string | undefined,
-    ): Promise<IEnrollmentResult | null> {
+    ): Promise<IEnrollmentResult> {
         return this.dataSource.acceptEnrollmentRequest(programId, clientId, state);
     }
 }

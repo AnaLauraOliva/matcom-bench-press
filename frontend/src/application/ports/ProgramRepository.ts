@@ -2,5 +2,11 @@ import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgr
 
 /** Contrato de acceso al catálogo de programas de entrenamiento. */
 export interface ProgramRepository {
-  getAll(): Promise<TrainingProgramSummary[]>
+  /**
+   * Devuelve los programas con los permisos del entrenador indicado.
+   *
+   * Sin `trainerId`, los permisos quedan en falso. Con él, se combinan los
+   * programas del catálogo con `GET /trainers/:id/programs`.
+   */
+  getAll(trainerId?: number): Promise<TrainingProgramSummary[]>
 }

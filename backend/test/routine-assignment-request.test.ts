@@ -13,7 +13,6 @@ import type { ApplicationError } from "../src/application/errors/application-err
 import type { IAssignableClientGateway } from "../src/application/gateways/assignable-client-gateway.js";
 import type {
     AssignRoutineResult,
-    IAssignRoutineOptions,
     IRoutineAssignmentGateway,
 } from "../src/application/gateways/routine-assignment-gateway.js";
 import type {
@@ -489,16 +488,11 @@ const routineFacts = {
 
 class FakeAssignments implements IRoutineAssignmentGateway {
     result: AssignRoutineResult = "assigned";
-    lastOptions: IAssignRoutineOptions | undefined;
+    lastOptions: undefined;
     exists(): Promise<boolean> {
         return Promise.resolve(false);
     }
-    assign(
-        _routineId: number,
-        _clientId: number,
-        options?: IAssignRoutineOptions,
-    ): Promise<AssignRoutineResult> {
-        this.lastOptions = options;
+    assign(): Promise<AssignRoutineResult> {
         return Promise.resolve(this.result);
     }
     findOne(): Promise<null> {
@@ -537,10 +531,10 @@ const setupAssignment = (
     return { interactor, assignments, output, actor };
 };
 
-describe("AssignRoutineInteractor (aceptación de solicitudes)", () => {
-    test("un entrenador sin solicitud pendiente no puede asignar", async () => {
+describe("AssignRoutineInteractor (solicitud opcional)", () => {
+    test("un entrenador sin solicitud pendiente también puede asignar", async () => {
         const requests = new FakeRoutineAssignmentRequests();
-        const { interactor, assignments, output } = setupAssignment(
+        const { interactor, output } = setupAssignment(
             trainer,
             requests,
         );
@@ -548,11 +542,8 @@ describe("AssignRoutineInteractor (aceptación de solicitudes)", () => {
             { actor: trainer, routineId: 2, clientId: 9 },
             output,
         );
-        assert.equal(
-            output.failure?.code,
-            "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND",
-        );
-        assert.equal(assignments.lastOptions, undefined);
+        assert.equal(output.failure, undefined);
+        assert.equal(output.success?.routineId, 2);
     });
 
     test("un entrenador con solicitud y permiso en todos los programas acepta", async () => {
@@ -568,7 +559,7 @@ describe("AssignRoutineInteractor (aceptación de solicitudes)", () => {
         );
         assert.equal(output.failure, undefined);
         assert.equal(output.success?.routineId, 2);
-        assert.equal(assignments.lastOptions?.requireRequest, true);
+        assert.equal(assignments.lastOptions, undefined);
     });
 
     test("un jefe de sala sin permiso en todos los programas compartidos no acepta", async () => {
@@ -600,7 +591,7 @@ describe("AssignRoutineInteractor (aceptación de solicitudes)", () => {
             output,
         );
         assert.equal(output.failure, undefined);
-        assert.equal(assignments.lastOptions?.requireRequest, false);
+        assert.equal(assignments.lastOptions, undefined);
     });
 });
 

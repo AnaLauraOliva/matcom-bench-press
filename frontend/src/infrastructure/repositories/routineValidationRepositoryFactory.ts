@@ -1,12 +1,14 @@
 import type { RoutineValidationRepository } from '../../application/ports/RoutineValidationRepository'
+import { HttpRoutineValidationRepository } from './HttpRoutineValidationRepository'
 import { MockRoutineValidationRepository } from './MockRoutineValidationRepository'
 
 /**
- * Selecciona el adaptador de validación de rutinas.
+ * Selecciona el adaptador de validación de rutinas según `VITE_USE_MOCK`.
  *
- * shortcut: el backend aún no expone la validación; cuando lo haga, sustituir
- * el mock por un adaptador HTTP aquí.
+ * Solo el valor exacto `true` activa los mocks; cualquier otro usa el backend.
  */
 export function createRoutineValidationRepository(): RoutineValidationRepository {
-  return new MockRoutineValidationRepository()
+  return import.meta.env.VITE_USE_MOCK === 'true'
+    ? new MockRoutineValidationRepository()
+    : new HttpRoutineValidationRepository()
 }

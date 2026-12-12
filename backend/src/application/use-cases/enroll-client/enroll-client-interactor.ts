@@ -1,7 +1,6 @@
 import { ProgramAccessPolicy } from "../../../domain/policies/program-access-policy.js";
 import { ProgramAccessDeniedError } from "../../errors/application-errors.js";
 import { ClientNotFoundError, InactiveProgramError } from "../../errors/program-errors.js";
-import { EnrollmentRequestNotFoundError } from "../../errors/enrollment-request-errors.js";
 import { IProgramManagementGateway } from "../../gateways/program-management-gateway.js";
 import { ProgramAccessChecker } from "../../services/program-access-checker.js";
 import {
@@ -10,8 +9,10 @@ import {
     IEnrollClientRequest,
 } from "./enroll-client-boundaries.js";
 
-// Acepta la solicitud de inscripción de un cliente en un programa (solo ADMIN).
-// La solicitud pendiente es obligatoria; al inscribir se elimina de la base de datos.
+// Inscribe a un cliente en un programa. La solicitud pendiente es opcional:
+// si existe se elimina al inscribir y su tipo decide el estado final; si no
+// existe, el cliente queda inscrito como Activo (el estado se puede indicar).
+// Solo ADMIN puede gestionar inscripciones.
 
 export class EnrollClientInteractor implements IEnrollClientInputBoundary {
     constructor(
@@ -30,7 +31,10 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
             output.presentFailure(access.failure);
             return;
         }
-        if (state === "Activo" && !access.program.active) {
+        // Sin estado explícito se inscribe como Activo, así que el programa
+        // debe estar activo.
+        const finalState = state ?? "Activo";
+        if (finalState === "Activo" && !access.program.active) {
             output.presentFailure(new InactiveProgramError(programId));
             return;
         }
@@ -43,12 +47,6 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
             clientId,
             state,
         );
-        if (enrollment === null) {
-            output.presentFailure(
-                new EnrollmentRequestNotFoundError(clientId, programId),
-            );
-            return;
-        }
         output.presentSuccess({ programId, clientId, ...enrollment });
     }
 }
