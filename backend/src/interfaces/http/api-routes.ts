@@ -2069,6 +2069,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                         properties: {
                             muscleGroups: { type: "array", items: { type: "object" } },
                             intensities: { type: "array", items: { type: "object" } },
+                            criteria: { type: "array", items: { type: "object" }},
                             balanceRanking: { type: "array", items: { type: "object" } },
                         },
                     },
@@ -2114,6 +2115,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                     ],
                     intensities: [
                         { intensity: "Alto", percentages: [{ routineId: 3, percentage: 33.3 }, { routineId: 5, percentage: 80 }] },
+                    ],
+                    criteria: [
+                        { code: "EXERCISE_COUNT", name: "Cantidad de ejercicios coherente", results: [{ routineId: 3, status: "MET" }, { routineId: 5, status: "NOT_MET" }] },
                     ],
                     balanceRanking: [
                         { routineId: 3, criteriaMet: 5, criteriaEvaluated: 5, balanced: true },

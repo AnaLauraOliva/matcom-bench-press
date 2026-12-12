@@ -100,6 +100,15 @@ export interface IRoutineComparison {
         readonly intensity: IntensityLevel;
         readonly percentages: readonly IRoutinePercentage[];
     }[];
+    // Matriz criterio x rutina, para tablas comparativas o mapas de calor
+    readonly criteria: readonly {
+        readonly code: BalanceCriterionCode;
+        readonly name: string;
+        readonly results: readonly {
+            readonly routineId: number;
+            readonly status: CriterionStatus;
+        }[];
+    }[];
     // De más a menos criterios cumplidos
     readonly balanceRanking: readonly {
         readonly routineId: number;
