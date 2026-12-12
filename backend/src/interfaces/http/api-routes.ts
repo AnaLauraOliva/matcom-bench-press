@@ -115,7 +115,7 @@ export type ControllerName =
     | "createRoutineAssignmentRequest"
     | "listRoutineAssignmentRequests"
     | "deleteRoutineAssignmentRequest"
-    | "listValidatorRoutines";
+    | "listValidatorRoutines"
     | "registerSession"
     | "listSessions"
     | "getSession";
