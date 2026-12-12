@@ -1,0 +1,46 @@
+import type { IGetProgramTopExercisesInputBoundary } from "../../application/use-cases/get-program-top-exercises/get-program-top-exercises-boundaries.js";
+import type { IUserActor } from "../../domain/entities/user-actor.js";
+import { validationError } from "../http/http-responses.js";
+import type { IHttpRequest, IHttpResponse } from "../http/http-types.js";
+import type { SessionResolver } from "../http/session-resolver.js";
+import { GetProgramTopExercisesPresenter } from "../presenters/get-program-top-exercises-presenter.js";
+import {
+    programTopExercisesParamsSchema,
+    programTopExercisesQuerySchema,
+} from "../validators/program-exercise-usage-schemas.js";
+import { AuthenticatedController } from "./authenticated-controller.js";
+
+export class GetProgramTopExercisesController extends AuthenticatedController {
+    constructor(
+        sessions: SessionResolver,
+        private readonly getProgramTopExercises: IGetProgramTopExercisesInputBoundary,
+    ) {
+        super(sessions);
+    }
+
+    protected async run(
+        actor: IUserActor,
+        request: IHttpRequest,
+    ): Promise<IHttpResponse> {
+        const params = programTopExercisesParamsSchema.safeParse(request.params);
+        if (!params.success) return validationError(params.error);
+
+        const query = programTopExercisesQuerySchema.safeParse(request.query);
+        if (!query.success) return validationError(query.error);
+
+        const presenter = new GetProgramTopExercisesPresenter();
+        await this.getProgramTopExercises.execute(
+            {
+                actor,
+                programId: params.data.id,
+                filters: {
+                    limit: query.data.limit,
+                    intensity: query.data.intensity,
+                    muscleGroupId: query.data.muscleGroupId,
+                },
+            },
+            presenter,
+        );
+        return presenter.getViewModel();
+    }
+}

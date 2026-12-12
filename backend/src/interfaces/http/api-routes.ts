@@ -59,6 +59,7 @@ import {
     listSessionsQuerySchema,
     registerSessionBodySchema,
 } from "../validators/session-schemas.js";
+import { programTopExercisesQuerySchema } from "../validators/program-exercise-usage-schemas.js";
 
 export type ControllerName =
     | "login"
