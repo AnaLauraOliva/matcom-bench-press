@@ -19,7 +19,9 @@ import type {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineGateway,
+    IRoutineValidationHistoryPage,
     IRoutineWithAccess,
 } from "../src/application/gateways/routine-gateway.js";
 import type {
@@ -190,13 +192,31 @@ function makeFakeRoutineGateway(options: {
         async registerRoutineValidation(): Promise<IRegisterRoutineValidationResult> {
             throw new Error("not used");
         },
+        async findValidationHistory(): Promise<IRoutineValidationHistoryPage> {
+            return { entries: [], total: 0 };
+        },
+        hasValidationAction(): Promise<boolean> {
+            return Promise.resolve(false);
+        },
+        markModifiedRoutineAsPending(): Promise<void> {
+            return Promise.resolve();
+        },
         async findProgramsForGeneration(): Promise<readonly IProgramGenerationTarget[]> {
             return [];
+        },
+        async findByIdForEdit(): Promise<IRoutineEditState | null> {
+            return null;
         },
         async create(_data: INewRoutineData): Promise<IRoutineSummary> {
             throw new Error("not used");
         },
+        async update(): Promise<IRoutineSummary> {
+            throw new Error("not used");
+        },
         async deleteById(): Promise<void> {},
+        listRoutineIds(): Promise<readonly number[]> {
+            return Promise.resolve([]);
+        },
     };
 }
 

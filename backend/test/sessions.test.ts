@@ -11,13 +11,27 @@
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import "dotenv/config";
+import { after, before, describe, test } from "node:test";
+import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import { assertError, login, request, SEED_USERS } from "./support/api.js";
 
+const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
 const tokens: Record<string, string> = {};
+
+// La prueba de asignación inactiva modifica esta fila. Se guarda su estado
+// original para restaurarlo al terminar y no contaminar otras suites.
+const ASSIGNMENT = { idClient: 11, idRoutine: 1 } as const;
+let originalAssignmentState: string | null = null;
 
 describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
     before(async () => {
+        const existing = await prisma.assignedRoutine.findUnique({
+            where: { idClient_idRoutine: ASSIGNMENT },
+            select: { state: true },
+        });
+        originalAssignmentState = existing?.state ?? null;
+
         tokens.admin = await login(SEED_USERS.admin.email, SEED_USERS.admin.password);
         tokens.headTrainer = await login(
             SEED_USERS.headTrainer.email,
@@ -43,6 +57,21 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             SEED_USERS.client11.email,
             SEED_USERS.client11.password,
         );
+    });
+
+    after(async () => {
+        if (originalAssignmentState === null) {
+            await prisma.assignedRoutine.deleteMany({
+                where: { idClient: 11, idRoutine: 1 },
+            });
+        } else {
+            await prisma.assignedRoutine.upsert({
+                where: { idClient_idRoutine: ASSIGNMENT },
+                create: { ...ASSIGNMENT, state: originalAssignmentState },
+                update: { state: originalAssignmentState },
+            });
+        }
+        await prisma.$disconnect();
     });
 
     describe("Autenticación y control de acceso", () => {
