@@ -377,6 +377,9 @@ class FakeRoutineGateway implements IRoutineGateway {
     deleteById(): Promise<void> {
         return Promise.resolve();
     }
+    listRoutineIds(): Promise<readonly number[]> {
+        return Promise.resolve([]);
+    }
 }
 
 describe("AdjustmentRequestPolicy", () => {

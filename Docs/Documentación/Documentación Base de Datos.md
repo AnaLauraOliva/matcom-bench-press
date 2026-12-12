@@ -192,6 +192,20 @@ npm run mongo:seed
 
 Este script lee `backend/scripts/seed-data/routine-structures.ts` e inserta (sin sobrescribir si ya existen) tres estructuras de rutina: fuerza cuerpo completo, resistencia básica y movilidad general.
 
+### Consistencia con PostgreSQL
+
+PostgreSQL es la fuente de verdad de las rutinas y MongoDB solo almacena su estructura. El `_id` de cada documento debe coincidir con un `id_rutina` existente; si una rutina se borra y su documento permanece, queda un **huérfano**.
+
+El backend comprueba esta correspondencia al arrancar y cada `ROUTINE_CONSISTENCY_INTERVAL_SECONDS` segundos (600 por defecto; `0` desactiva la comprobación). Los documentos cuyo `_id` ya no existe en la tabla `Rutina` se eliminan automáticamente. Las rutinas que existen en PostgreSQL pero no tienen documento se informan, pero no se reconstruyen porque los bloques no pueden deducirse de las tablas relacionales.
+
+Para revisar o reparar manualmente:
+
+```bash
+cd backend
+npm run mongo:consistency       # solo informa, no borra
+npm run mongo:consistency:fix   # elimina los documentos huérfanos
+```
+
 ### Volumen de Docker
 
 El servicio `mongo` en `docker-compose.yml` monta el volumen `mongo-data` en `/data/db`. Al igual que con PostgreSQL:

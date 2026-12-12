@@ -33,4 +33,9 @@ export interface IRoutineStructureDataSource {
     findByRoutineId(routineId: number): Promise<IRoutineStructureRecord | null>;
     save(record: IRoutineStructureRecord): Promise<void>;
     deleteByRoutineId(routineId: number): Promise<void>;
+    // Identificadores de todos los documentos almacenados. Se usa para
+    // detectar estructuras huérfanas comparándolos con las rutinas de PostgreSQL.
+    findAllRoutineIds(): Promise<number[]>;
+    // Borra en lote varias estructuras y devuelve cuántas se eliminaron.
+    deleteByRoutineIds(routineIds: readonly number[]): Promise<number>;
 }

@@ -971,4 +971,12 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             this.prisma.routine.deleteMany({ where: { idRoutine } }),
         ]);
     }
+
+    async findAllIds(): Promise<number[]> {
+        const rows = await this.prisma.routine.findMany({
+            select: { idRoutine: true },
+            orderBy: { idRoutine: "asc" },
+        });
+        return rows.map((row) => row.idRoutine);
+    }
 }

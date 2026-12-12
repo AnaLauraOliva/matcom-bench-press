@@ -57,6 +57,8 @@ Ejecuta siempre desde la raíz del repositorio. `start` deja backend y frontend 
 | `make db-migrate` | Aplica las migraciones pendientes de Prisma. | `cd backend && npm run prisma:migrate` (`prisma migrate dev`). Con el historial actual aplica las migraciones existentes sin preguntar; solo pedirá nombre si hay cambios nuevos en `schema.prisma`. |
 | `make db-seed` | Carga en todas las tablas los datos de ejemplo definidos en `backend/prisma/seed.ts`. | `cd backend && npm run prisma:seed`. |
 | `make mongo-seed` | Carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`. | `cd backend && npm run mongo:seed`. |
+| `make mongo-check` | Informa las rutinas sin estructura y las estructuras huérfanas, sin borrar nada. | `cd backend && npm run mongo:consistency`. |
+| `make mongo-fix` | Elimina de MongoDB las estructuras que ya no tienen rutina en PostgreSQL. | `cd backend && npm run mongo:consistency:fix`. |
 | `make db-studio` | Abre Prisma Studio para explorar la base de datos. | `cd backend && npm run prisma:studio`. |
 | `make check` | Verifica tipos, lint y compilación de ambos proyectos. | `npm run typecheck` y `npm run build` en backend, y `npm run lint` y `npm run build` en frontend. |
 | `make reset` | **Destructivo.** Borra la BD completa (estructura y datos de PostgreSQL y MongoDB), las reconstruye desde las migraciones y vuelve a cargar los seeds. Ver [¿Qué pasa con la base de datos?](#qué-pasa-con-la-base-de-datos). | `make stop`, `docker compose down -v`, `make start`, `make db-migrate`, `make db-seed` y `make mongo-seed`. |
@@ -80,6 +82,8 @@ Los mismos comandos se escriben como argumentos de un único script:
 | `.\dev.ps1 db-migrate` | `make db-migrate` | `cd backend; npm run prisma:migrate`. |
 | `.\dev.ps1 db-seed` | `make db-seed` | `cd backend; npm run prisma:seed`. |
 | `.\dev.ps1 mongo-seed` | `make mongo-seed` | `cd backend; npm run mongo:seed`. |
+| `.\dev.ps1 mongo-check` | `make mongo-check` | `cd backend; npm run mongo:consistency`. |
+| `.\dev.ps1 mongo-fix` | `make mongo-fix` | `cd backend; npm run mongo:consistency:fix`. |
 | `.\dev.ps1 db-studio` | `make db-studio` | `cd backend; npm run prisma:studio`. |
 | `.\dev.ps1 check` | `make check` | Typecheck y build de backend, y lint y build de frontend. |
 | `.\dev.ps1 reset` | `make reset` | Apagar, `docker compose down -v`, levantar, migrar y sembrar PostgreSQL y MongoDB (borra la estructura y los datos; ver la sección siguiente). |
@@ -105,6 +109,18 @@ Docker Compose levanta dos servicios de base de datos: **PostgreSQL** (volumen `
 Al terminar, al abrir las BD verás tablas y documentos de demostración. En cambio, **se pierde todo lo que no esté en las migraciones ni en los seeds**: usuarios o rutinas creados al probar, sesiones registradas, estructuras de rutina creadas manualmente en MongoDB y cualquier cambio hecho directamente en las bases de datos. Usa `reset` solo cuando quieras partir de cero; en el día a día usa `stop`.
 
 Si `db-seed` o `mongo-seed` fallan a mitad de proceso, puede quedar una BD con tablas o colecciones vacías o parcialmente llenas, porque los seeds insertan registro por registro. Revisa la salida del comando antes de darlo por bueno.
+
+### Consistencia entre PostgreSQL y MongoDB
+
+Cada rutina se guarda en dos lugares: sus datos relacionales en PostgreSQL (tabla `Rutina`, fuente de verdad) y su estructura variable de bloques y ejercicios en MongoDB (colección `rutina_estructura`, con el mismo identificador en `_id`). Si se borra una rutina directamente en PostgreSQL, si una compensación falla a mitad de proceso o si las bases se desincronizan, puede quedar un documento en MongoDB sin rutina asociada (un **huérfano**).
+
+El backend incluye tres capas de protección:
+
+1. **Compensación en los flujos de escritura**: si se crea una rutina y falla el guardado de su estructura, se elimina la rutina recién creada. Si falla una actualización, se restauran ambas.
+2. **Reconciliación periódica**: al arrancar y luego cada `ROUTINE_CONSISTENCY_INTERVAL_SECONDS` segundos (600 por defecto) se comparan los identificadores de ambas bases y se eliminan los documentos de MongoDB que ya no tienen rutina. Con `0` se desactiva.
+3. **Herramientas manuales**: `make mongo-check` (o `.\dev.ps1 mongo-check`) solo diagnostica y `make mongo-fix` (`.\dev.ps1 mongo-fix`) elimina los huérfanos. Ninguna de las dos toca las rutinas de PostgreSQL.
+
+La reconciliación nunca reconstruye una rutina que exista en PostgreSQL pero no tenga estructura en MongoDB: informa esos identificadores como *rutinas sin estructura* para revisarlas manualmente, porque los bloques no pueden deducirse del modelo relacional.
 
 ### Flujo habitual
 
