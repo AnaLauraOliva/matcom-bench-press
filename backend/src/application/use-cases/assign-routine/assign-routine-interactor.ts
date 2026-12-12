@@ -8,7 +8,6 @@ import {
 } from "../../errors/routine-assignment-errors.js";
 import {
     RoutineAssignmentPermissionDeniedError,
-    RoutineAssignmentRequestNotFoundError,
     RoutineNotSharedWithClientError,
 } from "../../errors/routine-assignment-request-errors.js";
 import type { IAssignableClientGateway } from "../../gateways/assignable-client-gateway.js";
@@ -74,9 +73,10 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
             return;
         }
 
-        // 6.Un entrenador o jefe de sala solo acepta una solicitud real y debe
-        //   atender TODOS los programas que comparten el cliente y la rutina.
-        //   El ADMIN conserva la asignación directa.
+        // 6.Un entrenador o jefe de sala debe atender TODOS los programas que
+        //   comparten el cliente y la rutina. La solicitud pendiente es
+        //   opcional; si existe, se consume al asignar. El ADMIN asigna
+        //   cualquier rutina aprobada a un cliente activo.
         if (actor.role !== "ADMIN") {
             const sharedPrograms = await this.requests.findSharedPrograms(
                 clientId,
@@ -105,34 +105,14 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
                 );
                 return;
             }
-            if (!(await this.requests.exists(clientId, routineId))) {
-                output.presentFailure(
-                    new RoutineAssignmentRequestNotFoundError(
-                        clientId,
-                        routineId,
-                    ),
-                );
-                return;
-            }
         }
 
-        // 7. La asignación consume la solicitud en la misma transacción.
-        //    assign() también garantiza la unicidad ante peticiones simultáneas.
-        const result = await this.assignments.assign(routineId, clientId, {
-            requireRequest: actor.role !== "ADMIN",
-        });
+        // 7. La asignación consume la solicitud si existe y garantiza la
+        //    unicidad ante peticiones simultáneas.
+        const result = await this.assignments.assign(routineId, clientId);
         if (result === "already-assigned") {
             output.presentFailure(
                 new RoutineAlreadyAssignedError(routineId, clientId),
-            );
-            return;
-        }
-        if (result === "request-not-found") {
-            output.presentFailure(
-                new RoutineAssignmentRequestNotFoundError(
-                    clientId,
-                    routineId,
-                ),
             );
             return;
         }

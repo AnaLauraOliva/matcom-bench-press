@@ -221,6 +221,7 @@ function createFakes(options?: {
         exerciseIds: [1],
     };
     const updates = options?.updates ?? [];
+    const markedPending: { idRoutine: number; idActor: number }[] = [];
     const mongo = new Map<number, IRoutineStructureData>();
     mongo.set(10, oldStructure());
     let saveAttempts = 0;
@@ -245,6 +246,12 @@ function createFakes(options?: {
         ): Promise<IRoutineSummary> => {
             updates.push(data);
             return summary(10, data.name, data.parameters);
+        },
+        markModifiedRoutineAsPending: async (
+            idRoutine: number,
+            idActor: number,
+        ): Promise<void> => {
+            markedPending.push({ idRoutine, idActor });
         },
     } as unknown as IRoutineGateway;
 
@@ -275,6 +282,7 @@ function createFakes(options?: {
             new ManualRoutinePolicy(),
         ),
         updates,
+        markedPending,
         mongo,
     };
 }
@@ -361,6 +369,10 @@ describe("UpdateManualRoutineInteractor", () => {
 
         assert.equal(rejectedPresenter.status, 200, rejectedPresenter.failure?.message);
         assert.equal(rejected.updates.length, 1);
+        assert.deepEqual(rejected.markedPending, [
+            { idRoutine: 10, idActor: 6 },
+        ]);
+        assert.equal(accepted.markedPending.length, 0);
     });
 
     test("rechaza la falta de cobertura salvo con force=true", async () => {

@@ -245,6 +245,20 @@ describe("PUT /api/routines/:id", () => {
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.equal(response.body.routine.name, name);
+
+        // La modificación de una rutina rechazada la deja pendiente: se borra
+        // su fila de Validar_Rutina y se registra el evento en el historial.
+        const validation = await prisma.validateRoutine.findUnique({
+            where: { idRoutine: rejectedId },
+        });
+        assert.equal(validation, null);
+
+        const history = await prisma.routineValidationHistory.findFirst({
+            where: { idRoutine: rejectedId },
+            orderBy: { idValidation: "desc" },
+        });
+        assert.equal(history?.state, "Pendiente");
+        assert.equal(history?.idActor, 6);
     });
 
     test("rechaza una estructura con ejercicios no seleccionados sin persistir cambios", async () => {

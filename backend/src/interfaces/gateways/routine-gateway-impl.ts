@@ -9,13 +9,18 @@ import {
     IRoutineWithAccess,
     IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
-import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
+import {
+    IPendingRoutine,
+} from "../../domain/entities/pending-routine.js";
 import {
     IRegisterRoutineValidationResult,
     IRoutineValidationResult,
 } from "../../domain/entities/routine-validation-result.js";
+import {
+    IRoutineValidationHistoryEntry,
+} from "../../domain/entities/routine-validation-history.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
-import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
+import { IRoutineSummary, isRoutineValidationStatus } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
     IRoutineAccessFacts,
@@ -26,6 +31,7 @@ import {
     IRegisterRoutineValidationRecordResult,
     IRoutineBaseRecord,
     IRoutineDataSource,
+    IRoutineValidationHistoryRecord,
     IRoutineWithAccessRecord,
 } from "../data-sources/routine-data-source.js";
 
@@ -93,6 +99,25 @@ export function toRoutineValidationResult(
                       approved: record.routine.approved,
                       observations: record.routine.observations,
                   } satisfies IRoutineValidationResult,
+    };
+}
+
+function toRoutineValidationHistoryEntry(
+    record: IRoutineValidationHistoryRecord,
+): IRoutineValidationHistoryEntry {
+    if (!isRoutineValidationStatus(record.state)) {
+        throw new Error(
+            `Estado de validación desconocido "${record.state}" (rutina ${record.idRoutine}).`,
+        );
+    }
+    return {
+        id: record.idValidation,
+        routineId: record.idRoutine,
+        state: record.state,
+        date: record.date,
+        actorId: record.idActor,
+        actorName: record.actorName,
+        observations: record.observations,
     };
 }
 
@@ -164,6 +189,18 @@ export class RoutineGatewayImpl implements IRoutineGateway {
             observations,
         );
         return toRoutineValidationResult(result);
+    }
+    async findValidationHistory(
+        routineId: number,
+    ): Promise<readonly IRoutineValidationHistoryEntry[]> {
+        const records = await this.dataSource.findValidationHistory(routineId);
+        return records.map(toRoutineValidationHistoryEntry);
+    }
+    markModifiedRoutineAsPending(
+        routineId: number,
+        idActor: number,
+    ): Promise<void> {
+        return this.dataSource.markModifiedRoutineAsPending(routineId, idActor);
     }
     findProgramsForGeneration(
         trainerId: number,

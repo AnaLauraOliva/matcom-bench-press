@@ -76,6 +76,7 @@ export type ControllerName =
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
+    | "getRoutineValidationHistory"
     | "assignRoutine"
     | "changeAssignmentState"
     | "listClientRoutines"
@@ -433,7 +434,7 @@ const enrollmentRequestNotFound: ApiErrorDoc = {
     code: "ENROLLMENT_REQUEST_NOT_FOUND",
     message: "No existe la solicitud de inscripción con id 5.",
     description:
-        "La solicitud indicada no existe o ya fue aceptada o rechazada. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-programa.",
+        "La solicitud indicada no existe o ya fue aceptada o rechazada.",
 };
 
 const enrollmentRequestStateNotAllowed: ApiErrorDoc = {
@@ -511,7 +512,7 @@ const routineAssignmentRequestNotFound: ApiErrorDoc = {
     code: "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND",
     message: "No existe la solicitud de asignación con id 5.",
     description:
-        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-rutina.",
+        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella.",
 };
 
 const routineNotSharedWithClient: ApiErrorDoc = {
@@ -1907,12 +1908,101 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         ],
     },
     {
+        method: "get",
+        path: "/api/routines/:id/validation-history",
+        controller: "getRoutineValidationHistory",
+        summary: "Consultar el historial de validación",
+        description:
+            "Devuelve los eventos de validación de una rutina, del más reciente al más antiguo. Cada entrada guarda el estado (`Pendiente`, `Aprobada` o `Rechazada`), la fecha, el actor que lo realizó y las observaciones. El ADMIN ve el historial de cualquier rutina; un TRAINER solo el de las rutinas que creó; un HEAD_TRAINER el de las rutinas que creó o en las que participó como validador. El CLIENT no tiene acceso.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        success: {
+            status: 200,
+            description: "Historial de validación de la rutina.",
+            schema: {
+                type: "object",
+                required: ["routineId", "history"],
+                properties: {
+                    routineId: { type: "integer", minimum: 1 },
+                    history: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            required: [
+                                "id",
+                                "routineId",
+                                "state",
+                                "date",
+                                "actorId",
+                                "actorName",
+                                "observations",
+                            ],
+                            properties: {
+                                id: { type: "integer", minimum: 1 },
+                                routineId: { type: "integer", minimum: 1 },
+                                state: {
+                                    type: "string",
+                                    enum: [
+                                        "Pendiente",
+                                        "Aprobada",
+                                        "Rechazada",
+                                    ],
+                                },
+                                date: {
+                                    type: "string",
+                                    format: "date-time",
+                                },
+                                actorId: { type: "integer", minimum: 1 },
+                                actorName: { type: "string" },
+                                observations: { type: "string" },
+                            },
+                        },
+                    },
+                },
+            },
+            example: {
+                routineId: 1,
+                history: [
+                    {
+                        id: 2,
+                        routineId: 1,
+                        state: "Aprobada",
+                        date: "2026-10-12T00:00:00.000Z",
+                        actorId: 6,
+                        actorName: "Satoru Gojo",
+                        observations:
+                            "Rutina revisada; carga inicial adecuada",
+                    },
+                    {
+                        id: 1,
+                        routineId: 1,
+                        state: "Pendiente",
+                        date: "2026-10-10T00:00:00.000Z",
+                        actorId: 6,
+                        actorName: "Satoru Gojo",
+                        observations: "",
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAccessDenied,
+            routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "post",
         path: "/api/routines/:id/assignments",
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Para TRAINER y HEAD_TRAINER la solicitud pendiente es obligatoria: debe existir en `Peticion_Asignacion` y el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina. El ADMIN conserva la asignación directa sin solicitud. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. Para TRAINER y HEAD_TRAINER el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina; el ADMIN puede asignar cualquier rutina aprobada. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1951,7 +2041,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAssigned,
             routineNotSharedWithClient,
             routineAssignmentPermissionDenied,
-            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },
@@ -2319,9 +2408,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         method: "post",
         path: "/api/programs/:id/clients",
         controller: "enrollClient",
-        summary: "Aceptar solicitud de inscripción en un programa",
+        summary: "Inscribir un cliente en un programa",
         description:
-            "Acepta la solicitud pendiente de un cliente para inscribirse en el programa indicado en la ruta. El cuerpo indica el `clientId` y opcionalmente el estado final (`Activo`, `Inactivo` o `Completado`). Si no se indica, el tipo de solicitud decide: `DESASIGNAR` deja la inscripción `Inactivo` y `ASIGNAR`/`REASIGNAR` la deja `Activo`. La solicitud pendiente es obligatoria: se inscribe al cliente y se elimina de la base de datos en una transacción. Solo ADMIN, y solo un ADMIN puede fijar el estado `Completado`.",
+            "Inscribe o actualiza la inscripción de un cliente en el programa indicado en la ruta. El cuerpo indica el `clientId` y opcionalmente el estado final (`Activo`, `Inactivo` o `Completado`). Si no se indica y existe una solicitud pendiente, su tipo decide el estado: `DESASIGNAR` deja la inscripción `Inactivo` y `ASIGNAR`/`REASIGNAR` la deja `Activo`; sin solicitud, el estado por defecto es `Activo`. La solicitud es opcional: si existe se elimina en la misma transacción. Solo ADMIN, y solo un ADMIN puede fijar el estado `Completado`.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -2363,7 +2452,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             programNotFound,
             programInactive,
             clientNotFound,
-            enrollmentRequestNotFound,
             ...commonErrors,
         ],
     },

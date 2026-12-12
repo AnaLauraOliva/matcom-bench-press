@@ -62,6 +62,8 @@ model User{
     admin        Admin?
     trainer      Trainer?
 
+    validationHistory RoutineValidationHistory[]
+
     //Agiliza la busqueda por nombre
     @@index([name])
     @@map("Usuario")
@@ -191,6 +193,7 @@ model Routine{
 
   routineBelongProgram RoutineBelongProgram[]
   validateRoutine      ValidateRoutine?
+  validationHistory    RoutineValidationHistory[]
   adjustmentRequests   AdjustmentRequest[]
   includesExercises    IncludesExercise[]
   assignedRoutines     AssignedRoutine[]
@@ -214,6 +217,25 @@ model ValidateRoutine{
 
   @@id([idValdidator,idRoutine])
   @@map("Validar_Rutina")
+}
+
+// Historial completo de la validación de una rutina. Cada evento
+// (Pendiente, Aprobada o Rechazada) agrega una fila nueva; el estado vigente
+// de la rutina sigue viviendo en Validar_Rutina.
+model RoutineValidationHistory{
+  idValidation Int      @id @default(autoincrement()) @map("id_validacion")
+  idRoutine    Int      @map("id_rutina")
+  state        String   @map("estado")
+  date         DateTime @default(now()) @map("fecha") @db.Date
+  observations String   @default("") @map("observaciones")
+  idActor      Int      @map("id_actor")
+
+  routine      Routine  @relation(fields: [idRoutine], references: [idRoutine], onDelete: Cascade)
+  actor        User     @relation(fields: [idActor], references: [idUser])
+
+  @@index([idRoutine])
+  @@index([idActor])
+  @@map("Historial_Validacion_Rutina")
 }
 
 model Exercise{

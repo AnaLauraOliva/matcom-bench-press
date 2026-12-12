@@ -1,7 +1,6 @@
 import { INITIAL_ASSIGNMENT_STATE } from "../../../domain/entities/assignment-state.js";
 import type {
     AssignRoutineDataResult,
-    IAssignRoutineDataOptions,
     IRoutineAssignmentDataSource,
     IRoutineAssignmentRecord,
 } from "../../../interfaces/data-sources/routine-assignment-data-source.js";
@@ -41,23 +40,9 @@ export class PrismaRoutineAssignmentDataSource
     async assign(
         idRoutine: number,
         idClient: number,
-        options: IAssignRoutineDataOptions = {},
     ): Promise<AssignRoutineDataResult> {
         try {
             return await this.prisma.$transaction(async (tx) => {
-                if (options.requireRequest === true) {
-                    const request = await tx.assignmentRequest.findUnique({
-                        where: {
-                            clientId_routineId: {
-                                clientId: idClient,
-                                routineId: idRoutine,
-                            },
-                        },
-                        select: { idRequest: true },
-                    });
-                    if (request === null) return "request-not-found";
-                }
-
                 const existing = await tx.assignedRoutine.findUnique({
                     where: { idClient_idRoutine: { idClient, idRoutine } },
                     select: { idClient: true },

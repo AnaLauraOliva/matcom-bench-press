@@ -162,6 +162,17 @@ export class UpdateManualRoutineInteractor
             throw error;
         }
 
+        // La rutina rechazada vuelve a estar pendiente: se borra su fila de
+        // Validar_Rutina y se registra el evento en el historial. Se hace
+        // después de que ambas bases hayan guardado el cambio para que el
+        // historial no registre una modificación que terminó en rollback.
+        if (current.routine.validation.status === "Rechazada") {
+            await this.routines.markModifiedRoutineAsPending(
+                request.routineId,
+                request.actor.idUser,
+            );
+        }
+
         output.presentSuccess({
             routine: toRoutineDetailsResponse(updated, structure),
         });

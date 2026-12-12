@@ -352,6 +352,12 @@ class FakeRoutineGateway implements IRoutineGateway {
     registerRoutineValidation(): Promise<IRegisterRoutineValidationResult> {
         throw new Error("No usado");
     }
+    findValidationHistory(): Promise<readonly never[]> {
+        return Promise.resolve([]);
+    }
+    markModifiedRoutineAsPending(): Promise<void> {
+        return Promise.resolve();
+    }
     findProgramsForGeneration(): Promise<readonly IProgramGenerationTarget[]> {
         return Promise.resolve([]);
     }

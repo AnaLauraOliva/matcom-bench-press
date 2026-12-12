@@ -394,6 +394,12 @@ function createFakes(options?: {
         },
         registerRoutineValidation: function (idRoutine: number, idTrainer: number, approved: boolean, observations: string): Promise<IRegisterRoutineValidationResult> {
             throw new Error("Function not implemented.");
+        },
+        findValidationHistory: function (idRoutine: number): Promise<readonly never[]> {
+            throw new Error("Function not implemented.");
+        },
+        markModifiedRoutineAsPending: function (idRoutine: number, idActor: number): Promise<void> {
+            throw new Error("Function not implemented.");
         }
     };
 

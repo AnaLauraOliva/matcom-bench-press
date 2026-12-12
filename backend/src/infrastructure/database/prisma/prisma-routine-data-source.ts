@@ -16,6 +16,7 @@ import {
     IRoutineBaseRecord,
     IRoutineDataSource,
     IRoutineEditRecord,
+    IRoutineValidationHistoryRecord,
     IRoutineWithAccessRecord,
 } from "../../../interfaces/data-sources/routine-data-source.js";
 import type { Prisma, PrismaClient } from "../generated/client.js";
@@ -646,27 +647,43 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         observations: string,
     ): Promise<IRegisterRoutineValidationRecordResult> {
         try {
-            const row = await this.prisma.validateRoutine.create({
-                data: {
-                    idValdidator: idTrainer,
-                    idRoutine,
-                    approved,
-                    observations,
-                },
-                select: {
-                    date: true,
-                    approved: true,
-                    observations: true,
-                    routine: { select: { name: true } },
-                    validator: {
-                        select: {
-                            idHeadTrainer: true,
-                            trainer: {
-                                select: { user: { select: { name: true } } },
+            const row = await this.prisma.$transaction(async (tx) => {
+                const created = await tx.validateRoutine.create({
+                    data: {
+                        idValdidator: idTrainer,
+                        idRoutine,
+                        approved,
+                        observations,
+                    },
+                    select: {
+                        date: true,
+                        approved: true,
+                        observations: true,
+                        routine: { select: { name: true } },
+                        validator: {
+                            select: {
+                                idHeadTrainer: true,
+                                trainer: {
+                                    select: {
+                                        user: { select: { name: true } },
+                                    },
+                                },
                             },
                         },
                     },
-                },
+                });
+                // El historial registra el mismo evento con su actor. Ambas
+                // escrituras ocurren en la misma transacción.
+                await tx.routineValidationHistory.create({
+                    data: {
+                        idRoutine,
+                        state: approved ? "Aprobada" : "Rechazada",
+                        idActor: idTrainer,
+                        observations,
+                        date: created.date,
+                    },
+                });
+                return created;
             });
             return {
                 outcome: "validated",
@@ -695,6 +712,61 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             }
         }
     }
+
+    async findValidationHistory(
+        idRoutine: number,
+    ): Promise<readonly IRoutineValidationHistoryRecord[]> {
+        const rows = await this.prisma.routineValidationHistory.findMany({
+            where: { idRoutine },
+            // idValidation mantiene el orden real de los eventos aunque dos
+            // validaciones compartan la misma fecha (la columna es tipo date).
+            orderBy: { idValidation: "desc" },
+            select: {
+                idValidation: true,
+                idRoutine: true,
+                state: true,
+                date: true,
+                idActor: true,
+                observations: true,
+                actor: { select: { name: true } },
+            },
+        });
+        return rows.map((row) => ({
+            idValidation: row.idValidation,
+            idRoutine: row.idRoutine,
+            state: row.state,
+            date: row.date,
+            idActor: row.idActor,
+            actorName: row.actor.name ?? "Desconocido",
+            observations: row.observations,
+        }));
+    }
+
+    async markModifiedRoutineAsPending(
+        idRoutine: number,
+        idActor: number,
+    ): Promise<void> {
+        await this.prisma.$transaction(async (tx) => {
+            const validation = await tx.validateRoutine.findUnique({
+                where: { idRoutine },
+                select: { approved: true },
+            });
+            // Una rutina pendiente ya está en el estado correcto y una aprobada
+            // no puede modificarse. Solo se reinicia la rechazada.
+            if (validation === null || validation.approved) return;
+
+            await tx.validateRoutine.delete({ where: { idRoutine } });
+            await tx.routineValidationHistory.create({
+                data: {
+                    idRoutine,
+                    state: "Pendiente",
+                    idActor,
+                    observations: "",
+                },
+            });
+        });
+    }
+
     async findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],
@@ -734,22 +806,39 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
     }
 
     async create(data: INewRoutineData): Promise<IRoutineBaseRecord> {
-        const row = await this.prisma.routine.create({
-            data: {
-                name: data.name,
-                idCreator: data.creatorId,
-                strength: data.parameters.strength,
-                cardio: data.parameters.cardio,
-                flexibility: data.parameters.flexibility,
-                exercisesNumber: data.parameters.exercisesNumber,
-                routineBelongProgram: {
-                    create: data.programIds.map((idProgram) => ({ idProgram })),
+        const row = await this.prisma.$transaction(async (tx) => {
+            const created = await tx.routine.create({
+                data: {
+                    name: data.name,
+                    idCreator: data.creatorId,
+                    strength: data.parameters.strength,
+                    cardio: data.parameters.cardio,
+                    flexibility: data.parameters.flexibility,
+                    exercisesNumber: data.parameters.exercisesNumber,
+                    routineBelongProgram: {
+                        create: data.programIds.map((idProgram) => ({
+                            idProgram,
+                        })),
+                    },
+                    includesExercises: {
+                        create: data.exerciseIds.map((idExercise) => ({
+                            idExercise,
+                        })),
+                    },
                 },
-                includesExercises: {
-                    create: data.exerciseIds.map((idExercise) => ({ idExercise })),
+                select: routineListSelect(),
+            });
+            // Toda rutina nace pendiente de validación; el evento queda en el
+            // historial con su creador como actor.
+            await tx.routineValidationHistory.create({
+                data: {
+                    idRoutine: created.idRoutine,
+                    state: "Pendiente",
+                    idActor: data.creatorId,
+                    observations: "",
                 },
-            },
-            select: routineListSelect(),
+            });
+            return created;
         });
         return toBaseRecord(row);
     }

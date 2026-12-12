@@ -88,6 +88,16 @@ export interface IRegisterRoutineValidationRecordResult {
     readonly routine: IRoutineValidationRecord | null;
 }
 
+export interface IRoutineValidationHistoryRecord {
+    readonly idValidation: number;
+    readonly idRoutine: number;
+    readonly state: string;
+    readonly date: Date;
+    readonly idActor: number;
+    readonly actorName: string;
+    readonly observations: string;
+}
+
 export interface IRoutineDataSource {
     findByIdWithAccess(
         idRoutine: number,
@@ -112,6 +122,13 @@ export interface IRoutineDataSource {
         approved: boolean,
         observations: string,
     ): Promise<IRegisterRoutineValidationRecordResult>;
+    findValidationHistory(
+        idRoutine: number,
+    ): Promise<readonly IRoutineValidationHistoryRecord[]>;
+    markModifiedRoutineAsPending(
+        idRoutine: number,
+        idActor: number,
+    ): Promise<void>;
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],

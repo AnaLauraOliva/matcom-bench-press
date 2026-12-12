@@ -1,6 +1,7 @@
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import { IRegisterRoutineValidationResult } from "../../domain/entities/routine-validation-result.js";
+import { IRoutineValidationHistoryEntry } from "../../domain/entities/routine-validation-history.js";
 import {
     IGenerationParameters,
     IRoutineSummary,
@@ -133,6 +134,15 @@ export interface IRoutineGateway {
         approved: boolean,
         observations: string,
     ): Promise<IRegisterRoutineValidationResult>;
+    findValidationHistory(
+        idRoutine: number,
+    ): Promise<readonly IRoutineValidationHistoryEntry[]>;
+    // Si la rutina estaba rechazada, borra su fila de Validar_Rutina y deja el
+    // evento Pendiente en el historial. Si está pendiente no hace nada.
+    markModifiedRoutineAsPending(
+        idRoutine: number,
+        idActor: number,
+    ): Promise<void>;
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],

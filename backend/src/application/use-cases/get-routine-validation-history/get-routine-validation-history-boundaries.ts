@@ -1,0 +1,25 @@
+import type { IRoutineValidationHistoryEntry } from "../../../domain/entities/routine-validation-history.js";
+import type { IUserActor } from "../../../domain/entities/user-actor.js";
+import type { IFailureOutputBoundary } from "../../boundaries/failure-output-boundary.js";
+
+export interface IGetRoutineValidationHistoryRequest {
+    readonly actor: IUserActor;
+    readonly routineId: number;
+}
+
+export interface IGetRoutineValidationHistoryResponse {
+    readonly routineId: number;
+    readonly history: readonly IRoutineValidationHistoryEntry[];
+}
+
+export interface IGetRoutineValidationHistoryInputBoundary {
+    execute(
+        request: IGetRoutineValidationHistoryRequest,
+        output: IGetRoutineValidationHistoryOutputBoundary,
+    ): Promise<void>;
+}
+
+export interface IGetRoutineValidationHistoryOutputBoundary
+    extends IFailureOutputBoundary {
+    presentSuccess(response: IGetRoutineValidationHistoryResponse): void;
+}

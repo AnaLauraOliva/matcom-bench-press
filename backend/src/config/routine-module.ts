@@ -9,6 +9,7 @@ import { CreateManualRoutineInteractor } from "../application/use-cases/create-m
 import { UpdateManualRoutineInteractor } from "../application/use-cases/update-manual-routine/update-manual-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
+import { GetRoutineValidationHistoryInteractor } from "../application/use-cases/get-routine-validation-history/get-routine-validation-history-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
 import { ListValidationRoutinesInteractor } from "../application/use-cases/list-validation-routines/list-validation-routines-interactor.js";
@@ -34,6 +35,7 @@ import { CreateManualRoutineController } from "../interfaces/controllers/create-
 import { UpdateManualRoutineController } from "../interfaces/controllers/update-manual-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
+import { GetRoutineValidationHistoryController } from "../interfaces/controllers/get-routine-validation-history-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
 import { ListValidationRoutinesController } from "../interfaces/controllers/list-validation-routines-controller.js";
@@ -113,6 +115,8 @@ export function createRoutineControllers({
         nameResolver,
     );
     const getRoutineParameters = new GetRoutineParametersInteractor(accessChecker);
+    const getRoutineValidationHistory =
+        new GetRoutineValidationHistoryInteractor(routines);
     const assignRoutine = new AssignRoutineInteractor( 
         accessChecker,
         assignmentPolicy,
@@ -157,6 +161,11 @@ export function createRoutineControllers({
             sessions,
             getRoutineParameters,
         ),
+        getRoutineValidationHistory:
+            new GetRoutineValidationHistoryController(
+                sessions,
+                getRoutineValidationHistory,
+            ),
         assignRoutine: new AssignRoutineController(sessions, assignRoutine), 
         changeAssignmentState: new ChangeAssignmentStateController( 
             sessions,
