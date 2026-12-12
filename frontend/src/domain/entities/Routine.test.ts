@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest'
 import {
   approvedRoutinesForProgram,
   formatDuration,
+  pendingRoutinesToValidate,
   routineMatchesSearch,
   totalAssignedClients,
   type RoutineSummary,
 } from './Routine'
+import type { TrainingProgramSummary } from './TrainingProgram'
 
 function routine(overrides: Partial<RoutineSummary> = {}): RoutineSummary {
   return {
@@ -18,6 +20,21 @@ function routine(overrides: Partial<RoutineSummary> = {}): RoutineSummary {
     programNames: [],
     assignedClientsCount: 0,
     validationStatus: 'Pendiente',
+    ...overrides,
+  }
+}
+
+function program(overrides: Partial<TrainingProgramSummary> = {}): TrainingProgramSummary {
+  return {
+    id: 1,
+    name: 'Programa',
+    active: true,
+    objective: '',
+    description: '',
+    enrolledClientsCount: 0,
+    routineCount: 0,
+    canGenerate: false,
+    canValidate: false,
     ...overrides,
   }
 }
@@ -56,6 +73,22 @@ describe('rutinas', () => {
     ]
 
     expect(approvedRoutinesForProgram(routines, 'Hipertrofia inicial')).toEqual([routines[0]])
+  })
+
+  it('deja pendientes solo las rutinas de programas que puede validar por completo', () => {
+    const programs: TrainingProgramSummary[] = [
+      program({ id: 1, name: 'Hipertrofia inicial', canValidate: true }),
+      program({ id: 2, name: 'Resistencia general', canValidate: false }),
+    ]
+    const routines = [
+      routine({ id: 1, programNames: ['Hipertrofia inicial'] }),
+      routine({ id: 2, programNames: ['Resistencia general'] }),
+      routine({ id: 3, programNames: ['Hipertrofia inicial'], validationStatus: 'Aprobada' }),
+      routine({ id: 4, programNames: ['Hipertrofia inicial', 'Resistencia general'] }),
+      routine({ id: 5, programNames: [] }),
+    ]
+
+    expect(pendingRoutinesToValidate(routines, programs).map((item) => item.id)).toEqual([1])
   })
 
   it('formatea la duración en minutos y segundos omitiendo los ceros', () => {

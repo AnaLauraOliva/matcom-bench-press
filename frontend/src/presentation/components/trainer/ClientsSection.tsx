@@ -11,7 +11,10 @@ import {
   approvedRoutinesForProgram,
   type RoutineSummary,
 } from '../../../domain/entities/Routine'
-import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
+import {
+  attendsProgram,
+  type TrainingProgramSummary,
+} from '../../../domain/entities/TrainingProgram'
 import { formatDate } from '../../utils/formatDate'
 
 import SearchField from '../common/SearchField'
@@ -43,7 +46,7 @@ function ClientsSection({
 
   const manageableAssignments = useMemo(() => {
     const programIds = programs
-      .filter((program) => program.permissions.canGenerate)
+      .filter(attendsProgram)
       .map((program) => program.id)
 
     return assignments.filter((assignment) => programIds.includes(assignment.programId))

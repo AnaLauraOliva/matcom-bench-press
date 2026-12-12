@@ -14,7 +14,8 @@ export class MockProgramRepository implements ProgramRepository {
           'Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y una progresión de carga controlada.',
         enrolledClientsCount: 12,
         routineCount: 3,
-        permissions: { canGenerate: true, canValidate: false },
+        canGenerate: true,
+        canValidate: true,
       },
       {
         id: 2,
@@ -25,7 +26,8 @@ export class MockProgramRepository implements ProgramRepository {
           'Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.',
         enrolledClientsCount: 7,
         routineCount: 3,
-        permissions: { canGenerate: true, canValidate: true },
+        canGenerate: false,
+        canValidate: true,
       },
       {
         id: 3,
@@ -36,7 +38,8 @@ export class MockProgramRepository implements ProgramRepository {
           'Programa basado en estiramientos y ejercicios de movilidad articular para mejorar la flexibilidad y prevenir lesiones.',
         enrolledClientsCount: 5,
         routineCount: 2,
-        permissions: { canGenerate: true, canValidate: false },
+        canGenerate: true,
+        canValidate: true,
       },
       {
         id: 4,
@@ -47,7 +50,8 @@ export class MockProgramRepository implements ProgramRepository {
           'Programa específico de rendimiento, con trabajo de fuerza, potencia y acondicionamiento orientado a competición.',
         enrolledClientsCount: 0,
         routineCount: 1,
-        permissions: { canGenerate: false, canValidate: false },
+        canGenerate: false,
+        canValidate: false,
       },
     ]
   }
