@@ -11,13 +11,39 @@
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import "dotenv/config";
+import { after, before, describe, test } from "node:test";
+import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import { assertError, login, request, SEED_USERS } from "./support/api.js";
 
+const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
 const tokens: Record<string, string> = {};
+
+// Esta suite asigna la rutina 1 al cliente 11 y la desactiva. Guardamos el
+// estado original para no contaminar otras suites que cuentan asignaciones.
+let originalAssignmentState: string | null = null;
+
+async function restoreAssignment(): Promise<void> {
+    const where = { idClient: 11, idRoutine: 1 };
+    if (originalAssignmentState !== null) {
+        await prisma.assignedRoutine.upsert({
+            where: { idClient_idRoutine: where },
+            create: { ...where, state: originalAssignmentState },
+            update: { state: originalAssignmentState },
+        });
+        return;
+    }
+    await prisma.assignedRoutine.deleteMany({ where });
+}
 
 describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
     before(async () => {
+        const assignment = await prisma.assignedRoutine.findUnique({
+            where: { idClient_idRoutine: { idClient: 11, idRoutine: 1 } },
+            select: { state: true },
+        });
+        originalAssignmentState = assignment?.state ?? null;
+
         tokens.admin = await login(SEED_USERS.admin.email, SEED_USERS.admin.password);
         tokens.headTrainer = await login(
             SEED_USERS.headTrainer.email,
@@ -415,5 +441,10 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
                 "INVALID_DATA",
             );
         });
+    });
+
+    after(async () => {
+        await restoreAssignment();
+        await prisma.$disconnect();
     });
 });

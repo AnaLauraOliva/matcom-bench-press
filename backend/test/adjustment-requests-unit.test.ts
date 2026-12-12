@@ -125,6 +125,7 @@ function sampleRoutine(
         },
         programNames: ["Resistencia general"],
         assignedClientsCount: 1,
+        automaticGeneration: true,
         creatorSpecialty: "Resistencia",
         validation: {
             status,
