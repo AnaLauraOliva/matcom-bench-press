@@ -5,6 +5,7 @@ import {
 import {
     INewRoutineData,
     IRoutineFilters,
+    IRoutineValidationHistoryFilters,
     IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
@@ -98,6 +99,11 @@ export interface IRoutineValidationHistoryRecord {
     readonly observations: string;
 }
 
+export interface IRoutineValidationHistoryRecordPage {
+    readonly entries: readonly IRoutineValidationHistoryRecord[];
+    readonly total: number;
+}
+
 export interface IRoutineDataSource {
     findByIdWithAccess(
         idRoutine: number,
@@ -124,7 +130,9 @@ export interface IRoutineDataSource {
     ): Promise<IRegisterRoutineValidationRecordResult>;
     findValidationHistory(
         idRoutine: number,
-    ): Promise<readonly IRoutineValidationHistoryRecord[]>;
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryRecordPage>;
+    hasValidationAction(idRoutine: number, actorId: number): Promise<boolean>;
     markModifiedRoutineAsPending(
         idRoutine: number,
         idActor: number,

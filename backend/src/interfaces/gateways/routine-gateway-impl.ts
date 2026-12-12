@@ -6,6 +6,8 @@ import {
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
+    IRoutineValidationHistoryFilters,
+    IRoutineValidationHistoryPage,
     IRoutineWithAccess,
     IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
@@ -192,9 +194,19 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     }
     async findValidationHistory(
         routineId: number,
-    ): Promise<readonly IRoutineValidationHistoryEntry[]> {
-        const records = await this.dataSource.findValidationHistory(routineId);
-        return records.map(toRoutineValidationHistoryEntry);
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryPage> {
+        const page = await this.dataSource.findValidationHistory(
+            routineId,
+            filters,
+        );
+        return {
+            entries: page.entries.map(toRoutineValidationHistoryEntry),
+            total: page.total,
+        };
+    }
+    hasValidationAction(idRoutine: number, actorId: number): Promise<boolean> {
+        return this.dataSource.hasValidationAction(idRoutine, actorId);
     }
     markModifiedRoutineAsPending(
         routineId: number,

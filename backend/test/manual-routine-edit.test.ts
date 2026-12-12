@@ -182,6 +182,33 @@ describe("PUT /api/routines/:id", () => {
         assertError(response, 403, "ROUTINE_ACCESS_DENIED");
     });
 
+    test("solo el creador puede modificar la rutina", async () => {
+        // Rutina creada por trainer7 en el programa 2, donde el jefe de sala
+        // también tiene permiso de generación: el rechazo debe venir del
+        // creador, no de los permisos de programa.
+        const created = await request("POST", "/api/routines/manual", {
+            token: sessions.trainer7,
+            body: body({
+                name: `Rutina de entrenador ${uniqueSuffix()}`,
+                programIds: [2],
+                force: true,
+            }),
+        });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const trainerRoutineId = created.body.routine.id as number;
+        createdRoutineIds.push(trainerRoutineId);
+
+        const response = await request(
+            "PUT",
+            `/api/routines/${trainerRoutineId}`,
+            {
+                token: sessions.headTrainer,
+                body: body({ programIds: [2], force: true }),
+            },
+        );
+        assertError(response, 403, "ROUTINE_ACCESS_DENIED");
+    });
+
     test("exige todos los campos obligatorios", async () => {
         const response = await request("PUT", `/api/routines/${routineId}`, {
             token: sessions.headTrainer,

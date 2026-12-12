@@ -94,6 +94,7 @@ const PROGRAMS: readonly IProgramGenerationTarget[] = [
 ];
 
 const headTrainer: IUserActor = { idUser: 6, role: "HEAD_TRAINER" };
+const otherTrainer: IUserActor = { idUser: 7, role: "TRAINER" };
 const client: IUserActor = { idUser: 9, role: "CLIENT" };
 
 function input(
@@ -116,12 +117,13 @@ function summary(
     name: string,
     parameters: IRoutineSummary["parameters"],
     status: RoutineValidationStatus = "Pendiente",
+    idCreator = 6,
 ): IRoutineSummary {
     return {
         id,
         name,
         date: new Date("2026-12-10"),
-        idCreator: 6,
+        idCreator,
         creatorName: "Satoru Gojo",
         creatorSpecialty: "Fuerza e hipertrofia",
         parameters,
@@ -193,6 +195,7 @@ function createFakes(options?: {
     hasCurrentPermission?: boolean;
     routineExists?: boolean;
     validationStatus?: RoutineValidationStatus;
+    idCreator?: number;
     updates?: IUpdateRoutineData[];
 }) {
     const previousSummary = summary(
@@ -200,6 +203,7 @@ function createFakes(options?: {
         "Nombre anterior",
         { strength: 1, cardio: 0, flexibility: 0, exercisesNumber: 1 },
         options?.validationStatus,
+        options?.idCreator ?? 6,
     );
     const current: IRoutineEditState = {
         routine: previousSummary,
@@ -340,6 +344,21 @@ describe("RegenerateRoutineInteractor", () => {
         );
         assert.equal(missingPresenter.failure?.code, "ROUTINE_NOT_FOUND");
         assert.equal(missing.updates.length, 0);
+    });
+
+    test("solo el creador puede regenerar la rutina", async () => {
+        // El actor tiene permiso en el programa, pero no creó la rutina.
+        const fakes = createFakes({ idCreator: 6 });
+        const presenter = new TestPresenter();
+
+        await fakes.interactor.execute(
+            { actor: otherTrainer, routineId: 10, data: input() },
+            presenter,
+        );
+
+        assert.equal(presenter.status, 403);
+        assert.equal(presenter.failure?.code, "ROUTINE_ACCESS_DENIED");
+        assert.equal(fakes.updates.length, 0);
     });
 
     test("exige permiso de generación en los programas actuales", async () => {

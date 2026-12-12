@@ -1,11 +1,13 @@
-import type { IRoutineValidationHistoryEntry } from "../../../domain/entities/routine-validation-history.js";
 import type { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import type { IUserActor } from "../../../domain/entities/user-actor.js";
 import {
     RoutineAccessDeniedError,
     RoutineNotFoundError,
 } from "../../errors/application-errors.js";
-import type { IRoutineGateway } from "../../gateways/routine-gateway.js";
+import type {
+    IRoutineGateway,
+    IRoutineValidationHistoryFilters,
+} from "../../gateways/routine-gateway.js";
 import type {
     IGetRoutineValidationHistoryInputBoundary,
     IGetRoutineValidationHistoryOutputBoundary,
@@ -30,16 +32,13 @@ export class GetRoutineValidationHistoryInteractor
             return;
         }
 
-        const history = await this.routines.findValidationHistory(
-            request.routineId,
-        );
         if (
-            !canViewHistory(
+            !(await this.canViewHistory(
                 request.actor,
+                request.routineId,
                 current.routine.idCreator,
                 current.routine.validation,
-                history,
-            )
+            ))
         ) {
             output.presentFailure(
                 new RoutineAccessDeniedError(request.routineId),
@@ -47,35 +46,42 @@ export class GetRoutineValidationHistoryInteractor
             return;
         }
 
+        const page = await this.routines.findValidationHistory(
+            request.routineId,
+            request.filters,
+        );
+
         output.presentSuccess({
             routineId: request.routineId,
-            history,
+            history: page.entries,
+            total: page.total,
+            page: request.filters.page,
+            limit: request.filters.limit,
         });
     }
-}
 
-function canViewHistory(
-    actor: IUserActor,
-    creatorId: number,
-    validation: IRoutineValidation,
-    history: readonly IRoutineValidationHistoryEntry[],
-): boolean {
-    switch (actor.role) {
-        case "ADMIN":
-            return true;
-        case "CLIENT":
-            return false;
-        case "TRAINER":
-            return creatorId === actor.idUser;
-        case "HEAD_TRAINER":
-            return (
-                creatorId === actor.idUser ||
-                validation.validatorId === actor.idUser ||
-                history.some(
-                    (entry) =>
-                        entry.actorId === actor.idUser &&
-                        entry.state !== "Pendiente",
-                )
-            );
+    private async canViewHistory(
+        actor: IUserActor,
+        routineId: number,
+        creatorId: number,
+        validation: IRoutineValidation,
+    ): Promise<boolean> {
+        switch (actor.role) {
+            case "ADMIN":
+                return true;
+            case "CLIENT":
+                return false;
+            case "TRAINER":
+                return creatorId === actor.idUser;
+            case "HEAD_TRAINER":
+                return (
+                    creatorId === actor.idUser ||
+                    validation.validatorId === actor.idUser ||
+                    (await this.routines.hasValidationAction(
+                        routineId,
+                        actor.idUser,
+                    ))
+                );
+        }
     }
 }

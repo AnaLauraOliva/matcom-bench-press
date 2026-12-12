@@ -48,6 +48,10 @@ describe("POST /api/routines/:id/regenerate", () => {
             SEED_USERS.headTrainer.email,
             SEED_USERS.headTrainer.password,
         );
+        sessions.trainer7 = await login(
+            SEED_USERS.trainer7.email,
+            SEED_USERS.trainer7.password,
+        );
         sessions.client9 = await login(
             SEED_USERS.client9.email,
             SEED_USERS.client9.password,
@@ -104,6 +108,35 @@ describe("POST /api/routines/:id/regenerate", () => {
             { token: sessions.client9, body: body() },
         );
         assertError(response, 403, "ROUTINE_GENERATION_FORBIDDEN");
+    });
+
+    test("solo el creador puede regenerar una rutina", async () => {
+        // Rutina creada por trainer7 en el programa 2, donde el jefe de sala
+        // también tiene permiso de generación: el rechazo debe venir del
+        // creador, no de los permisos de programa.
+        const generationBody = {
+            programIds: [2],
+            exerciseCount: 2,
+            typeProportions: { FUERZA: 100, CARDIO: 0, FLEXIBILIDAD: 0 },
+            intensity: "MEDIA",
+        };
+        const created = await request("POST", "/api/routines", {
+            token: sessions.trainer7,
+            body: generationBody,
+        });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const trainerRoutineId = created.body.routine.id as number;
+        createdRoutineIds.push(trainerRoutineId);
+
+        const response = await request(
+            "POST",
+            `/api/routines/${trainerRoutineId}/regenerate`,
+            {
+                token: sessions.headTrainer,
+                body: generationBody,
+            },
+        );
+        assertError(response, 403, "ROUTINE_ACCESS_DENIED");
     });
 
     test("devuelve 404 si la rutina no existe", async () => {

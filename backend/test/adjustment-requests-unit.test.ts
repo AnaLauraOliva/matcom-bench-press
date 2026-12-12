@@ -31,6 +31,7 @@ import type {
     INewRoutineData,
     IRoutineEditState,
     IRoutineGateway,
+    IRoutineValidationHistoryPage,
     IRoutineWithAccess,
 } from "../src/application/gateways/routine-gateway.js";
 import type { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
@@ -352,8 +353,11 @@ class FakeRoutineGateway implements IRoutineGateway {
     registerRoutineValidation(): Promise<IRegisterRoutineValidationResult> {
         throw new Error("No usado");
     }
-    findValidationHistory(): Promise<readonly never[]> {
-        return Promise.resolve([]);
+    findValidationHistory(): Promise<IRoutineValidationHistoryPage> {
+        return Promise.resolve({ entries: [], total: 0 });
+    }
+    hasValidationAction(): Promise<boolean> {
+        return Promise.resolve(false);
     }
     markModifiedRoutineAsPending(): Promise<void> {
         return Promise.resolve();

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import {
+    ROUTINE_VALIDATION_HISTORY_SORT_FIELDS,
+} from "../../application/gateways/routine-gateway.js";
 import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
 import type { BlockType } from "../../domain/entities/block-types.js";
 import { EXERCISE_INTENSITIES } from "../../domain/entities/exercise.js";
@@ -7,8 +10,17 @@ import {
     MIN_ROUTINE_EXERCISES,
     ROUTINE_NAME_MAX_LENGTH,
 } from "../../domain/entities/routine-generation.js";
+import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routine-summary.js";
 
 const positiveInt = z.number().int().positive();
+const positiveId = z.coerce.number().int().positive();
+
+const isoDateStart = z.iso
+    .date()
+    .transform((value) => new Date(`${value}T00:00:00.000Z`));
+const isoDateEnd = z.iso
+    .date()
+    .transform((value) => new Date(`${value}T23:59:59.999Z`));
 
 export const routineIdParamsSchema = z.object({
     id: z.coerce
@@ -42,6 +54,56 @@ export const routineListQuerySchema = z.object({
         .max(100)
         .default(20),
 });
+
+export const routineValidationHistoryQuerySchema = z
+    .object({
+        // Texto libre sobre el nombre del actor y las observaciones.
+        search: z
+            .string()
+            .trim()
+            .min(1)
+            .max(100)
+            .optional()
+            .describe("Busca por nombre del actor o por observaciones."),
+        state: z
+            .enum(ROUTINE_VALIDATION_STATUSES)
+            .optional()
+            .describe("Estado del evento: Pendiente, Aprobada o Rechazada."),
+        actorId: positiveId
+            .optional()
+            .describe("Identificador del usuario que realizó la acción."),
+        dateFrom: isoDateStart
+            .optional()
+            .describe("Primer día del rango, inclusive (YYYY-MM-DD)."),
+        dateTo: isoDateEnd
+            .optional()
+            .describe("Último día del rango, inclusive (YYYY-MM-DD)."),
+        sortBy: z
+            .enum(ROUTINE_VALIDATION_HISTORY_SORT_FIELDS)
+            .optional()
+            .describe(
+                "Campo de orden: id (del evento), date, state o actorName.",
+            ),
+        sortOrder: z
+            .enum(["asc", "desc"])
+            .optional()
+            .describe("Dirección del orden: asc o desc."),
+        page: z.coerce.number().int().min(1).default(1),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
+    })
+    .superRefine((data, ctx) => {
+        if (
+            data.dateFrom !== undefined &&
+            data.dateTo !== undefined &&
+            data.dateFrom > data.dateTo
+        ) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "dateFrom no puede ser posterior a dateTo",
+                path: ["dateFrom"],
+            });
+        }
+    });
 
 export const generateRoutineBodySchema = z
     .object({

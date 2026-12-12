@@ -15,6 +15,7 @@ import {
     manualRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
+    routineValidationHistoryQuerySchema,
 } from "../validators/routine-schemas.js";
 import {
     assignRoutineBodySchema,
@@ -1691,7 +1692,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateManualRoutine",
         summary: "Modificar rutina manualmente",
         description:
-            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas pendientes o rechazadas; una rutina ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas pendientes o rechazadas; una rutina ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1773,7 +1774,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "regenerateRoutine",
         summary: "Regenerar rutina automáticamente",
         description:
-            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina aprobada (409); las pendientes y rechazadas sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
+            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo el usuario que creó la rutina puede regenerarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina aprobada (409); las pendientes y rechazadas sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1987,18 +1988,22 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "getRoutineValidationHistory",
         summary: "Consultar el historial de validación",
         description:
-            "Devuelve los eventos de validación de una rutina, del más reciente al más antiguo. Cada entrada guarda el estado (`Pendiente`, `Aprobada` o `Rechazada`), la fecha, el actor que lo realizó y las observaciones. El ADMIN ve el historial de cualquier rutina; un TRAINER solo el de las rutinas que creó; un HEAD_TRAINER el de las rutinas que creó o en las que participó como validador. El CLIENT no tiene acceso.",
+            "Devuelve los eventos de validación de una rutina, del más reciente al más antiguo por defecto. Cada entrada guarda el estado (`Pendiente`, `Aprobada` o `Rechazada`), la fecha, el actor que lo realizó y las observaciones. Filtros opcionales: `state`, `actorId`, `search` (nombre del actor u observaciones) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). Ordena con `sortBy` (id del evento, date, state, actorName) y `sortOrder` (asc, desc). Pagina con `page` y `limit` (máximo 100). El ADMIN ve el historial de cualquier rutina; un TRAINER solo el de las rutinas que creó; un HEAD_TRAINER el de las rutinas que creó o en las que participó como validador. El CLIENT no tiene acceso.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
+        querySchema: routineValidationHistoryQuerySchema,
         success: {
             status: 200,
             description: "Historial de validación de la rutina.",
             schema: {
                 type: "object",
-                required: ["routineId", "history"],
+                required: ["routineId", "history", "total", "page", "limit"],
                 properties: {
                     routineId: { type: "integer", minimum: 1 },
+                    total: { type: "integer", minimum: 0 },
+                    page: { type: "integer", minimum: 1 },
+                    limit: { type: "integer", minimum: 1 },
                     history: {
                         type: "array",
                         items: {
@@ -2037,6 +2042,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             },
             example: {
                 routineId: 1,
+                total: 2,
+                page: 1,
+                limit: 20,
                 history: [
                     {
                         id: 2,

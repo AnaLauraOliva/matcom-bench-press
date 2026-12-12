@@ -167,7 +167,11 @@ export interface IRoutineGateway {
     ): Promise<IRegisterRoutineValidationResult>;
     findValidationHistory(
         idRoutine: number,
-    ): Promise<readonly IRoutineValidationHistoryEntry[]>;
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryPage>;
+    // Indica si el actor registró algún evento de validación (Aprobada o
+    // Rechazada) en la rutina. Se usa para el alcance del historial.
+    hasValidationAction(idRoutine: number, actorId: number): Promise<boolean>;
     // Si la rutina estaba rechazada, borra su fila de Validar_Rutina y deja el
     // evento Pendiente en el historial. Si está pendiente no hace nada.
     markModifiedRoutineAsPending(

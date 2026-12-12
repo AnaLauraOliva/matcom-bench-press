@@ -55,6 +55,15 @@ export class UpdateManualRoutineInteractor
             return;
         }
 
+        // Solo el creador puede modificar su rutina, aunque sea jefe de sala y
+        // tenga permiso de generación en todos los programas.
+        if (current.routine.idCreator !== request.actor.idUser) {
+            output.presentFailure(
+                new RoutineAccessDeniedError(request.routineId),
+            );
+            return;
+        }
+
         // Para modificar una rutina no basta con tener permiso en los programas
         // nuevos: también hay que poder generar en los programas actuales.
         const currentPrograms = await this.routines.findProgramsForGeneration(

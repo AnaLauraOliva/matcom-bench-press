@@ -1,6 +1,7 @@
 import {
     INewRoutineData,
     IRoutineFilters,
+    IRoutineValidationHistoryFilters,
     IUpdateRoutineData,
 } from "../../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
@@ -17,6 +18,7 @@ import {
     IRoutineDataSource,
     IRoutineEditRecord,
     IRoutineValidationHistoryRecord,
+    IRoutineValidationHistoryRecordPage,
     IRoutineWithAccessRecord,
 } from "../../../interfaces/data-sources/routine-data-source.js";
 import type { Prisma, PrismaClient } from "../generated/client.js";
@@ -30,6 +32,59 @@ function prismaErrorCode(error: unknown): string | undefined {
     }
     const code = (error as { readonly code?: unknown }).code;
     return typeof code === "string" ? code : undefined;
+}
+
+function validationHistoryWhere(
+    idRoutine: number,
+    filters: IRoutineValidationHistoryFilters,
+): Prisma.RoutineValidationHistoryWhereInput {
+    const where: Prisma.RoutineValidationHistoryWhereInput = { idRoutine };
+    if (filters.state !== undefined) where.state = filters.state;
+    if (filters.actorId !== undefined) where.idActor = filters.actorId;
+    if (filters.search !== undefined && filters.search.length > 0) {
+        where.OR = [
+            {
+                actor: {
+                    name: { contains: filters.search, mode: "insensitive" },
+                },
+            },
+            {
+                observations: {
+                    contains: filters.search,
+                    mode: "insensitive",
+                },
+            },
+        ];
+    }
+    if (filters.dateFrom !== undefined || filters.dateTo !== undefined) {
+        where.date = {
+            ...(filters.dateFrom !== undefined
+                ? { gte: filters.dateFrom }
+                : {}),
+            ...(filters.dateTo !== undefined ? { lte: filters.dateTo } : {}),
+        };
+    }
+    return where;
+}
+
+// idValidation mantiene el orden real de los eventos aunque dos validaciones
+// compartan la misma fecha (la columna es tipo date).
+function validationHistoryOrderBy(
+    filters: IRoutineValidationHistoryFilters,
+): Prisma.RoutineValidationHistoryOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "date":
+            return [{ date: dir }, { idValidation: "desc" }];
+        case "state":
+            return [{ state: dir }, { idValidation: "desc" }];
+        case "actorName":
+            return [{ actor: { name: dir } }, { idValidation: "desc" }];
+        case "id":
+        case undefined:
+        default:
+            return [{ idValidation: dir }];
+    }
 }
 
 // Este es el where de consultar por rutinas
@@ -715,31 +770,54 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
 
     async findValidationHistory(
         idRoutine: number,
-    ): Promise<readonly IRoutineValidationHistoryRecord[]> {
-        const rows = await this.prisma.routineValidationHistory.findMany({
-            where: { idRoutine },
-            // idValidation mantiene el orden real de los eventos aunque dos
-            // validaciones compartan la misma fecha (la columna es tipo date).
-            orderBy: { idValidation: "desc" },
-            select: {
-                idValidation: true,
-                idRoutine: true,
-                state: true,
-                date: true,
-                idActor: true,
-                observations: true,
-                actor: { select: { name: true } },
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryRecordPage> {
+        const where = validationHistoryWhere(idRoutine, filters);
+        const [rows, total] = await this.prisma.$transaction([
+            this.prisma.routineValidationHistory.findMany({
+                where,
+                orderBy: validationHistoryOrderBy(filters),
+                skip: (filters.page - 1) * filters.limit,
+                take: filters.limit,
+                select: {
+                    idValidation: true,
+                    idRoutine: true,
+                    state: true,
+                    date: true,
+                    idActor: true,
+                    observations: true,
+                    actor: { select: { name: true } },
+                },
+            }),
+            this.prisma.routineValidationHistory.count({ where }),
+        ]);
+        return {
+            entries: rows.map((row) => ({
+                idValidation: row.idValidation,
+                idRoutine: row.idRoutine,
+                state: row.state,
+                date: row.date,
+                idActor: row.idActor,
+                actorName: row.actor.name ?? "Desconocido",
+                observations: row.observations,
+            })),
+            total,
+        };
+    }
+
+    async hasValidationAction(
+        idRoutine: number,
+        actorId: number,
+    ): Promise<boolean> {
+        const row = await this.prisma.routineValidationHistory.findFirst({
+            where: {
+                idRoutine,
+                idActor: actorId,
+                state: { not: "Pendiente" },
             },
+            select: { idValidation: true },
         });
-        return rows.map((row) => ({
-            idValidation: row.idValidation,
-            idRoutine: row.idRoutine,
-            state: row.state,
-            date: row.date,
-            idActor: row.idActor,
-            actorName: row.actor.name ?? "Desconocido",
-            observations: row.observations,
-        }));
+        return row !== null;
     }
 
     async markModifiedRoutineAsPending(
