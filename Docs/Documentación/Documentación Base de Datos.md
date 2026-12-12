@@ -61,7 +61,8 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 | `Puede_Validar_Rutina` | Permiso de un entrenador para validar rutinas de un programa. |
 | `Inscripcion_Programa` | Inscripción de un cliente a un programa (fecha, estado). |
 | `Rutina_Asignada` | Rutina asignada a un cliente (estado). |
-| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones). |
+| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones y tasa de finalización). |
+| `Sesion_Ejercicio` | Ejercicios ejecutados en cada sesión (si fueron completados y notas por ejercicio). |
 | `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (resultado, estado). |
 
 ### Esquema relacional simplificado
@@ -76,6 +77,7 @@ Sede 1──N Cliente
 Cliente N──M Programa_de_Entrenamiento (Inscripcion_Programa)
 Cliente N──M Rutina (Rutina_Asignada)
 Rutina_Asignada 1──N Sesion
+Sesion N──M Ejercicio (Sesion_Ejercicio)
 
 Entrenador N──M Programa_de_Entrenamiento (Puede_Generar_Rutina, Puede_Validar_Rutina)
 Programa_de_Entrenamiento N──M Rutina (Rutina_Pertenece_Programa)

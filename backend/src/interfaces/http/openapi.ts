@@ -187,6 +187,7 @@ export const openApiDocument = {
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
         { name: "Validación", description: "Rutinas pendientes de validación por parte de los jefes de sala." },
+        { name: "Sesiones", description: "Registro y consulta del historial de sesiones de entrenamiento." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {

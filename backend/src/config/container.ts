@@ -7,6 +7,7 @@ import { PrismaLocationDataSource } from "../infrastructure/database/prisma/pris
 import { PrismaMuscleGroupDataSource } from "../infrastructure/database/prisma/prisma-muscle-group-data-source.js";
 import { PrismaRoutineAssignmentDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-data-source.js";
 import { PrismaRoutineDataSource } from "../infrastructure/database/prisma/prisma-routine-data-source.js";
+import { PrismaTrainingSessionDataSource } from "../infrastructure/database/prisma/prisma-training-session-data-source.js";
 import { PrismaUserDataSource } from "../infrastructure/database/prisma/prisma-user-data-source.js";
 import { PrismaUserProfileDataSource } from "../infrastructure/database/prisma/prisma-user-profile-data-source.js";
 import { AssignableClientGatewayImpl } from "../interfaces/gateways/assignable-client-gateway-impl.js";
@@ -19,6 +20,7 @@ import { MuscleGroupGatewayImpl } from "../interfaces/gateways/muscle-group-gate
 import { RoutineAssignmentGatewayImpl } from "../interfaces/gateways/routine-assignment-gateway-impl.js";
 import { RoutineGatewayImpl } from "../interfaces/gateways/routine-gateway-impl.js";
 import { RoutineStructureGatewayImpl } from "../interfaces/gateways/routine-structure-gateway-impl.js";
+import { TrainingSessionGatewayImpl } from "../interfaces/gateways/training-session-gateway-impl.js";
 import { UserGatewayImpl } from "../interfaces/gateways/user-gateway-impl.js";
 import { UserProfileGatewayImpl } from "../interfaces/gateways/user-profile-gateway-impl.js";
 import { SessionResolver } from "../interfaces/http/session-resolver.js";
@@ -28,6 +30,7 @@ import { createExerciseControllers } from "./exercise-module.js";
 import { createLocationControllers } from "./location-module.js";
 import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
+import { createSessionControllers } from "./session-module.js";
 import { createUserControllers } from "./user-module.js";
 import { createPeopleControllers } from "./people-module.js";
 
@@ -60,6 +63,9 @@ export async function createContainer() {
     );
     const assignableClientGateway = new AssignableClientGatewayImpl( 
         new PrismaAssignableClientDataSource(prisma),
+    );
+    const trainingSessionGateway = new TrainingSessionGatewayImpl(
+        new PrismaTrainingSessionDataSource(prisma),
     );
     const routineStructureGateway = new CachedRoutineStructureGateway(
         new RoutineStructureGatewayImpl(
@@ -111,6 +117,13 @@ export async function createContainer() {
                 routines: routineGateway,
             }),
             ...createPeopleControllers({ prisma, sessions }),
+            ...createSessionControllers({
+                trainingSessions: trainingSessionGateway,
+                routines: routineGateway,
+                routineAssignments: routineAssignmentGateway,
+                assignableClients: assignableClientGateway,
+                sessions,
+            }),
         },
     };
 }

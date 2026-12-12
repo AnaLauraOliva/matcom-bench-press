@@ -37,6 +37,10 @@ import {
     listLocationQuerySchema,
     updateLocationBodySchema,
 } from "../validators/location-schemas.js";
+import {
+    listSessionsQuerySchema,
+    registerSessionBodySchema,
+} from "../validators/session-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -76,7 +80,10 @@ export type ControllerName =
     | "listTrainerPrograms"
     | "listClients"
     | "listClientPrograms"
-    | "changeEnrollmentState";
+    | "changeEnrollmentState"
+    | "registerSession"
+    | "listSessions"
+    | "getSession";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "patch" | "delete";
@@ -410,6 +417,36 @@ const clientRoutinesAccessDenied: ApiErrorDoc = {
     description: "Solo ADMIN, TRAINER y HEAD_TRAINER. Un cliente consulta las suyas con GET /api/routines.",
 };
 
+const sessionAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "SESSION_ACCESS_DENIED",
+    message: "No tienes permiso para realizar esta acción sobre las sesiones de entrenamiento.",
+    description:
+        "Solo los clientes pueden registrar sesiones; al consultar, cada cliente solo ve sus sesiones y los entrenadores/jefes de sala solo ven las de sus programas.",
+};
+
+const sessionNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "SESSION_NOT_FOUND",
+    message: "No existe la sesión de entrenamiento con id 12.",
+    description: "El identificador de la sesión solicitada no existe.",
+};
+
+const routineAssignmentNotActive: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ASSIGNMENT_NOT_ACTIVE",
+    message: "La rutina 1 no está asignada en estado Activo para registrar una sesión.",
+    description: "La rutina debe estar asignada al cliente en estado `Activo`.",
+};
+
+const invalidSessionData: ApiErrorDoc = {
+    status: 400,
+    code: "INVALID_SESSION_DATA",
+    message: "La fecha de ejecución de la sesión no puede ser futura.",
+    description:
+        "Los datos no cumplen las reglas de consistencia: fecha no futura, al menos un ejercicio ejecutado, ejercicios pertenecientes a la rutina y sin identificadores duplicados.",
+};
+
 const commonErrors: readonly ApiErrorDoc[] = [
     {
         status: 400,
@@ -660,6 +697,97 @@ const clientEnrollmentExample = {
     programActive: true,
     state: "Activo",
     registrationDate: "2026-11-16T00:00:00.000Z",
+};
+
+const trainingSessionJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "clientId",
+        "clientName",
+        "routineId",
+        "routineName",
+        "programs",
+        "date",
+        "durationMinutes",
+        "observations",
+        "exercises",
+        "executedExercisesCount",
+        "completedExercisesCount",
+        "totalRoutineExercises",
+        "completionRate",
+    ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        clientId: { type: "integer", minimum: 1 },
+        clientName: { type: "string" },
+        routineId: { type: "integer", minimum: 1 },
+        routineName: { type: "string" },
+        programs: {
+            type: "array",
+            items: {
+                type: "object",
+                required: ["id", "name"],
+                properties: {
+                    id: { type: "integer", minimum: 1 },
+                    name: { type: "string" },
+                },
+            },
+        },
+        date: { type: "string", format: "date-time" },
+        durationMinutes: { type: "integer", minimum: 1, maximum: 1439 },
+        observations: { type: ["string", "null"] },
+        exercises: {
+            type: "array",
+            items: {
+                type: "object",
+                required: ["exerciseId", "exerciseName", "completed", "notes"],
+                properties: {
+                    exerciseId: { type: "integer", minimum: 1 },
+                    exerciseName: { type: "string" },
+                    completed: { type: "boolean" },
+                    notes: { type: ["string", "null"] },
+                },
+            },
+        },
+        executedExercisesCount: { type: "integer", minimum: 0 },
+        completedExercisesCount: { type: "integer", minimum: 0 },
+        totalRoutineExercises: { type: "integer", minimum: 0 },
+        completionRate: { type: "number", minimum: 0, maximum: 100 },
+    },
+} as const;
+
+const trainingSessionExample = {
+    id: 1,
+    clientId: 9,
+    clientName: "Light Yagami",
+    routineId: 1,
+    routineName: "Fuerza cuerpo completo",
+    programs: [
+        { id: 1, name: "Hipertrofia inicial" },
+        { id: 2, name: "Resistencia general" },
+    ],
+    date: "2026-10-15T00:00:00.000Z",
+    durationMinutes: 75,
+    observations: "Primera sesión de la rutina; técnica correcta en press de banca",
+    exercises: [
+        {
+            exerciseId: 1,
+            exerciseName: "Press de banca",
+            completed: true,
+            notes: "Técnica correcta en press de banca",
+        },
+        {
+            exerciseId: 4,
+            exerciseName: "Curl de bíceps",
+            completed: false,
+            notes: "Fatiga en la última serie",
+        },
+    ],
+    executedExercisesCount: 4,
+    completedExercisesCount: 3,
+    totalRoutineExercises: 5,
+    completionRate: 60,
 };
 
 export const API_ROUTES: readonly ApiRouteDoc[] = [
@@ -2214,6 +2342,113 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             clientNotFound,
             enrollmentNotFound,
             programInactive,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/sessions",
+        controller: "registerSession",
+        summary: "Registrar sesión de entrenamiento",
+        description:
+            "Registra una sesión ejecutada por el cliente autenticado sobre una rutina aprobada que tenga asignada en estado `Activo`. Valida ejercicios ejecutados, si fueron completados y sus notas por ejercicio contra los de la rutina, impide fechas futuras o inconsistencias, y calcula la tasa de finalización.",
+        tag: "Sesiones",
+        auth: "required",
+        requestSchema: registerSessionBodySchema,
+        success: {
+            status: 201,
+            description: "Sesión registrada.",
+            schema: {
+                type: "object",
+                required: ["session"],
+                properties: { session: trainingSessionJsonSchema },
+            },
+            example: { session: trainingSessionExample },
+        },
+        errors: [
+            invalidData,
+            invalidSessionData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            sessionAccessDenied,
+            clientNotFound,
+            clientInactive,
+            routineNotFound,
+            routineAccessDenied,
+            routineNotApproved,
+            routineAssignmentNotActive,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/sessions",
+        controller: "listSessions",
+        summary: "Consultar historial de sesiones",
+        description:
+            "Devuelve el historial paginado de sesiones (más recientes primero): CLIENT ve sus propias sesiones; ADMIN ve todas; TRAINER y HEAD_TRAINER ven las sesiones de rutinas en programas a los que tienen acceso. Filtros opcionales: `clientId`, `routineId`, `programId`, `dateFrom`, `dateTo`, `page` y `limit`.",
+        tag: "Sesiones",
+        auth: "required",
+        querySchema: listSessionsQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de sesiones de entrenamiento.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: {
+                    items: { type: "array", items: trainingSessionJsonSchema },
+                    ...pageJsonProperties,
+                },
+            },
+            example: {
+                items: [trainingSessionExample],
+                page: 1,
+                limit: 20,
+                total: 1,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            sessionAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/sessions/:id",
+        controller: "getSession",
+        summary: "Obtener detalle de una sesión",
+        description:
+            "Devuelve una sesión por identificador respetando las mismas reglas de visibilidad por rol que el historial.",
+        tag: "Sesiones",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la sesión.",
+        success: {
+            status: 200,
+            description: "Detalle de la sesión.",
+            schema: {
+                type: "object",
+                required: ["session"],
+                properties: { session: trainingSessionJsonSchema },
+            },
+            example: { session: trainingSessionExample },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            sessionAccessDenied,
+            sessionNotFound,
             ...commonErrors,
         ],
     },
