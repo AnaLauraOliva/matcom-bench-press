@@ -181,6 +181,20 @@ export class RoutineBalanceAnalyzer {
             };
         });
 
+        // Matriz criterio x rutina (todas las rutinas evalúan los mismos criterios).
+        const criteria = (items[0]?.analysis.criteria ?? []).map(
+            ({ code, name }) => ({
+                code,
+                name,
+                results: items.map(({ routineId, analysis }) => ({
+                    routineId,
+                    status:
+                        analysis.criteria.find((c) => c.code === code)
+                            ?.status ?? ("NOT_EVALUABLE" as const),
+                })),
+            }),
+        );
+
         const balanceRanking = items
             .map(({ routineId, analysis }) => ({
                 routineId,
@@ -195,7 +209,7 @@ export class RoutineBalanceAnalyzer {
                         ratio(a.criteriaMet, a.criteriaEvaluated),
             ); // sort es estable: en empate se respeta el orden pedido
 
-        return { muscleGroups, intensities, balanceRanking };
+        return { muscleGroups, intensities, criteria, balanceRanking };
     }
 
     // 1. Lo declarado (exercisesNumber) coincide con lo que la rutina contiene.
