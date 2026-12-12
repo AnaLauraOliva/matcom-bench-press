@@ -15,6 +15,7 @@ import {
     routineBlocksQuerySchema,
     routineListQuerySchema,
 } from "../validators/routine-schemas.js";
+import { routineComparisonQuerySchema } from "../validators/routine-comparison-schemas.js";
 import {
     assignRoutineBodySchema,
     changeAssignmentStateBodySchema,
@@ -74,6 +75,7 @@ export type ControllerName =
     | "getRoutine"
     | "getRoutineParameters"
     | "assignRoutine"
+    | "compareRoutines"
     | "changeAssignmentState"
     | "listClientRoutines"
     | "listPrograms"
@@ -510,6 +512,13 @@ const routineAssignmentPermissionDenied: ApiErrorDoc = {
         "No tienes permiso en todos los programas que comparten el cliente 12 y la rutina 42.",
     description:
         "Para que un TRAINER o HEAD_TRAINER acepte una solicitud debe poder generar o validar rutinas en TODOS los programas compartidos por el cliente y la rutina.",
+};
+
+const routineComparisonNotAllowed: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_COMPARISON_NOT_ALLOWED",
+    message: "Un CLIENT no tiene permiso para comparar rutinas.",
+    description: "Solo ADMIN, TRAINER y HEAD_TRAINER pueden comparar rutinas, y deben tener acceso a todas las comparadas.",
 };
 
 const commonErrors: readonly ApiErrorDoc[] = [
@@ -1624,6 +1633,95 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidToken,
             inactiveUser,
             userDeleted,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/routines/comparison",
+        controller: "compareRoutines",
+        summary: "Comparar rutinas",
+        description:
+            "Compara entre 2 y 5 rutinas (por ejemplo, de distintos programas): para cada una devuelve la distribución de sus ejercicios por grupo muscular y por nivel de intensidad, y evalúa cinco criterios de equilibrio (cantidad de ejercicios coherente, proporción por tipo sostenible, cobertura de los grupos musculares de sus programas, reparto sin grupo dominante y carga de intensidad controlada). Cada criterio vale `MET`, `NOT_MET` o `NOT_EVALUABLE`. `comparison` trae las matrices lado a lado y un ranking por criterios cumplidos. Parámetro `ids`: ids de rutina separados por coma, sin repetir. Pueden comparar ADMIN, TRAINER y HEAD_TRAINER con acceso a todas las rutinas pedidas; si una falla, la petición completa falla. Se declara antes de `/api/routines/:id` para que `comparison` no se interprete como un id.",
+        tag: "Rutinas",
+        auth: "required",
+        querySchema: routineComparisonQuerySchema,
+        success: {
+            status: 200,
+            description: "Análisis de cada rutina y comparación entre ellas.",
+            schema: {
+                type: "object",
+                required: ["routines", "comparison"],
+                properties: {
+                    routines: { type: "array", items: { type: "object" } },
+                    comparison: {
+                        type: "object",
+                        required: ["muscleGroups", "intensities", "balanceRanking"],
+                        properties: {
+                            muscleGroups: { type: "array", items: { type: "object" } },
+                            intensities: { type: "array", items: { type: "object" } },
+                            balanceRanking: { type: "array", items: { type: "object" } },
+                        },
+                    },
+                },
+            },
+            example: {
+                routines: [
+                    {
+                        id: 3,
+                        name: "Fuerza tren superior",
+                        programs: [{ id: 1, name: "Hipertrofia" }],
+                        validationStatus: "Aprobada",
+                        declaredParameters: { exercisesNumber: 6, strength: 0.67, cardio: 0.17, flexibility: 0.16 },
+                        exerciseCount: 6,
+                        muscleGroupDistribution: [
+                            { muscleGroupId: 1, name: "Pectorales", exercises: 3, percentage: 33.3 },
+                            { muscleGroupId: 2, name: "Espalda", exercises: 3, percentage: 33.3 },
+                            { muscleGroupId: 4, name: "Hombros", exercises: 3, percentage: 33.4 },
+                        ],
+                        intensityDistribution: [
+                            { intensity: "Bajo", exercises: 1, percentage: 16.7 },
+                            { intensity: "Medio", exercises: 3, percentage: 50 },
+                            { intensity: "Alto", exercises: 2, percentage: 33.3 },
+                        ],
+                        typeProportions: [
+                            { type: "FUERZA", declaredPercentage: 67, exercisesOfType: 4 },
+                            { type: "CARDIO", declaredPercentage: 17, exercisesOfType: 1 },
+                            { type: "FLEXIBILIDAD", declaredPercentage: 16, exercisesOfType: 1 },
+                        ],
+                        criteria: [
+                            { code: "EXERCISE_COUNT", name: "Cantidad de ejercicios coherente", status: "MET", message: "Contiene 6 ejercicios, igual que lo declarado." },
+                            { code: "TYPE_PROPORTIONS", name: "Proporción por tipo de ejercicio", status: "MET", message: "Los ejercicios incluidos permiten sostener las proporciones de fuerza, cardio y flexibilidad declaradas." },
+                            { code: "MUSCLE_COVERAGE", name: "Cobertura de grupos musculares del programa", status: "MET", message: "Cubre los 3 grupos musculares de sus programas." },
+                            { code: "MUSCLE_BALANCE", name: "Reparto equilibrado entre grupos musculares", status: "MET", message: "El grupo con más peso (Pectorales) concentra 33.3 %, dentro del máximo de 50 %." },
+                            { code: "INTENSITY_BALANCE", name: "Carga de intensidad controlada", status: "MET", message: "33.3 % de los ejercicios son de intensidad alta (máximo 70 %)." },
+                        ],
+                        balance: { criteriaMet: 5, criteriaEvaluated: 5, balanced: true },
+                    },
+                ],
+                comparison: {
+                    muscleGroups: [
+                        { muscleGroupId: 1, name: "Pectorales", percentages: [{ routineId: 3, percentage: 33.3 }, { routineId: 5, percentage: 20 }] },
+                    ],
+                    intensities: [
+                        { intensity: "Alto", percentages: [{ routineId: 3, percentage: 33.3 }, { routineId: 5, percentage: 80 }] },
+                    ],
+                    balanceRanking: [
+                        { routineId: 3, criteriaMet: 5, criteriaEvaluated: 5, balanced: true },
+                        { routineId: 5, criteriaMet: 3, criteriaEvaluated: 5, balanced: false },
+                    ],
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineComparisonNotAllowed,
+            routineAccessDenied,
+            routineNotFound,
             ...commonErrors,
         ],
     },
