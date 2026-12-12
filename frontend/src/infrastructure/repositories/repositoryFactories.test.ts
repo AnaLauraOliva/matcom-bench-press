@@ -5,6 +5,7 @@ import { createLocationRepository } from './locationRepositoryFactory'
 import { createExerciseRepository } from './exerciseRepositoryFactory'
 import { createGenerateRoutinePort } from './generateRoutineFactory'
 import { createProgramRepository } from './programRepositoryFactory'
+import { createRoutineAssignmentRepository } from './routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from './routineRepositoryFactory'
 import { createRoutineValidationRepository } from './routineValidationRepositoryFactory'
 import { createTrainerClientSummaryRepository } from './trainerClientSummaryRepositoryFactory'
@@ -19,6 +20,8 @@ import { HttpGenerateRoutine } from './HttpGenerateRoutine'
 import { MockGenerateRoutine } from './MockGenerateRoutine'
 import { HttpProgramRepository } from './HttpProgramRepository'
 import { MockProgramRepository } from './MockProgramRepository'
+import { HttpRoutineAssignmentRepository } from './HttpRoutineAssignmentRepository'
+import { MockRoutineAssignmentRepository } from './MockRoutineAssignmentRepository'
 import { HttpRoutineRepository } from './HttpRoutineRepository'
 import { MockRoutineRepository } from './MockRoutineRepository'
 import { HttpRoutineValidationRepository } from './HttpRoutineValidationRepository'
@@ -63,6 +66,12 @@ describe.each([
     createRoutineRepository,
     MockRoutineRepository,
     HttpRoutineRepository,
+  ],
+  [
+    'routine assignment',
+    createRoutineAssignmentRepository,
+    MockRoutineAssignmentRepository,
+    HttpRoutineAssignmentRepository,
   ],
   [
     'routine validation',

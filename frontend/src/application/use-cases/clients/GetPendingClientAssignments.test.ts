@@ -35,7 +35,13 @@ class StubRepository implements RoutineAssignmentRepository {
     return []
   }
 
+  async getRequests(): Promise<[]> {
+    return []
+  }
+
   async assign(): Promise<void> {}
+
+  async rejectRequest(): Promise<void> {}
 }
 
 describe('GetPendingClientAssignments', () => {

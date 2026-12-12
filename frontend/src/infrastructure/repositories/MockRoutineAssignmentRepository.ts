@@ -2,6 +2,7 @@ import type { RoutineAssignmentRepository } from '../../application/ports/Routin
 import type {
   ClientProgramEnrollment,
   PendingClientAssignment,
+  RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
 
 /**
@@ -112,10 +113,45 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
   },
 ]
 
+/** Solicitudes de demostración con rutinas existentes en el mock. */
+const REQUESTS: RoutineAssignmentRequest[] = [
+  {
+    id: 1,
+    clientId: 9,
+    clientName: 'Ana Pérez',
+    routineId: 1,
+    routineName: 'Fuerza · Tren superior',
+    date: '2026-12-11T00:00:00.000Z',
+    type: 'ASIGNAR',
+  },
+  {
+    id: 2,
+    clientId: 16,
+    clientName: 'Pablo Navarro',
+    routineId: 5,
+    routineName: 'Resistencia inicial',
+    date: '2026-12-10T00:00:00.000Z',
+    type: 'REASIGNAR',
+  },
+  {
+    id: 3,
+    clientId: 17,
+    clientName: 'Elena Castro',
+    routineId: 2,
+    routineName: 'Movilidad y flexibilidad',
+    date: '2026-12-09T00:00:00.000Z',
+    type: 'DESASIGNAR',
+  },
+]
+
 /** Proporciona inscripciones y asignaciones pendientes de demostración sin backend. */
 export class MockRoutineAssignmentRepository implements RoutineAssignmentRepository {
+  private requests = [...REQUESTS]
+
   async getPending(): Promise<PendingClientAssignment[]> {
-    return ENROLLMENTS.filter((enrollment) => enrollment.awaitingNewRoutine).map(
+    return ENROLLMENTS.filter(
+      (enrollment) => enrollment.state === 'Activo' && enrollment.routineIds.length === 0,
+    ).map(
       ({ clientId, clientName, locationName, programId, programName, enrollmentDate }) => ({
         clientId,
         clientName,
@@ -131,8 +167,17 @@ export class MockRoutineAssignmentRepository implements RoutineAssignmentReposit
     return ENROLLMENTS
   }
 
+  async getRequests(): Promise<RoutineAssignmentRequest[]> {
+    return this.requests
+  }
+
   /**
-   * shortcut: el mock no guarda asignaciones; la UI elimina la fila en memoria.
+   * shortcut: el mock no guarda asignaciones ni rechazos en disco; la UI
+   * elimina las filas en memoria.
    */
   async assign(): Promise<void> {}
+
+  async rejectRequest(requestId: number): Promise<void> {
+    this.requests = this.requests.filter((request) => request.id !== requestId)
+  }
 }

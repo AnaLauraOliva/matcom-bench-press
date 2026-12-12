@@ -21,9 +21,15 @@ class RecordingRepository implements RoutineAssignmentRepository {
     return []
   }
 
+  async getRequests(): Promise<[]> {
+    return []
+  }
+
   async assign(input: AssignRoutineInput): Promise<void> {
     this.assignments.push(input)
   }
+
+  async rejectRequest(): Promise<void> {}
 }
 
 describe('AssignRoutine', () => {

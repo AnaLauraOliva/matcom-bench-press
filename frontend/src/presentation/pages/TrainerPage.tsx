@@ -7,6 +7,8 @@ import { GetTrainerClientSummary } from '../../application/use-cases/trainer/Get
 import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
 import { GetClientEnrollments } from '../../application/use-cases/clients/GetClientEnrollments'
 import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
+import { GetRoutineAssignmentRequests } from '../../application/use-cases/clients/GetRoutineAssignmentRequests'
+import { RejectRoutineAssignmentRequest } from '../../application/use-cases/clients/RejectRoutineAssignmentRequest'
 import { CreateExercise } from '../../application/use-cases/exercises/CreateExercise'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
@@ -24,6 +26,7 @@ import type { AssignRoutineInput } from '../../application/ports/RoutineAssignme
 import type {
   ClientProgramEnrollment,
   PendingClientAssignment,
+  RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
 import { attendsProgram, type TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
@@ -64,6 +67,12 @@ const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 const routineAssignmentRepository = createRoutineAssignmentRepository()
 const getPendingClientAssignments = new GetPendingClientAssignments(routineAssignmentRepository)
 const getClientEnrollments = new GetClientEnrollments(routineAssignmentRepository)
+const getRoutineAssignmentRequests = new GetRoutineAssignmentRequests(
+  routineAssignmentRepository,
+)
+const rejectRoutineAssignmentRequest = new RejectRoutineAssignmentRequest(
+  routineAssignmentRepository,
+)
 const assignRoutine = new AssignRoutine(routineAssignmentRepository)
 
 /**
@@ -85,6 +94,7 @@ function TrainerPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
+  const [routineRequests, setRoutineRequests] = useState<RoutineAssignmentRequest[]>([])
 
   const pendingRoutines = pendingRoutinesToValidate(routines, programs)
 
@@ -108,8 +118,9 @@ function TrainerPage() {
       getRoutines.execute(),
       getPendingClientAssignments.execute(),
       getClientEnrollments.execute(),
+      getRoutineAssignmentRequests.execute(),
     ])
-      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList]) => {
+      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList, requestList]) => {
         const clientSummary = await getTrainerClientSummary.execute(
           session?.user.idUser ?? 0,
           programList.filter(attendsProgram),
@@ -125,6 +136,7 @@ function TrainerPage() {
         setRoutines(routineList)
         setPendingAssignments(assignmentList)
         setEnrollments(enrollmentList)
+        setRoutineRequests(requestList)
         setExerciseLoading(false)
       })
       .catch(() => {
@@ -162,7 +174,7 @@ function TrainerPage() {
     },
     clients: {
       title: 'Clientes',
-      description: 'Consulta los clientes inscritos en tus programas y asigna rutinas aprobadas a quienes las esperan.',
+      description: 'Consulta los clientes inscritos en tus programas, asigna rutinas aprobadas y atiende las solicitudes de rutina.',
     },
     reports: {
       title: 'Reportes de progreso',
@@ -176,10 +188,30 @@ function TrainerPage() {
 
   const title = pageTitles[section]
 
+  /** Vuelve a pedir el resumen de clientes al entrar en Resumen, para que
+   *  refleje las asignaciones y solicitudes hechas desde otras secciones. */
+  const refreshClientSummary = async () => {
+    try {
+      const clientSummary = await getTrainerClientSummary.execute(
+        session?.user.idUser ?? 0,
+        programs.filter(attendsProgram),
+      )
+      setDashboard((current) =>
+        current ? { ...current, summary: clientSummary } : current,
+      )
+    } catch (error) {
+      // Se conserva el resumen anterior: un fallo de refresco no debe vaciar la vista.
+      console.error('No se pudo actualizar el resumen de clientes:', error)
+    }
+  }
+
   const selectSection = (nextSection: TrainerSection) => {
     // La búsqueda predeterminada de rutinas solo dura la entrada desde un programa.
     if (section === 'routines' && nextSection !== 'routines') {
       setRoutineSearchTerm('')
+    }
+    if (nextSection === 'overview' && section !== 'overview') {
+      void refreshClientSummary()
     }
     setSection(nextSection)
     setMobileMenuOpen(false)
@@ -221,6 +253,12 @@ function TrainerPage() {
           ),
       ),
     )
+    setRoutineRequests((current) =>
+      current.filter(
+        (request) =>
+          !(request.clientId === input.clientId && request.routineId === input.routineId),
+      ),
+    )
     setEnrollments((current) =>
       current.map((enrollment) =>
         enrollment.clientId === input.clientId && enrollment.programId === input.programId
@@ -233,6 +271,14 @@ function TrainerPage() {
             }
           : enrollment,
       ),
+    )
+  }
+
+  /** Rechaza una solicitud y la retira del listado. */
+  const rejectRoutineRequest = async (requestId: number) => {
+    await rejectRoutineAssignmentRequest.execute(requestId)
+    setRoutineRequests((current) =>
+      current.filter((request) => request.id !== requestId),
     )
   }
 
@@ -374,7 +420,9 @@ function TrainerPage() {
                     enrollments={enrollments}
                     programs={programs}
                     routines={routines}
+                    requests={routineRequests}
                     onAssign={assignRoutineToClient}
+                    onReject={rejectRoutineRequest}
                   />
                 )}
 

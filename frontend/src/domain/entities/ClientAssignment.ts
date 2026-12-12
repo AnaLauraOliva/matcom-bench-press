@@ -1,3 +1,17 @@
+/** Efecto pedido por el cliente al solicitar una rutina. */
+export type RoutineAssignmentRequestType = 'ASIGNAR' | 'REASIGNAR' | 'DESASIGNAR'
+
+/** Solicitud pendiente de asignar una rutina concreta a un cliente. */
+export type RoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
+}
+
 /** Pareja cliente-programa inscrita que aún no tiene una rutina asignada. */
 export type PendingClientAssignment = {
   clientId: number

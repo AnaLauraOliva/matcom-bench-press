@@ -1,4 +1,5 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
+import type { RoutineAssignmentRequestType } from '../../domain/entities/ClientAssignment'
 import type {
   RoutineBlockType,
   RoutineIntensity,
@@ -135,7 +136,13 @@ export type ApiRoutinePage = {
 export type ApiClientPage = {
   items: {
     clientId: number
-    enrollment: { programId: number; state: string } | null
+    name: string
+    location: { locationId: number; name: string }
+    enrollment: {
+      programId: number
+      state: string
+      registrationDate: string
+    } | null
   }[]
   page: number
   limit: number
@@ -158,6 +165,11 @@ export type ApiClientRoutines = {
 export type ApiRoutineAssignmentRequest = {
   id: number
   clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
 }
 
 /** Solicitudes devueltas por GET /request/routine_assignment. */
