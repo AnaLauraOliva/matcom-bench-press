@@ -137,6 +137,15 @@ export class PrismaUserProfileDataSource implements IUserProfileDataSource {
 
         try {
             await tx.user.update({ where: { idUser: idUser }, data: data() });
+            // Las solicitudes pendientes de un cliente dependen de que su cuenta
+            // siga existiendo y activa; al borrarlo o desactivarlo se eliminan.
+            // Para usuarios que no son clientes, estas consultas no afectan filas.
+            await tx.enrollmentRequest.deleteMany({
+                where: { clientId: idUser },
+            });
+            await tx.assignmentRequest.deleteMany({
+                where: { clientId: idUser },
+            });
             return "ok";
         } catch (error) {
             if (isRecordNotFound(error)) return "not-found";

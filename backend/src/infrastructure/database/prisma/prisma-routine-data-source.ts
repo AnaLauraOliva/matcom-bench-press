@@ -194,6 +194,26 @@ function routineProgramWhere(
         });
     }
 
+    // Vista del cliente sobre las rutinas del programa.
+    if (
+        filters.assignment !== undefined &&
+        filters.assignmentClientId !== undefined
+    ) {
+        if (filters.assignment === "assigned") {
+            conditions.push({
+                assignedRoutines: {
+                    some: { idClient: filters.assignmentClientId },
+                },
+            });
+        } else if (filters.assignment === "not_assigned") {
+            conditions.push({
+                assignedRoutines: {
+                    none: { idClient: filters.assignmentClientId },
+                },
+            });
+        }
+    }
+
     return { AND: conditions };
 }
 
@@ -695,6 +715,11 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
 
     async deleteById(idRoutine: number): Promise<void> {
         await this.prisma.$transaction([
+            // Las solicitudes pendientes de asignación dejan de ser válidas
+            // cuando la rutina ya no existe.
+            this.prisma.assignmentRequest.deleteMany({
+                where: { routineId: idRoutine },
+            }),
             this.prisma.includesExercise.deleteMany({ where: { idRoutine } }),
             this.prisma.routineBelongProgram.deleteMany({ where: { idRoutine } }),
             this.prisma.routine.deleteMany({ where: { idRoutine } }),

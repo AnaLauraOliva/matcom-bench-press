@@ -62,6 +62,7 @@ async function main(){
     await seedIncludesExercises();
     await seedValidateRoutines();
     await seedAssignedRoutines();
+    await seedAssignmentRequests();
     await seedSessions();
     await seedAdjustmentRequests();
 }
@@ -450,6 +451,20 @@ async function seedAssignedRoutines(){
     console.log("Datos de la tabla Rutina_Asignada añadidos correctamente")
 }
 
+//===Solicitudes de asignación de rutinas===
+async function seedAssignmentRequests(){
+    if(await prisma.assignmentRequest.count()>0) return;
+    await prisma.assignmentRequest.createMany({
+        data:[
+            // Light (inscrito en los programas 1 y 2) pide la rutina 2, del programa 2.
+            // El entrenador 7 genera rutinas en el programa 2, así que puede aceptarla.
+            {clientId:9 , routineId:2, date:new Date('2026-12-10'), type:"ASIGNAR"},
+        ],
+        skipDuplicates:true,
+    });
+    console.log("Datos de la tabla Peticion_Asignacion añadidos correctamente")
+}
+
 //===Sesiones de entrenamiento===
 async function seedSessions(){
     if (await prisma.session.count() === 0) {
@@ -506,12 +521,23 @@ async function seedSessions(){
 
 //===Solicitudes de ajustes===
 async function seedAdjustmentRequests(){
-    if(await prisma.adjustmentRequest.count()>0) return;
-    await prisma.adjustmentRequest.createMany({
-        data:[
-            {idClient:9 , idTrainer:6, idRoutine:1, date:new Date('2026-10-16'), state:"Resuelta", result:"Se aumentó el peso del press de banca y de la sentadilla"},
-        ],
-        skipDuplicates:true,
-    });
-    console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    if (await prisma.adjustmentRequest.count() === 0) {
+        await prisma.adjustmentRequest.createMany({
+            data:[
+                {
+                    idClient: 9,
+                    idTrainer: 6,
+                    idRoutine: 1,
+                    reason: "Aumentar el peso en press de banca y sentadilla",
+                    date: new Date('2026-10-16'),
+                    state: "Rechazado",
+                    result: "Mantener cargas actuales antes de incrementar intensidad",
+                    resolvedAt: new Date('2026-10-17'),
+                },
+            ],
+            skipDuplicates:true,
+        });
+        console.log("Datos de la tabla Solicitud_Ajuste añadidos correctamente")
+    }
+    await resetSequence('Solicitud_Ajuste', 'id_solicitud');
 }

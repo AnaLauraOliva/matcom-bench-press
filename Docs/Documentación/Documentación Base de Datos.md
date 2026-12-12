@@ -60,10 +60,12 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 | `Puede_Generar_Rutina` | Permiso de un entrenador para generar rutinas de un programa. |
 | `Puede_Validar_Rutina` | Permiso de un entrenador para validar rutinas de un programa. |
 | `Inscripcion_Programa` | Inscripción de un cliente a un programa (fecha, estado). |
+| `Peticion_Inscripcion` | Solicitud pendiente de un cliente para inscribirse, reincorporarse o darse de baja de un programa (`ASIGNAR`, `REASIGNAR`, `DESASIGNAR`). |
 | `Rutina_Asignada` | Rutina asignada a un cliente (estado). |
 | `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones y tasa de finalización). |
 | `Sesion_Ejercicio` | Ejercicios ejecutados en cada sesión (si fueron completados y notas por ejercicio). |
-| `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (resultado, estado). |
+| `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (`id_solicitud`, motivo, resultado, estado, fecha, fecha de resolución). |
+| `Es_Modificacion` | Trazabilidad entre una rutina original y la rutina modificada tras aplicar un ajuste (`id_rutina_original`, `id_rutina_modificada`). |
 
 ### Esquema relacional simplificado
 
@@ -75,6 +77,7 @@ Entrenador 1──1 Jefe_de_sala
 
 Sede 1──N Cliente
 Cliente N──M Programa_de_Entrenamiento (Inscripcion_Programa)
+Cliente N──M Programa_de_Entrenamiento (Peticion_Inscripcion)
 Cliente N──M Rutina (Rutina_Asignada)
 Rutina_Asignada 1──N Sesion
 Sesion N──M Ejercicio (Sesion_Ejercicio)
@@ -88,9 +91,10 @@ Programa_de_Entrenamiento N──M Grupo_Muscular (Programa_Cubre_Grupo)
 
 Jefe_de_sala 1──N Validar_Rutina
 Rutina 1──1 Validar_Rutina
-Cliente N──M Entrenador (Solicitud_Ajuste)
-Rutina N──M Entrenador (Solicitud_Ajuste)
-Cliente N──M Rutina (Solicitud_Ajuste)
+Cliente 1──N Solicitud_Ajuste
+Entrenador 1──N Solicitud_Ajuste
+Rutina 1──N Solicitud_Ajuste
+Rutina N──M Rutina (Es_Modificacion)
 ```
 
 ## Migraciones y datos de ejemplo

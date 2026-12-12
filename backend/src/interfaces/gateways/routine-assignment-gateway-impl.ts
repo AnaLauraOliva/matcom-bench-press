@@ -1,6 +1,7 @@
 import type {
     AssignRoutineResult,
     ChangeAssignmentStateResult,
+    IAssignRoutineOptions,
     IRoutineAssignmentGateway,
 } from "../../application/gateways/routine-assignment-gateway.js";
 import {
@@ -23,9 +24,9 @@ export class RoutineAssignmentGatewayImpl implements IRoutineAssignmentGateway {
     async assign(
         routineId: number,
         clientId: number,
+        options?: IAssignRoutineOptions,
     ): Promise<AssignRoutineResult> {
-        const inserted = await this.dataSource.insert(routineId, clientId);
-        return inserted ? "assigned" : "already-assigned";
+        return this.dataSource.assign(routineId, clientId, options);
     }
 
     async findOne(
