@@ -148,4 +148,7 @@ export interface IRoutineDataSource {
         data: IUpdateRoutineData,
     ): Promise<IRoutineBaseRecord>;
     deleteById(idRoutine: number): Promise<void>;
+    // Identificadores de todas las rutinas. Se usa para detectar estructuras
+    // huérfanas en MongoDB comparándolos con los documentos almacenados.
+    findAllIds(): Promise<number[]>;
 }

@@ -349,6 +349,15 @@ const routineAlreadyValidated: ApiErrorDoc = {
         "Otra solicitud registró una validación para la rutina antes de completar esta operación. El mensaje real incluye el identificador de la rutina.",
 };
 
+const routineStructureNotFound: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_STRUCTURE_NOT_FOUND",
+    message:
+        "La rutina con id 42 no tiene estructura registrada y no puede aprobarse.",
+    description:
+        "La rutina existe en PostgreSQL pero no tiene su documento correspondiente en MongoDB. Sin estructura no puede aprobarse; ejecuta la reconciliación o corrige la estructura antes de validarla.",
+};
+
 const programManageDenied: ApiErrorDoc = {
     status: 403,
     code: "PROGRAM_ACCESS_DENIED",
@@ -2732,7 +2741,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "acceptRoutine",
         summary: "Aceptar una rutina pendiente de validación",
         description:
-            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina que ya fue aceptada o rechazada. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
+            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina que ya fue aceptada o rechazada, ni una rutina sin estructura registrada en MongoDB. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -2759,6 +2768,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAccepted,
             routineAlreadyRejected,
             routineAlreadyValidated,
+            routineStructureNotFound,
             ...commonErrors,
         ],
     },

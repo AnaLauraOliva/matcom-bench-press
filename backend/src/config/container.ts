@@ -1,5 +1,7 @@
 import { createPrismaClient } from "../infrastructure/database/prisma/prisma-client.js";
 import { connectMongo } from "../infrastructure/database/mongo/connect-mongo.js";
+import { RoutineConsistencyService } from "../application/services/routine-consistency-service.js";
+import { RoutineConsistencyJob } from "../infrastructure/jobs/routine-consistency-job.js";
 import { MongoRoutineStructureDataSource } from "../infrastructure/database/mongo/mongo-routine-structure-data-source.js";
 import { PrismaAssignableClientDataSource } from "../infrastructure/database/prisma/prisma-assignable-client-data-source.js";
 import { PrismaExerciseDataSource } from "../infrastructure/database/prisma/prisma-exercise-data-source.js";
@@ -89,10 +91,25 @@ export async function createContainer() {
     );
     const sessions = new SessionResolver(tokenGateway, userProfileGateway);
 
+    // Reconciliación PostgreSQL ↔ MongoDB: vive fuera de los flujos de negocio
+    // para actuar como red de seguridad ante borrados incompletos.
+    const routineConsistencyService = new RoutineConsistencyService(
+        routineGateway,
+        routineStructureGateway,
+    );
+    const routineConsistency = {
+        service: routineConsistencyService,
+        job: new RoutineConsistencyJob(
+            routineConsistencyService,
+            env.ROUTINE_CONSISTENCY_INTERVAL_SECONDS,
+        ),
+    };
+
     // Círculo 3: los controladores, agrupados por funcionalidad.
     return {
         prisma,
         mongoConnection,
+        routineConsistency,
         controllers: {
             ...createAuthControllers({
                 userGateway,
