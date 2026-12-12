@@ -1,0 +1,124 @@
+import { VALIDATED_STATES } from "../../../domain/entities/validated-routine.js";
+import type {
+    IValidatedRoutinePageQuery,
+    IValidatedRoutineQuery,
+    IValidatedRoutineRecord,
+    IValidationDailyCountRecord,
+    IValidatorRecord,
+    IValidatorRoutinesDataSource,
+} from "../../../interfaces/data-sources/validator-routines-data-source.js";
+import type { PrismaClient } from "./prisma-client.js";
+
+// Lee Historial_Validacion_Rutina: cada fila es un evento y el revisor es el actor
+// "Validada" = evento Aprobada o Rechazada (se excluye Pendiente)
+export class PrismaValidatorRoutinesDataSource
+    implements IValidatorRoutinesDataSource
+{
+    constructor(private readonly prisma: PrismaClient) {}
+
+    async findValidator(idValidator: number): Promise<IValidatorRecord | null> {
+        const row = await this.prisma.headTrainer.findUnique({
+            where: { idHeadTrainer: idValidator },
+            select: {
+                idHeadTrainer: true,
+                trainer: { select: { user: { select: { name: true } } } },
+            },
+        });
+        if (!row) return null;
+        return {
+            idValidator: row.idHeadTrainer,
+            name: row.trainer.user.name,
+        };
+    }
+
+    async findPage(
+        idValidator: number,
+        query: IValidatedRoutinePageQuery,
+    ): Promise<{
+        readonly rows: readonly IValidatedRoutineRecord[];
+        readonly total: number;
+    }> {
+        const where = buildWhere(idValidator, query);
+        const [total, rows] = await Promise.all([
+            this.prisma.routineValidationHistory.count({ where }),
+            this.prisma.routineValidationHistory.findMany({
+                where,
+                select: {
+                    idValidation: true,
+                    idRoutine: true,
+                    state: true,
+                    date: true,
+                    observations: true,
+                    routine: {
+                        select: {
+                            name: true,
+                            routineBelongProgram: {
+                                select: {
+                                    trainingProgram: {
+                                        select: { idProgram: true, name: true },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                // idValidation desempata para que la paginación sea estable
+                orderBy: [
+                    { date: query.sortOrder },
+                    { idValidation: query.sortOrder },
+                ],
+                skip: query.skip,
+                take: query.take,
+            }),
+        ]);
+
+        return {
+            total,
+            rows: rows.map((row) => ({
+                idValidation: row.idValidation,
+                idRoutine: row.idRoutine,
+                routineName: row.routine.name,
+                programs: row.routine.routineBelongProgram.map(
+                    ({ trainingProgram }) => ({
+                        idProgram: trainingProgram.idProgram,
+                        name: trainingProgram.name,
+                    }),
+                ),
+                state: row.state,
+                date: row.date,
+                observations: row.observations,
+            })),
+        };
+    }
+
+    async countByDayAndState(
+        idValidator: number,
+        query: IValidatedRoutineQuery,
+    ): Promise<readonly IValidationDailyCountRecord[]> {
+        const groups = await this.prisma.routineValidationHistory.groupBy({
+            by: ["date", "state"],
+            where: buildWhere(idValidator, query),
+            _count: { _all: true },
+        });
+        return groups.map((group) => ({
+            date: group.date,
+            state: group.state,
+            count: group._count._all,
+        }));
+    }
+}
+
+function buildWhere(idValidator: number, query: IValidatedRoutineQuery) {
+    return {
+        idActor: idValidator,
+        state: query.state ?? { in: [...VALIDATED_STATES] },
+        ...(query.dateFrom || query.dateTo
+            ? {
+                  date: {
+                      ...(query.dateFrom ? { gte: query.dateFrom } : {}),
+                      ...(query.dateTo ? { lte: query.dateTo } : {}),
+                  },
+              }
+            : {}),
+    };
+}
