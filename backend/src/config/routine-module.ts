@@ -1,6 +1,8 @@
 import { MuscleGroupChecker } from "../application/services/muscle-group-checker.js";
 import { RoutineAccessChecker } from "../application/services/routine-access-checker.js";
 import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
+import { ChangeAssignmentStateInteractor } from "../application/use-cases/change-assignment-state/change-assignment-state-interactor.js";
+import { ListClientRoutinesInteractor } from "../application/use-cases/list-client-routines/list-client-routines-interactor.js";
 import { AssignRoutineInteractor } from "../application/use-cases/assign-routine/assign-routine-interactor.js";
 import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
@@ -18,9 +20,12 @@ import type { IAssignableClientGateway } from "../application/gateways/assignabl
 import type { ExerciseGateway } from "../application/gateways/exercise-gateway.js";
 import type { MuscleGroupGateway } from "../application/gateways/muscle-group-gateway.js";
 import type { IRoutineAssignmentGateway } from "../application/gateways/routine-assignment-gateway.js";
+import type { IRoutineAssignmentRequestGateway } from "../application/gateways/routine-assignment-request-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
 import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
+import { ChangeAssignmentStateController } from "../interfaces/controllers/change-assignment-state-controller.js";
+import { ListClientRoutinesController } from "../interfaces/controllers/list-client-routines-controller.js";
 import { AssignRoutineController } from "../interfaces/controllers/assign-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
@@ -36,6 +41,7 @@ export interface RoutineModuleDependencies {
     readonly exercises: ExerciseGateway;
     readonly muscleGroups: MuscleGroupGateway;
     readonly routineAssignments: IRoutineAssignmentGateway; 
+    readonly routineAssignmentRequests: IRoutineAssignmentRequestGateway;
     readonly assignableClients: IAssignableClientGateway; 
     readonly sessions: SessionResolver;
 }
@@ -47,6 +53,7 @@ export function createRoutineControllers({
     exercises,
     muscleGroups,
     routineAssignments,
+    routineAssignmentRequests,
     assignableClients,
     sessions,
 }: RoutineModuleDependencies) {
@@ -93,6 +100,20 @@ export function createRoutineControllers({
         assignmentPolicy,
         assignableClients,
         routineAssignments,
+        routineAssignmentRequests,
+    );
+
+    const changeAssignmentState = new ChangeAssignmentStateInteractor( 
+        accessChecker,
+        assignmentPolicy,
+        assignableClients,
+        routineAssignments,
+    );
+    const listClientRoutines = new ListClientRoutinesInteractor( 
+        accessChecker,
+        assignmentPolicy,
+        assignableClients,
+        routineAssignments,
     );
 
     // Círculo 3: los controladores.
@@ -111,5 +132,13 @@ export function createRoutineControllers({
             getRoutineParameters,
         ),
         assignRoutine: new AssignRoutineController(sessions, assignRoutine), 
+        changeAssignmentState: new ChangeAssignmentStateController( 
+            sessions,
+            changeAssignmentState,
+        ),
+        listClientRoutines: new ListClientRoutinesController( 
+            sessions,
+            listClientRoutines,
+        ),
     };
 }

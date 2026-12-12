@@ -6,6 +6,7 @@ import { PrismaExerciseDataSource } from "../infrastructure/database/prisma/pris
 import { PrismaLocationDataSource } from "../infrastructure/database/prisma/prisma-location-data-source.js";
 import { PrismaMuscleGroupDataSource } from "../infrastructure/database/prisma/prisma-muscle-group-data-source.js";
 import { PrismaRoutineAssignmentDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-data-source.js";
+import { PrismaRoutineAssignmentRequestDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-request-data-source.js";
 import { PrismaRoutineDataSource } from "../infrastructure/database/prisma/prisma-routine-data-source.js";
 import { PrismaUserDataSource } from "../infrastructure/database/prisma/prisma-user-data-source.js";
 import { PrismaUserProfileDataSource } from "../infrastructure/database/prisma/prisma-user-profile-data-source.js";
@@ -17,6 +18,7 @@ import { JwtTokenGateway } from "../interfaces/gateways/jwt-token-gateway.js";
 import { LocationGatewayImpl } from "../interfaces/gateways/location-gateway-impl.js";
 import { MuscleGroupGatewayImpl } from "../interfaces/gateways/muscle-group-gateway-impl.js";
 import { RoutineAssignmentGatewayImpl } from "../interfaces/gateways/routine-assignment-gateway-impl.js";
+import { RoutineAssignmentRequestGatewayImpl } from "../interfaces/gateways/routine-assignment-request-gateway-impl.js";
 import { RoutineGatewayImpl } from "../interfaces/gateways/routine-gateway-impl.js";
 import { RoutineStructureGatewayImpl } from "../interfaces/gateways/routine-structure-gateway-impl.js";
 import { UserGatewayImpl } from "../interfaces/gateways/user-gateway-impl.js";
@@ -30,6 +32,9 @@ import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createUserControllers } from "./user-module.js";
 import { createPeopleControllers } from "./people-module.js";
+import { createAdjustmentRequestControllers } from "./adjustment-request-module.js";
+import { createEnrollmentRequestControllers } from "./enrollment-request-module.js";
+import { createRoutineAssignmentRequestControllers } from "./routine-assignment-request-module.js";
 
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
@@ -58,6 +63,10 @@ export async function createContainer() {
     const routineAssignmentGateway = new RoutineAssignmentGatewayImpl( 
         new PrismaRoutineAssignmentDataSource(prisma),
     );
+    const routineAssignmentRequestGateway =
+        new RoutineAssignmentRequestGatewayImpl(
+            new PrismaRoutineAssignmentRequestDataSource(prisma),
+        );
     const assignableClientGateway = new AssignableClientGatewayImpl( 
         new PrismaAssignableClientDataSource(prisma),
     );
@@ -101,6 +110,7 @@ export async function createContainer() {
                 exercises: exerciseGateway,
                 muscleGroups: muscleGroupGateway,
                 routineAssignments: routineAssignmentGateway, 
+                routineAssignmentRequests: routineAssignmentRequestGateway,
                 assignableClients: assignableClientGateway, 
                 sessions,
             }),
@@ -111,6 +121,18 @@ export async function createContainer() {
                 routines: routineGateway,
             }),
             ...createPeopleControllers({ prisma, sessions }),
+            ...createAdjustmentRequestControllers({
+                prisma,
+                routines: routineGateway,
+                routineAssignments: routineAssignmentGateway,
+                assignableClients: assignableClientGateway,
+                sessions,
+            }),
+            ...createEnrollmentRequestControllers({ prisma, sessions }),
+            ...createRoutineAssignmentRequestControllers({
+                requests: routineAssignmentRequestGateway,
+                sessions,
+            }),
         },
     };
 }

@@ -1,6 +1,6 @@
 # Documentación Backend
 
-API REST del proyecto **matcom-bench-press**, construida con Node.js 24.21.0, Express 5 y TypeScript. Expone endpoints para la gestión de usuarios, ejercicios, rutinas, programas de entrenamiento, entrenadores, clientes y sus inscripciones.
+API REST del proyecto **matcom-bench-press**, construida con Node.js 24.21.0, Express 5 y TypeScript. Expone endpoints para la gestión de usuarios, ejercicios, rutinas, programas de entrenamiento, entrenadores, clientes, sus inscripciones y solicitudes de ajuste de rutina (ver `Docs/Documentación/Documentación Solicitudes de Ajuste.md`).
 
 ## Arquitectura
 
@@ -115,8 +115,45 @@ Los cambios en las rutas montadas y los validadores de entrada se reflejan autom
 - Los cuerpos de solicitud y las respuestas con contenido usan `application/json`.
 - Los errores usan la forma `{ "error": { "code": "...", "message": "...", "details": [...] } }`. `details` aparece en `INVALID_DATA` y contiene `field` y `message` por cada problema de validación.
 - Las rutas protegidas requieren `Authorization: Bearer <token>`. El token se obtiene al iniciar sesión. El registro permite omitirlo para auto-registrar clientes; si se envía, el token debe ser válido.
-- `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado.
+- `DELETE /api/users/:id` realiza un borrado lógico: anonimiza los datos y conserva la fila para mantener relaciones. `PATCH /api/users/:id/deactivate` solo desactiva la cuenta. `PATCH /api/users/:id` actualiza la información del usuario sin cambiar su rol ni su estado. En ambos casos destructivos se eliminan las solicitudes pendientes del cliente en `Peticion_Inscripcion` y `Peticion_Asignacion`.
 - Si el JSON no se puede interpretar, el backend devuelve `400 MALFORMED_JSON`. Para rutas inexistentes devuelve `404 ROUTE_NOT_FOUND`. Los fallos inesperados devuelven `500 INTERNAL_ERROR` sin exponer detalles internos.
+
+## Consulta de rutinas por programa
+
+`GET /api/programs/:id/routines` está disponible para todos los roles autenticados. Para un `CLIENT`, el parámetro `assignment` decide qué rutinas del programa ve:
+
+- `assigned` (por defecto): solo las que tiene asignadas.
+- `all`: todas las rutinas del programa.
+- `not_assigned`: solo las que todavía no tiene asignadas.
+
+Un cliente no puede usar `assignedClientId` para consultar las asignaciones de otro cliente; el backend siempre lo limita a su propio id. Los demás roles ven todas las rutinas del programa y `assignment` no les afecta.
+
+## Solicitudes de inscripción a programas
+
+El flujo de inscripción, reincorporación y baja de programas está documentado en detalle en [`Documentación Solicitudes de Inscripción.md`](./Documentación%20Solicitudes%20de%20Inscripción.md).
+
+Resumen:
+
+- `POST /api/request/training_program` crea una solicitud `ASIGNAR`.
+- `PATCH /api/clients/:id/programs/:programId` usado por un `CLIENT` crea una solicitud `REASIGNAR` (`Activo`) o `DESASIGNAR` (`Inactivo`).
+- `GET /api/request/training_program` lista las solicitudes visibles según el rol. Acepta `search` (nombre de cliente o programa), `type`, `date=YYYY-MM-DD`, rango `dateFrom`/`dateTo` y orden `sortBy`/`sortOrder`.
+- `DELETE /api/request/training_program/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER del programa) o cancela (cliente dueño) una solicitud.
+- `POST /api/programs/:id/clients` acepta la solicitud, inscribe al cliente y elimina la solicitud en una transacción. La solicitud pendiente es obligatoria.
+- Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
+- Al desactivar un programa se eliminan sus solicitudes pendientes de inscripción; al desactivar o eliminar un cliente se eliminan las suyas.
+
+## Solicitudes de asignación de rutinas
+
+El flujo de solicitudes de rutinas está documentado en detalle en [`Documentación Solicitudes de Rutinas.md`](./Documentación%20Solicitudes%20de%20Rutinas.md).
+
+Resumen:
+
+- `POST /api/request/routine_assignment` crea una solicitud `ASIGNAR` para una rutina aprobada que pertenezca a algún programa del cliente.
+- `GET /api/request/routine_assignment` lista las solicitudes visibles según el rol. Acepta `search` (nombre de cliente o rutina), `type`, `date=YYYY-MM-DD`, rango `dateFrom`/`dateTo` y orden `sortBy`/`sortOrder`.
+- `DELETE /api/request/routine_assignment/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER que atiendan todos los programas compartidos) o cancela (cliente dueño) una solicitud.
+- `POST /api/routines/:id/assignments` acepta la solicitud y crea la asignación. Para `TRAINER` y `HEAD_TRAINER` la solicitud pendiente es obligatoria y deben atender **todos** los programas compartidos por el cliente y la rutina. Un `ADMIN` puede asignar directamente sin solicitud.
+- La asignación y el borrado de la solicitud se hacen en una única transacción.
+- Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación; al desactivar o eliminar un cliente se eliminan las suyas.
 
 ## Relación con el resto del proyecto
 
