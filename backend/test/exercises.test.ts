@@ -70,19 +70,22 @@ describe("API de ejercicios", () => {
     });
 
     describe("GET /api/exercises", () => {
-        test("el admin ve los 10 ejercicios del seed", async () => {
+        test("el admin ve los 22 ejercicios del seed", async () => {
             const response = await request("GET", "/api/exercises", {
                 token: sessions.admin,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.equal(response.body.total, 10);
+            assert.equal(response.body.total, 22);
             assert.equal(response.body.page, 1);
             assert.equal(response.body.limit, 20);
-            assert.equal(response.body.totalPages, 1);
-            assert.equal(response.body.items.length, 10);
+            assert.equal(response.body.totalPages, 2);
+            assert.equal(response.body.items.length, 20);
+            // El listado se ordena por nombre: Trote continuo y Zancadas quedan
+            // fuera de la primera página.
             assert.deepEqual(ids(response.body.items), [
-                1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19,
+                21, 22,
             ]);
         });
 
@@ -99,7 +102,7 @@ describe("API de ejercicios", () => {
             assert.ok(press);
             assert.equal(press.name, "Press de banca");
             assert.equal(press.creatorId, 6);
-            assert.equal(press.intensity, "MEDIA");
+            assert.equal(press.intensity, "ALTA");
             assert.deepEqual(press.types, ["FUERZA"]);
             assert.deepEqual(
                 [...press.muscleGroupIds].sort((a: number, b: number) => a - b),
@@ -130,7 +133,7 @@ describe("API de ejercicios", () => {
                 token: sessions.trainer7,
             });
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.equal(response.body.total, 10);
+            assert.equal(response.body.total, 22);
         });
 
         test("un cliente puede consultar el banco", async () => {
@@ -138,7 +141,7 @@ describe("API de ejercicios", () => {
                 token: sessions.client9,
             });
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.equal(response.body.total, 10);
+            assert.equal(response.body.total, 22);
         });
 
         test("filtra por grupo muscular", async () => {
@@ -149,7 +152,7 @@ describe("API de ejercicios", () => {
             );
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(ids(response.body.items), [1, 9]);
+            assert.deepEqual(ids(response.body.items), [1, 9, 14]);
         });
 
         test("filtra por tipo de ejercicio", async () => {
@@ -157,7 +160,7 @@ describe("API de ejercicios", () => {
                 token: sessions.admin,
             });
             assert.equal(cardio.status, 200, JSON.stringify(cardio.body));
-            assert.deepEqual(ids(cardio.body.items), [5, 6]);
+            assert.deepEqual(ids(cardio.body.items), [5, 6, 18, 19, 20]);
 
             const flexibilidad = await request(
                 "GET",
@@ -169,13 +172,15 @@ describe("API de ejercicios", () => {
                 200,
                 JSON.stringify(flexibilidad.body),
             );
-            assert.deepEqual(ids(flexibilidad.body.items), [8, 9, 10]);
+            assert.deepEqual(ids(flexibilidad.body.items), [8, 9, 10, 21, 22]);
 
             const fuerza = await request("GET", "/api/exercises?type=FUERZA", {
                 token: sessions.admin,
             });
             assert.equal(fuerza.status, 200, JSON.stringify(fuerza.body));
-            assert.deepEqual(ids(fuerza.body.items), [1, 2, 3, 4, 7]);
+            assert.deepEqual(ids(fuerza.body.items), [
+                1, 2, 3, 4, 7, 11, 12, 13, 14, 15, 16, 17,
+            ]);
         });
 
         test("filtra por intensidad", async () => {
@@ -185,7 +190,7 @@ describe("API de ejercicios", () => {
                 { token: sessions.admin },
             );
             assert.equal(media.status, 200, JSON.stringify(media.body));
-            assert.equal(media.body.total, 10);
+            assert.equal(media.body.total, 6);
 
             const alta = await request(
                 "GET",
@@ -193,8 +198,7 @@ describe("API de ejercicios", () => {
                 { token: sessions.admin },
             );
             assert.equal(alta.status, 200, JSON.stringify(alta.body));
-            assert.equal(alta.body.total, 0);
-            assert.deepEqual(alta.body.items, []);
+            assert.equal(alta.body.total, 7);
         });
 
         test("busca por parte del nombre sin distinguir mayúsculas", async () => {
@@ -238,8 +242,8 @@ describe("API de ejercicios", () => {
             );
             assert.equal(page1.status, 200, JSON.stringify(page1.body));
             assert.equal(page1.body.items.length, 3);
-            assert.equal(page1.body.total, 10);
-            assert.equal(page1.body.totalPages, 4);
+            assert.equal(page1.body.total, 22);
+            assert.equal(page1.body.totalPages, 8);
             assert.equal(page1.body.page, 1);
             assert.equal(page1.body.limit, 3);
 
@@ -249,7 +253,7 @@ describe("API de ejercicios", () => {
                 { token: sessions.admin },
             );
             assert.equal(page4.status, 200, JSON.stringify(page4.body));
-            assert.equal(page4.body.items.length, 1);
+            assert.equal(page4.body.items.length, 3);
         });
 
         test("rechaza filtros y paginación inválidos", async () => {

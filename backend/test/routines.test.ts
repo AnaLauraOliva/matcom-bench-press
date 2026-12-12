@@ -133,14 +133,14 @@ before(async () => {
 });
 
 describe("GET /api/routines", () => {
-    test("el admin ve las 3 rutinas del seed", async () => {
+    test("el admin ve las 9 rutinas del seed", async () => {
         const response = await request("GET", "/api/routines", {
             token: sessions.admin,
         });
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.equal(response.body.routines.length, 3);
-        assert.deepEqual(ids(response.body.routines), [1, 2, 3]);
+        assert.equal(response.body.routines.length, 9);
+        assert.deepEqual(ids(response.body.routines), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
         const routine = response.body.routines.find(
             (item: any) => item.id === 1,
@@ -162,7 +162,7 @@ describe("GET /api/routines", () => {
         assert.equal(typeof routine.parameters.exercisesNumber, "number");
     });
 
-    test("el HEAD_TRAINER 6 ve las 3 rutinas (genera o valida)", async () => {
+    test("el HEAD_TRAINER 6 ve las rutinas 1, 2 y 3 (programas 1, 2 y 3)", async () => {
         const response = await request("GET", "/api/routines", {
             token: sessions.headTrainer,
         });
@@ -215,11 +215,11 @@ describe("GET /api/routines", () => {
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.equal(response.body.page, 1);
         assert.equal(response.body.limit, 20);
-        assert.equal(response.body.total, 3);
+        assert.equal(response.body.total, 9);
         assert.equal(response.body.totalPages, 1);
     });
 
-    test("page=2&limit=2 devuelve una rutina", async () => {
+    test("page=2&limit=2 devuelve las rutinas 2 y 3 por fecha", async () => {
         const response = await request(
             "GET",
             "/api/routines?page=2&limit=2",
@@ -227,12 +227,12 @@ describe("GET /api/routines", () => {
         );
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.equal(response.body.routines.length, 1);
-        assert.equal(response.body.routines[0].id, 1);
-        assert.equal(response.body.total, 3);
+        assert.equal(response.body.routines.length, 2);
+        assert.deepEqual(ids(response.body.routines), [2, 3]);
+        assert.equal(response.body.total, 9);
         assert.equal(response.body.page, 2);
         assert.equal(response.body.limit, 2);
-        assert.equal(response.body.totalPages, 2);
+        assert.equal(response.body.totalPages, 5);
     });
 
     test("pagina respetando el alcance del trainer 7", async () => {
