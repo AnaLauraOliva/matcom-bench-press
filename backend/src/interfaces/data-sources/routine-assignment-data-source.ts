@@ -5,15 +5,7 @@ export interface IRoutineAssignmentRecord {
     readonly state: string;
 }
 
-export interface IAssignRoutineDataOptions {
-    // Si es true, exige y consume una solicitud pendiente de asignación.
-    readonly requireRequest?: boolean;
-}
-
-export type AssignRoutineDataResult =
-    | "assigned"
-    | "already-assigned"
-    | "request-not-found";
+export type AssignRoutineDataResult = "assigned" | "already-assigned";
 
 export interface IRoutineAssignmentDataSource {
     exists(idRoutine: number, idClient: number): Promise<boolean>;
@@ -23,7 +15,6 @@ export interface IRoutineAssignmentDataSource {
     assign(
         idRoutine: number,
         idClient: number,
-        options?: IAssignRoutineDataOptions,
     ): Promise<AssignRoutineDataResult>;
     findOne(
         idRoutine: number,

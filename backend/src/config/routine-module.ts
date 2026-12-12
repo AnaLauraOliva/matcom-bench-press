@@ -5,12 +5,17 @@ import { ChangeAssignmentStateInteractor } from "../application/use-cases/change
 import { ListClientRoutinesInteractor } from "../application/use-cases/list-client-routines/list-client-routines-interactor.js";
 import { AssignRoutineInteractor } from "../application/use-cases/assign-routine/assign-routine-interactor.js";
 import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
+import { CreateManualRoutineInteractor } from "../application/use-cases/create-manual-routine/create-manual-routine-interactor.js";
+import { UpdateManualRoutineInteractor } from "../application/use-cases/update-manual-routine/update-manual-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
+import { GetRoutineValidationHistoryInteractor } from "../application/use-cases/get-routine-validation-history/get-routine-validation-history-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
 import { ListValidationRoutinesInteractor } from "../application/use-cases/list-validation-routines/list-validation-routines-interactor.js";
 import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
+import { RegenerateRoutineInteractor } from "../application/use-cases/regenerate-routine/regenerate-routine-interactor.js";
+import { ManualRoutinePolicy } from "../domain/policies/manual-routine-policy.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
 import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
 import { RoutineAssignmentPolicy } from "../domain/policies/routine-assignment-policy.js";
@@ -27,12 +32,16 @@ import { AcceptRoutineController } from "../interfaces/controllers/accept-routin
 import { ChangeAssignmentStateController } from "../interfaces/controllers/change-assignment-state-controller.js";
 import { ListClientRoutinesController } from "../interfaces/controllers/list-client-routines-controller.js";
 import { AssignRoutineController } from "../interfaces/controllers/assign-routine-controller.js";
+import { CreateManualRoutineController } from "../interfaces/controllers/create-manual-routine-controller.js";
+import { UpdateManualRoutineController } from "../interfaces/controllers/update-manual-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
+import { GetRoutineValidationHistoryController } from "../interfaces/controllers/get-routine-validation-history-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
 import { ListValidationRoutinesController } from "../interfaces/controllers/list-validation-routines-controller.js";
 import { RejectRoutineController } from "../interfaces/controllers/reject-routine-controller.js";
+import { RegenerateRoutineController } from "../interfaces/controllers/regenerate-routine-controller.js";
 import type { SessionResolver } from "../interfaces/http/session-resolver.js";
 
 export interface RoutineModuleDependencies {
@@ -61,6 +70,7 @@ export function createRoutineControllers({
     const accessPolicy = new RoutineAccessPolicy();
     const validationPolicy = new ValidationAccessPolicy();
     const generationPolicy = new RoutineGenerationPolicy();
+    const manualPolicy = new ManualRoutinePolicy();
     const generator = new RoutineGenerator();
     const assignmentPolicy = new RoutineAssignmentPolicy(); 
 
@@ -69,6 +79,26 @@ export function createRoutineControllers({
     const nameResolver = new RoutineStructureNameResolver(exercises);
     const muscleGroupChecker = new MuscleGroupChecker(muscleGroups);
     const generateRoutine = new GenerateRoutineInteractor(
+        routines,
+        routineStructures,
+        exercises,
+        muscleGroupChecker,
+        generationPolicy,
+        generator,
+    );
+    const createManualRoutine = new CreateManualRoutineInteractor(
+        routines,
+        routineStructures,
+        exercises,
+        manualPolicy,
+    );
+    const updateManualRoutine = new UpdateManualRoutineInteractor(
+        routines,
+        routineStructures,
+        exercises,
+        manualPolicy,
+    );
+    const regenerateRoutine = new RegenerateRoutineInteractor(
         routines,
         routineStructures,
         exercises,
@@ -95,6 +125,8 @@ export function createRoutineControllers({
         nameResolver,
     );
     const getRoutineParameters = new GetRoutineParametersInteractor(accessChecker);
+    const getRoutineValidationHistory =
+        new GetRoutineValidationHistoryInteractor(routines);
     const assignRoutine = new AssignRoutineInteractor( 
         accessChecker,
         assignmentPolicy,
@@ -119,6 +151,18 @@ export function createRoutineControllers({
     // Círculo 3: los controladores.
     return {
         generateRoutine: new GenerateRoutineController(sessions, generateRoutine),
+        createManualRoutine: new CreateManualRoutineController(
+            sessions,
+            createManualRoutine,
+        ),
+        updateManualRoutine: new UpdateManualRoutineController(
+            sessions,
+            updateManualRoutine,
+        ),
+        regenerateRoutine: new RegenerateRoutineController(
+            sessions,
+            regenerateRoutine,
+        ),
         listRoutines: new ListRoutinesController(sessions, listRoutines),
         listValidationRoutines: new ListValidationRoutinesController(
             sessions,
@@ -131,6 +175,11 @@ export function createRoutineControllers({
             sessions,
             getRoutineParameters,
         ),
+        getRoutineValidationHistory:
+            new GetRoutineValidationHistoryController(
+                sessions,
+                getRoutineValidationHistory,
+            ),
         assignRoutine: new AssignRoutineController(sessions, assignRoutine), 
         changeAssignmentState: new ChangeAssignmentStateController( 
             sessions,

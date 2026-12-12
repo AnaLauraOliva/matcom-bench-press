@@ -12,8 +12,10 @@ import {
 import {
     rejectRoutineBodySchema,
     generateRoutineBodySchema,
+    manualRoutineBodySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
+    routineValidationHistoryQuerySchema,
 } from "../validators/routine-schemas.js";
 import {
     assignRoutineBodySchema,
@@ -70,9 +72,13 @@ export type ControllerName =
     | "listExercises"
     | "listMuscleGroups"
     | "generateRoutine"
+    | "createManualRoutine"
+    | "updateManualRoutine"
+    | "regenerateRoutine"
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
+    | "getRoutineValidationHistory"
     | "assignRoutine"
     | "changeAssignmentState"
     | "listClientRoutines"
@@ -104,7 +110,7 @@ export type ControllerName =
     | "deleteRoutineAssignmentRequest";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
-export type ApiMethod = "get" | "post" | "patch" | "delete";
+export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
 export interface ApiErrorDoc {
     readonly status: number;
@@ -260,6 +266,15 @@ const invalidRoutineData: ApiErrorDoc = {
     description: "Los parámetros de generación no cumplen las reglas de negocio.",
 };
 
+const insufficientMuscleCoverage: ApiErrorDoc = {
+    status: 422,
+    code: "INSUFFICIENT_MUSCLE_COVERAGE",
+    message:
+        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos). Envía force=true para guardar la rutina de todos modos.',
+    description:
+        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas. Con `force: true` la rutina se guarda igualmente.",
+};
+
 const programNotFound: ApiErrorDoc = {
     status: 404,
     code: "PROGRAM_NOT_FOUND",
@@ -306,6 +321,14 @@ const routineAlreadyAccepted: ApiErrorDoc = {
     message: "La rutina 42 ya fue aceptada.",
     description:
         "La rutina ya tiene una validación registrada con resultado aprobado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
+};
+
+const routineAcceptedCannotEdit: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_ALREADY_ACCEPTED",
+    message: "La rutina 42 ya fue aceptada.",
+    description:
+        "Solo las rutinas pendientes o rechazadas pueden modificarse. Una rutina aprobada ya fue validada y no admite cambios. El mensaje real incluye el identificador de la rutina.",
 };
 
 const routineAlreadyRejected: ApiErrorDoc = {
@@ -413,7 +436,7 @@ const enrollmentRequestNotFound: ApiErrorDoc = {
     code: "ENROLLMENT_REQUEST_NOT_FOUND",
     message: "No existe la solicitud de inscripción con id 5.",
     description:
-        "La solicitud indicada no existe o ya fue aceptada o rechazada. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-programa.",
+        "La solicitud indicada no existe o ya fue aceptada o rechazada.",
 };
 
 const enrollmentRequestStateNotAllowed: ApiErrorDoc = {
@@ -491,7 +514,7 @@ const routineAssignmentRequestNotFound: ApiErrorDoc = {
     code: "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND",
     message: "No existe la solicitud de asignación con id 5.",
     description:
-        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella. Al aceptar también se exige que exista una solicitud pendiente para el par cliente-rutina.",
+        "La solicitud indicada no existe, ya fue aceptada o rechazada, o el actor no tiene alcance sobre ella.",
 };
 
 const routineNotSharedWithClient: ApiErrorDoc = {
@@ -1586,6 +1609,239 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         ],
     },
     {
+        method: "post",
+        path: "/api/routines/manual",
+        controller: "createManualRoutine",
+        summary: "Crear rutina manualmente",
+        description:
+            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
+        tag: "Rutinas",
+        auth: "required",
+        requestSchema: manualRoutineBodySchema,
+        success: {
+            status: 201,
+            description: "Rutina creada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina manual de fuerza",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.67,
+                        cardio: 0.33,
+                        flexibility: 0,
+                        exercisesNumber: 3,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Serie",
+                            order: 1,
+                            duration: null,
+                            repetitions: null,
+                            rest: 2,
+                            exercises: [
+                                {
+                                    exerciseId: 1,
+                                    exerciseName: "Press de banca",
+                                    order: 1,
+                                    sets: 4,
+                                    repetitions: 8,
+                                    time: null,
+                                    intensity: "Alto",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            insufficientMuscleCoverage,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "put",
+        path: "/api/routines/:id",
+        controller: "updateManualRoutine",
+        summary: "Modificar rutina manualmente",
+        description:
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas pendientes o rechazadas; una rutina ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: manualRoutineBodySchema,
+        success: {
+            status: 200,
+            description: "Rutina modificada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina manual actualizada",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.67,
+                        cardio: 0.33,
+                        flexibility: 0,
+                        exercisesNumber: 3,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Serie",
+                            order: 1,
+                            duration: null,
+                            repetitions: null,
+                            rest: 2,
+                            exercises: [
+                                {
+                                    exerciseId: 1,
+                                    exerciseName: "Press de banca",
+                                    order: 1,
+                                    sets: 4,
+                                    repetitions: 8,
+                                    time: null,
+                                    intensity: "Alto",
+                                },
+                            ],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineNotFound,
+            routineAccessDenied,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            insufficientMuscleCoverage,
+            routineAcceptedCannotEdit,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/routines/:id/regenerate",
+        controller: "regenerateRoutine",
+        summary: "Regenerar rutina automáticamente",
+        description:
+            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo el usuario que creó la rutina puede regenerarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina aprobada (409); las pendientes y rechazadas sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: generateRoutineBodySchema,
+        success: {
+            status: 200,
+            description: "Rutina regenerada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina regenerada de fuerza",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.5,
+                        cardio: 0.25,
+                        flexibility: 0.25,
+                        exercisesNumber: 4,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Calentamiento",
+                            order: 1,
+                            duration: 5,
+                            repetitions: null,
+                            rest: null,
+                            exercises: [],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineNotFound,
+            routineAccessDenied,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            muscleGroupNotFound,
+            insufficientExercises,
+            routineAcceptedCannotEdit,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "get",
         path: "/api/routines",
         controller: "listRoutines",
@@ -1727,12 +1983,108 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         ],
     },
     {
+        method: "get",
+        path: "/api/routines/:id/validation-history",
+        controller: "getRoutineValidationHistory",
+        summary: "Consultar el historial de validación",
+        description:
+            "Devuelve los eventos de validación de una rutina, del más reciente al más antiguo por defecto. Cada entrada guarda el estado (`Pendiente`, `Aprobada` o `Rechazada`), la fecha, el actor que lo realizó y las observaciones. Filtros opcionales: `state`, `actorId`, `search` (nombre del actor u observaciones) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). Ordena con `sortBy` (id del evento, date, state, actorName) y `sortOrder` (asc, desc). Pagina con `page` y `limit` (máximo 100). El ADMIN ve el historial de cualquier rutina; un TRAINER solo el de las rutinas que creó; un HEAD_TRAINER el de las rutinas que creó o en las que participó como validador. El CLIENT no tiene acceso.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        querySchema: routineValidationHistoryQuerySchema,
+        success: {
+            status: 200,
+            description: "Historial de validación de la rutina.",
+            schema: {
+                type: "object",
+                required: ["routineId", "history", "total", "page", "limit"],
+                properties: {
+                    routineId: { type: "integer", minimum: 1 },
+                    total: { type: "integer", minimum: 0 },
+                    page: { type: "integer", minimum: 1 },
+                    limit: { type: "integer", minimum: 1 },
+                    history: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            required: [
+                                "id",
+                                "routineId",
+                                "state",
+                                "date",
+                                "actorId",
+                                "actorName",
+                                "observations",
+                            ],
+                            properties: {
+                                id: { type: "integer", minimum: 1 },
+                                routineId: { type: "integer", minimum: 1 },
+                                state: {
+                                    type: "string",
+                                    enum: [
+                                        "Pendiente",
+                                        "Aprobada",
+                                        "Rechazada",
+                                    ],
+                                },
+                                date: {
+                                    type: "string",
+                                    format: "date-time",
+                                },
+                                actorId: { type: "integer", minimum: 1 },
+                                actorName: { type: "string" },
+                                observations: { type: "string" },
+                            },
+                        },
+                    },
+                },
+            },
+            example: {
+                routineId: 1,
+                total: 2,
+                page: 1,
+                limit: 20,
+                history: [
+                    {
+                        id: 2,
+                        routineId: 1,
+                        state: "Aprobada",
+                        date: "2026-10-12T00:00:00.000Z",
+                        actorId: 6,
+                        actorName: "Satoru Gojo",
+                        observations:
+                            "Rutina revisada; carga inicial adecuada",
+                    },
+                    {
+                        id: 1,
+                        routineId: 1,
+                        state: "Pendiente",
+                        date: "2026-10-10T00:00:00.000Z",
+                        actorId: 6,
+                        actorName: "Satoru Gojo",
+                        observations: "",
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineAccessDenied,
+            routineNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "post",
         path: "/api/routines/:id/assignments",
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. Para TRAINER y HEAD_TRAINER la solicitud pendiente es obligatoria: debe existir en `Peticion_Asignacion` y el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina. El ADMIN conserva la asignación directa sin solicitud. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. Para TRAINER y HEAD_TRAINER el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina; el ADMIN puede asignar cualquier rutina aprobada. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -1771,7 +2123,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAssigned,
             routineNotSharedWithClient,
             routineAssignmentPermissionDenied,
-            routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
     },
@@ -2139,9 +2490,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         method: "post",
         path: "/api/programs/:id/clients",
         controller: "enrollClient",
-        summary: "Aceptar solicitud de inscripción en un programa",
+        summary: "Inscribir un cliente en un programa",
         description:
-            "Acepta la solicitud pendiente de un cliente para inscribirse en el programa indicado en la ruta. El cuerpo indica el `clientId` y opcionalmente el estado final (`Activo`, `Inactivo` o `Completado`). Si no se indica, el tipo de solicitud decide: `DESASIGNAR` deja la inscripción `Inactivo` y `ASIGNAR`/`REASIGNAR` la deja `Activo`. La solicitud pendiente es obligatoria: se inscribe al cliente y se elimina de la base de datos en una transacción. Solo ADMIN, y solo un ADMIN puede fijar el estado `Completado`.",
+            "Inscribe o actualiza la inscripción de un cliente en el programa indicado en la ruta. El cuerpo indica el `clientId` y opcionalmente el estado final (`Activo`, `Inactivo` o `Completado`). Si no se indica y existe una solicitud pendiente, su tipo decide el estado: `DESASIGNAR` deja la inscripción `Inactivo` y `ASIGNAR`/`REASIGNAR` la deja `Activo`; sin solicitud, el estado por defecto es `Activo`. La solicitud es opcional: si existe se elimina en la misma transacción. Solo ADMIN, y solo un ADMIN puede fijar el estado `Completado`.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",
@@ -2183,7 +2534,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             programNotFound,
             programInactive,
             clientNotFound,
-            enrollmentRequestNotFound,
             ...commonErrors,
         ],
     },

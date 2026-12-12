@@ -200,6 +200,24 @@ export class InsufficientExercisesError extends ApplicationError {
     }
 }
 
+// Los ejercicios elegidos a mano no cubren al menos el 70% de los grupos
+// musculares del programa (y la petición no envió force=true).
+export class InsufficientMuscleCoverageError extends ApplicationError {
+    readonly code = "INSUFFICIENT_MUSCLE_COVERAGE";
+    constructor(
+        programName: string,
+        covered: number,
+        total: number,
+        required: number,
+    ) {
+        super(
+            `Los ejercicios cubren ${covered} de ${total} grupos musculares del programa "${programName}". ` +
+                `Se requiere al menos el 70% (${required} grupos). ` +
+                `Envía force=true para guardar la rutina de todos modos.`,
+        );
+    }
+}
+
 export class InvalidUserDataError extends ApplicationError {
     readonly code = "INVALID_USER_DATA";
     constructor(problems: readonly string[]) {

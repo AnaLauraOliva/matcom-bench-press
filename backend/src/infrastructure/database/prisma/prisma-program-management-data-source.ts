@@ -160,7 +160,7 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
         idProgram: number,
         idClient: number,
         state?: string,
-    ): Promise<IEnrollmentRecord | null> {
+    ): Promise<IEnrollmentRecord> {
         return this.prisma.$transaction(async (tx) => {
             const request = await tx.enrollmentRequest.findUnique({
                 where: {
@@ -171,13 +171,12 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
                 },
                 select: { idRequest: true, type: true },
             });
-            // La solicitud pendiente es obligatoria para aceptar la inscripción.
-            if (request === null) return null;
 
-            // El tipo de solicitud define el estado final si no se indicó uno.
+            // La solicitud es opcional. Si existe, su tipo define el estado
+            // final; sin solicitud se inscribe como Activo por defecto.
             const finalState =
                 state ??
-                (request.type === "DESASIGNAR" ? "Inactivo" : "Activo");
+                (request?.type === "DESASIGNAR" ? "Inactivo" : "Activo");
 
             // Se reutiliza la misma lógica de inscripción que el resto del flujo.
             const enrollment = await tx.programEnrollment.upsert({
@@ -186,9 +185,11 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
                 update: { state: finalState },
                 select: { state: true, registrationDate: true },
             });
-            await tx.enrollmentRequest.delete({
-                where: { idRequest: request.idRequest },
-            });
+            if (request !== null) {
+                await tx.enrollmentRequest.delete({
+                    where: { idRequest: request.idRequest },
+                });
+            }
             return enrollment;
         });
     }

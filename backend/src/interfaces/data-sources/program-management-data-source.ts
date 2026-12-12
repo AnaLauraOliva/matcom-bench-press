@@ -47,5 +47,5 @@ export interface IProgramManagementDataSource {
         idProgram: number,
         idClient: number,
         state?: string | undefined,
-    ): Promise<IEnrollmentRecord | null>;
+    ): Promise<IEnrollmentRecord>;
 }

@@ -43,6 +43,11 @@ export class CachedRoutineStructureGateway
         this.setCache(routineId, structure, Date.now());
     }
 
+    async deleteStructure(routineId: number): Promise<void> {
+        await this.inner.deleteStructure(routineId);
+        this.cache.delete(routineId);
+    }
+
     private setCache(
         routineId: number,
         value: IRoutineStructureData | null,
