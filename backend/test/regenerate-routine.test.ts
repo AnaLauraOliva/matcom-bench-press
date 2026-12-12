@@ -161,10 +161,29 @@ describe("POST /api/routines/:id/regenerate", () => {
     });
 
     test("no regenera una rutina aprobada", async () => {
-        // La rutina 1 del seed está aprobada.
+        // Se crea una rutina propia y se marca como aprobada: la rutina 1 del
+        // seed pertenece también a un programa donde el jefe de sala no puede
+        // generar, así que el rechazo llegaría antes por permisos.
+        const created = await request("POST", "/api/routines", {
+            token: sessions.headTrainer,
+            body: body({ name: `Rutina aprobada ${uniqueSuffix()}` }),
+        });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const approvedId = created.body.routine.id as number;
+        createdRoutineIds.push(approvedId);
+
+        await prisma.validateRoutine.create({
+            data: {
+                idValdidator: 6,
+                idRoutine: approvedId,
+                approved: true,
+                observations: "Aprobada para la prueba de regeneración",
+            },
+        });
+
         const response = await request(
             "POST",
-            "/api/routines/1/regenerate",
+            `/api/routines/${approvedId}/regenerate`,
             { token: sessions.headTrainer, body: body() },
         );
         assertError(response, 409, "ROUTINE_ALREADY_ACCEPTED");

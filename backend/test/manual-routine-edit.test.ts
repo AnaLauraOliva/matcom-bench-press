@@ -1,6 +1,6 @@
 /**
  * Pruebas de integración de la modificación manual de rutinas
- * (PUT /api/routines/:id y su alias PUT /api/routines/:id/manual).
+ * (PUT /api/routines/:id).
  *
  * Requisitos:
  *   - PostgreSQL y MongoDB levantados y con los datos de ejemplo (`make db-seed` y `make mongo-seed`).
@@ -390,20 +390,5 @@ describe("PUT /api/routines/:id", () => {
             getResponse.body.routine.blocks[0].exercises.length,
             4,
         );
-    });
-
-    test("el alias PUT /api/routines/:id/manual aplica la misma lógica", async () => {
-        const name = `Rutina Alias ${uniqueSuffix()}`;
-        const response = await request(
-            "PUT",
-            `/api/routines/${routineId}/manual`,
-            {
-                token: sessions.headTrainer,
-                body: body({ name }),
-            },
-        );
-
-        assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.equal(response.body.routine.name, name);
     });
 });
