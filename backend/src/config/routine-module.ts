@@ -3,6 +3,7 @@ import { RoutineAccessChecker } from "../application/services/routine-access-che
 import { RoutineStructureNameResolver } from "../application/services/routine-structure-name-resolver.js";
 import { ChangeAssignmentStateInteractor } from "../application/use-cases/change-assignment-state/change-assignment-state-interactor.js";
 import { ListClientRoutinesInteractor } from "../application/use-cases/list-client-routines/list-client-routines-interactor.js";
+import { CompareRoutinesInteractor } from "../application/use-cases/compare-routines/compare-routines-interactor.js";
 import { AssignRoutineInteractor } from "../application/use-cases/assign-routine/assign-routine-interactor.js";
 import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
@@ -13,6 +14,8 @@ import { ListValidationRoutinesInteractor } from "../application/use-cases/list-
 import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
 import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
+import { RoutineComparisonPolicy } from "../domain/policies/routine-comparison-policy.js";
+import { RoutineBalanceAnalyzer } from "../domain/services/routine-balance-analyzer.js";
 import { RoutineAssignmentPolicy } from "../domain/policies/routine-assignment-policy.js";
 import { RoutineGenerationPolicy } from "../domain/policies/routine-generation-policy.js";
 import { RoutineGenerator } from "../domain/services/routine-generator.js";
@@ -21,11 +24,13 @@ import type { ExerciseGateway } from "../application/gateways/exercise-gateway.j
 import type { MuscleGroupGateway } from "../application/gateways/muscle-group-gateway.js";
 import type { IRoutineAssignmentGateway } from "../application/gateways/routine-assignment-gateway.js";
 import type { IRoutineAssignmentRequestGateway } from "../application/gateways/routine-assignment-request-gateway.js";
+import type { IRoutineCompositionGateway } from "../application/gateways/routine-composition-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
 import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
 import { ChangeAssignmentStateController } from "../interfaces/controllers/change-assignment-state-controller.js";
 import { ListClientRoutinesController } from "../interfaces/controllers/list-client-routines-controller.js";
+import { CompareRoutinesController } from "../interfaces/controllers/compare-routines-controller.js";
 import { AssignRoutineController } from "../interfaces/controllers/assign-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
@@ -44,6 +49,7 @@ export interface RoutineModuleDependencies {
     readonly routineAssignmentRequests: IRoutineAssignmentRequestGateway;
     readonly assignableClients: IAssignableClientGateway; 
     readonly sessions: SessionResolver;
+    readonly routineCompositions: IRoutineCompositionGateway; // NUEVO
 }
 
 // Cableado de rutinas (generación, listado, detalle, parámetros y asignación).
@@ -55,6 +61,7 @@ export function createRoutineControllers({
     routineAssignments,
     routineAssignmentRequests,
     assignableClients,
+    routineCompositions,
     sessions,
 }: RoutineModuleDependencies) {
     // Círculo 1: las reglas de negocio.
@@ -115,6 +122,14 @@ export function createRoutineControllers({
         assignableClients,
         routineAssignments,
     );
+     const compareRoutines = new CompareRoutinesInteractor(
+        accessChecker,
+        new RoutineComparisonPolicy(),
+        routineCompositions,
+        exercises,
+        muscleGroups,
+        new RoutineBalanceAnalyzer(),
+    );
 
     // Círculo 3: los controladores.
     return {
@@ -136,6 +151,7 @@ export function createRoutineControllers({
             sessions,
             changeAssignmentState,
         ),
+        compareRoutines: new CompareRoutinesController(sessions, compareRoutines), 
         listClientRoutines: new ListClientRoutinesController( 
             sessions,
             listClientRoutines,
