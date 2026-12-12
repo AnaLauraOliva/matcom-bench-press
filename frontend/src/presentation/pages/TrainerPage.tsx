@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Menu } from 'lucide-react'
 
 import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrainerDashboard'
+import { GetTrainerClientSummary } from '../../application/use-cases/trainer/GetTrainerClientSummary'
 import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
 import { GetClientEnrollments } from '../../application/use-cases/clients/GetClientEnrollments'
 import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
@@ -18,13 +19,14 @@ import { createProgramRepository } from '../../infrastructure/repositories/progr
 import { createRoutineAssignmentRepository } from '../../infrastructure/repositories/routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../../infrastructure/repositories/routineValidationRepositoryFactory'
+import { createTrainerClientSummaryRepository } from '../../infrastructure/repositories/trainerClientSummaryRepositoryFactory'
 import type { AssignRoutineInput } from '../../application/ports/RoutineAssignmentRepository'
 import type {
   ClientProgramEnrollment,
   PendingClientAssignment,
 } from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
-import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
+import { attendsProgram, type TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import {
   pendingRoutinesToValidate,
   type RoutineSummary,
@@ -46,10 +48,10 @@ import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
 import WorkInProgressNotice from '../components/development/WorkInProgressNotice'
-import BackendIntegrationNotice from '../components/development/BackendIntegrationNotice'
 
 const dashboardRepository = new MockTrainerDashboardRepository()
 const getTrainerDashboard = new GetTrainerDashboard(dashboardRepository)
+const getTrainerClientSummary = new GetTrainerClientSummary(createTrainerClientSummaryRepository())
 const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
 const getMuscleGroups = new GetMuscleGroups(exerciseRepository)
@@ -88,6 +90,13 @@ function TrainerPage() {
 
   const generablePrograms = programs.filter((program) => program.canGenerate)
 
+  const attendedPrograms = programs.filter(attendsProgram).length
+
+  const approvedCreatedRoutines = routines.filter(
+    (routine) =>
+      routine.idCreator === session?.user.idUser && routine.validationStatus === 'Aprobada',
+  ).length
+
   useEffect(() => {
     let isMounted = true
 
@@ -100,12 +109,16 @@ function TrainerPage() {
       getPendingClientAssignments.execute(),
       getClientEnrollments.execute(),
     ])
-      .then(([data, exercises, groups, programList, routineList, assignmentList, enrollmentList]) => {
+      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList]) => {
+        const clientSummary = await getTrainerClientSummary.execute(
+          session?.user.idUser ?? 0,
+          programList.filter(attendsProgram),
+        )
         if (!isMounted) return
         setDashboard({
           ...data,
           exercises,
-          summary: { ...data.summary, registeredExercises: exercises.length },
+          summary: clientSummary,
         })
         setMuscleGroups(groups)
         setPrograms(programList)
@@ -228,12 +241,7 @@ function TrainerPage() {
     const exercise = await createExercise.execute(input)
     setDashboard((current) => {
       if (!current) return current
-      const exercises = [...current.exercises, exercise]
-      return {
-        ...current,
-        exercises,
-        summary: { ...current.summary, registeredExercises: exercises.length },
-      }
+      return { ...current, exercises: [...current.exercises, exercise] }
     })
   }
 
@@ -287,9 +295,7 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {(section == "overview" || section == "reports" || section == "clients") && <WorkInProgressNotice />}
-            
-            {(section == "review") && <BackendIntegrationNotice /> }
+            {(section == "reports" || section == "clients") && <WorkInProgressNotice />}
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -321,6 +327,8 @@ function TrainerPage() {
                     isHeadTrainer={isHeadTrainer}
                     onNavigate={selectSection}
                     pendingReviews={pendingRoutines.length}
+                    attendedPrograms={attendedPrograms}
+                    approvedCreatedRoutines={approvedCreatedRoutines}
                   />
                 )}
 

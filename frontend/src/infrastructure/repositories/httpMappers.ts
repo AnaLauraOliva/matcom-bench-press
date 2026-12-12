@@ -131,6 +131,40 @@ export type ApiRoutinePage = {
   totalPages: number
 }
 
+/** Página de clientes devuelta por GET /clients. */
+export type ApiClientPage = {
+  items: {
+    clientId: number
+    enrollment: { programId: number; state: string } | null
+  }[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+/** Rutina asignada a un cliente, con el estado de la asignación. */
+export type ApiClientAssignedRoutine = ApiRoutineSummary & {
+  assignmentState: string
+}
+
+/** Rutinas de un cliente devueltas por GET /clients/:id/routines. */
+export type ApiClientRoutines = {
+  clientId: number
+  routines: ApiClientAssignedRoutine[]
+}
+
+/** Solicitud pendiente de asignación de rutina. */
+export type ApiRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+}
+
+/** Solicitudes devueltas por GET /request/routine_assignment. */
+export type ApiRoutineAssignmentRequests = {
+  requests: ApiRoutineAssignmentRequest[]
+}
+
 /** Ejercicio de un bloque estructural del API de backend. */
 export type ApiStructureExercise = {
   exerciseId: number

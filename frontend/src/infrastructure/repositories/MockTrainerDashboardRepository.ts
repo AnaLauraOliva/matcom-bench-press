@@ -17,10 +17,8 @@ export class MockTrainerDashboardRepository
   async getDashboard(): Promise<TrainerDashboard> {
     return {
       summary: {
-        pendingClients: 4,
-        activeClients: 18,
-        createdRoutines: 12,
-        registeredExercises: 36,
+        activeClientsInRoutines: 13,
+        waitingClients: 4,
       },
       recentRoutines: [
         {
