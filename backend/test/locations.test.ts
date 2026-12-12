@@ -62,10 +62,12 @@ describe("API de sedes y servidor", () => {
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
             assert.equal(Array.isArray(response.body.locations), true);
-            assert.equal(response.body.locations.length, 2);
+            assert.equal(response.body.locations.length, 4);
             assert.deepEqual(response.body.locations, [
                 { idLocation: 1, name: "Sede Centro" },
                 { idLocation: 2, name: "Sede Este" },
+                { idLocation: 4, name: "Sede Norte" },
+                { idLocation: 3, name: "Sede Oeste" },
             ]);
         });
 

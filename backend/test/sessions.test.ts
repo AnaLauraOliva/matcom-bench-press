@@ -19,30 +19,18 @@ import { assertError, login, request, SEED_USERS } from "./support/api.js";
 const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
 const tokens: Record<string, string> = {};
 
-// Esta suite asigna la rutina 1 al cliente 11 y la desactiva. Guardamos el
-// estado original para no contaminar otras suites que cuentan asignaciones.
+// La prueba de asignación inactiva modifica esta fila. Se guarda su estado
+// original para restaurarlo al terminar y no contaminar otras suites.
+const ASSIGNMENT = { idClient: 11, idRoutine: 1 } as const;
 let originalAssignmentState: string | null = null;
-
-async function restoreAssignment(): Promise<void> {
-    const where = { idClient: 11, idRoutine: 1 };
-    if (originalAssignmentState !== null) {
-        await prisma.assignedRoutine.upsert({
-            where: { idClient_idRoutine: where },
-            create: { ...where, state: originalAssignmentState },
-            update: { state: originalAssignmentState },
-        });
-        return;
-    }
-    await prisma.assignedRoutine.deleteMany({ where });
-}
 
 describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
     before(async () => {
-        const assignment = await prisma.assignedRoutine.findUnique({
-            where: { idClient_idRoutine: { idClient: 11, idRoutine: 1 } },
+        const existing = await prisma.assignedRoutine.findUnique({
+            where: { idClient_idRoutine: ASSIGNMENT },
             select: { state: true },
         });
-        originalAssignmentState = assignment?.state ?? null;
+        originalAssignmentState = existing?.state ?? null;
 
         tokens.admin = await login(SEED_USERS.admin.email, SEED_USERS.admin.password);
         tokens.headTrainer = await login(
@@ -69,6 +57,21 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             SEED_USERS.client11.email,
             SEED_USERS.client11.password,
         );
+    });
+
+    after(async () => {
+        if (originalAssignmentState === null) {
+            await prisma.assignedRoutine.deleteMany({
+                where: { idClient: 11, idRoutine: 1 },
+            });
+        } else {
+            await prisma.assignedRoutine.upsert({
+                where: { idClient_idRoutine: ASSIGNMENT },
+                create: { ...ASSIGNMENT, state: originalAssignmentState },
+                update: { state: originalAssignmentState },
+            });
+        }
+        await prisma.$disconnect();
     });
 
     describe("Autenticación y control de acceso", () => {
@@ -444,7 +447,6 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
     });
 
     after(async () => {
-        await restoreAssignment();
         await prisma.$disconnect();
     });
 });

@@ -13,11 +13,13 @@ import { GetRoutineParametersInteractor } from "../application/use-cases/get-rou
 import { GetRoutineValidationHistoryInteractor } from "../application/use-cases/get-routine-validation-history/get-routine-validation-history-interactor.js";
 import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-routine-interactor.js";
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
+import { ListValidatorRoutinesInteractor } from "../application/use-cases/list-validator-routines/list-validator-routines-interactor.js";
 import { ListValidationRoutinesInteractor } from "../application/use-cases/list-validation-routines/list-validation-routines-interactor.js";
 import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
 import { RegenerateRoutineInteractor } from "../application/use-cases/regenerate-routine/regenerate-routine-interactor.js";
 import { ManualRoutinePolicy } from "../domain/policies/manual-routine-policy.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
+import { ValidatorRoutinesPolicy } from "../domain/policies/validator-routines-policy.js";
 import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
 import { RoutineComparisonPolicy } from "../domain/policies/routine-comparison-policy.js";
 import { RoutineBalanceAnalyzer } from "../domain/services/routine-balance-analyzer.js";
@@ -31,6 +33,7 @@ import type { IRoutineAssignmentGateway } from "../application/gateways/routine-
 import type { IRoutineAssignmentRequestGateway } from "../application/gateways/routine-assignment-request-gateway.js";
 import type { IRoutineCompositionGateway } from "../application/gateways/routine-composition-gateway.js";
 import type { IRoutineGateway } from "../application/gateways/routine-gateway.js";
+import type { IValidatorRoutinesGateway } from "../application/gateways/validator-routines-gateway.js";
 import type { IRoutineStructureGateway } from "../application/gateways/routine-structure-gateway.js";
 import { AcceptRoutineController } from "../interfaces/controllers/accept-routine-controller.js";
 import { ChangeAssignmentStateController } from "../interfaces/controllers/change-assignment-state-controller.js";
@@ -44,6 +47,7 @@ import { GetRoutineParametersController } from "../interfaces/controllers/get-ro
 import { GetRoutineValidationHistoryController } from "../interfaces/controllers/get-routine-validation-history-controller.js";
 import { GetRoutineController } from "../interfaces/controllers/get-routine-controller.js";
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
+import { ListValidatorRoutinesController } from "../interfaces/controllers/list-validator-routines-controller.js";
 import { ListValidationRoutinesController } from "../interfaces/controllers/list-validation-routines-controller.js";
 import { RejectRoutineController } from "../interfaces/controllers/reject-routine-controller.js";
 import { RegenerateRoutineController } from "../interfaces/controllers/regenerate-routine-controller.js";
@@ -58,7 +62,8 @@ export interface RoutineModuleDependencies {
     readonly routineAssignmentRequests: IRoutineAssignmentRequestGateway;
     readonly assignableClients: IAssignableClientGateway; 
     readonly sessions: SessionResolver;
-    readonly routineCompositions: IRoutineCompositionGateway; // NUEVO
+    readonly routineCompositions: IRoutineCompositionGateway;
+    readonly validatorRoutines: IValidatorRoutinesGateway; 
 }
 
 // Cableado de rutinas (generación, listado, detalle, parámetros y asignación).
@@ -71,6 +76,7 @@ export function createRoutineControllers({
     routineAssignmentRequests,
     assignableClients,
     routineCompositions,
+    validatorRoutines,
     sessions,
 }: RoutineModuleDependencies) {
     // Círculo 1: las reglas de negocio.
@@ -164,6 +170,11 @@ export function createRoutineControllers({
         new RoutineBalanceAnalyzer(),
     );
 
+    const listValidatorRoutines = new ListValidatorRoutinesInteractor( 
+        validatorRoutines,
+        new ValidatorRoutinesPolicy(),
+    );
+
     // Círculo 3: los controladores.
     return {
         generateRoutine: new GenerateRoutineController(sessions, generateRoutine),
@@ -202,6 +213,10 @@ export function createRoutineControllers({
             changeAssignmentState,
         ),
         compareRoutines: new CompareRoutinesController(sessions, compareRoutines), 
+        listValidatorRoutines: new ListValidatorRoutinesController( 
+            sessions,
+            listValidatorRoutines,
+        ),
         listClientRoutines: new ListClientRoutinesController( 
             sessions,
             listClientRoutines,

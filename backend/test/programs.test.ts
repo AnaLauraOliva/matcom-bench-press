@@ -166,13 +166,13 @@ describe("API de rutinas por programa", () => {
     });
 
     describe("GET /api/programs", () => {
-        test("el admin ve los 3 programas del seed", async () => {
+        test("el admin ve los 5 programas del seed", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.admin,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
         });
 
         test("el admin ve todos los programas pero no atiende ninguno", async () => {
@@ -181,19 +181,19 @@ describe("API de rutinas por programa", () => {
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
             for (const program of response.body.programs) {
                 assert.equal(program.attends, false);
             }
         });
 
-        test("el HEAD_TRAINER 6 ve los programas 1, 2 y 3", async () => {
+        test("el HEAD_TRAINER 6 ve los 5 programas", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.headTrainer,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
         });
 
         test("el HEAD_TRAINER 6 atiende los programas 1, 2 y 3", async () => {
@@ -215,7 +215,7 @@ describe("API de rutinas por programa", () => {
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
 
             for (const programId of [1, 2, 3]) {
                 const program = findProgram(response, programId);
@@ -233,7 +233,7 @@ describe("API de rutinas por programa", () => {
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
 
             for (const programId of [1, 2, 3]) {
                 const program = findProgram(response, programId);
@@ -245,13 +245,13 @@ describe("API de rutinas por programa", () => {
             }
         });
 
-        test("el cliente 9 ve los 3 programas pero no atiende ninguno", async () => {
+        test("el cliente 9 ve los 5 programas pero no atiende ninguno", async () => {
             const response = await request("GET", "/api/programs", {
                 token: sessions.client9,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
             for (const program of response.body.programs) {
                 assert.equal(program.attends, false);
             }
@@ -291,13 +291,13 @@ describe("API de rutinas por programa", () => {
             assert.deepEqual(programIds(response.body.programs), [2]);
         });
 
-        test("active=false devuelve lista vacía con el seed", async () => {
+        test("active=false devuelve el programa 5", async () => {
             const response = await request("GET", "/api/programs?active=false", {
                 token: sessions.admin,
             });
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(response.body.programs, []);
+            assert.deepEqual(programIds(response.body.programs), [5]);
         });
 
         test("canGenerate=true con trainer 7 devuelve el programa 2", async () => {
@@ -355,7 +355,7 @@ describe("API de rutinas por programa", () => {
             assert.deepEqual(response.body.programs, []);
         });
 
-        test("canGenerate=false con admin devuelve los 3 programas", async () => {
+        test("canGenerate=false con admin devuelve los 5 programas", async () => {
             const response = await request(
                 "GET",
                 "/api/programs?canGenerate=false",
@@ -363,10 +363,10 @@ describe("API de rutinas por programa", () => {
             );
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
         });
 
-        test("canValidate=false con admin devuelve los 3 programas", async () => {
+        test("canValidate=false con admin devuelve los 5 programas", async () => {
             const response = await request(
                 "GET",
                 "/api/programs?canValidate=false",
@@ -374,7 +374,7 @@ describe("API de rutinas por programa", () => {
             );
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [1, 2, 3]);
+            assert.deepEqual(programIds(response.body.programs), [1, 2, 3, 4, 5]);
         });
 
         test("incluye routineCount y enrolledClientsCount correctos", async () => {
@@ -385,9 +385,11 @@ describe("API de rutinas por programa", () => {
             assert.equal(response.status, 200, JSON.stringify(response.body));
 
             const expectations: Record<number, [number, number]> = {
-                1: [1, 1],
-                2: [2, 2],
-                3: [1, 1],
+                1: [1, 3],
+                2: [2, 3],
+                3: [1, 2],
+                4: [4, 4],
+                5: [2, 2],
             };
 
             for (const [programIdText, [routines, clients]] of Object.entries(
@@ -437,11 +439,11 @@ describe("API de rutinas por programa", () => {
             assert.equal(response.status, 200, JSON.stringify(response.body));
             assert.equal(response.body.page, 1);
             assert.equal(response.body.limit, 20);
-            assert.equal(response.body.total, 3);
+            assert.equal(response.body.total, 5);
             assert.equal(response.body.totalPages, 1);
         });
 
-        test("page=2&limit=2 devuelve el tercer programa", async () => {
+        test("page=2&limit=2 devuelve los programas 2 y 3", async () => {
             const response = await request(
                 "GET",
                 "/api/programs?page=2&limit=2",
@@ -449,11 +451,11 @@ describe("API de rutinas por programa", () => {
             );
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
-            assert.deepEqual(programIds(response.body.programs), [2]);
-            assert.equal(response.body.total, 3);
+            assert.deepEqual(programIds(response.body.programs), [2, 3]);
+            assert.equal(response.body.total, 5);
             assert.equal(response.body.page, 2);
             assert.equal(response.body.limit, 2);
-            assert.equal(response.body.totalPages, 2);
+            assert.equal(response.body.totalPages, 3);
         });
 
         test("una página fuera de rango devuelve lista vacía", async () => {
@@ -465,8 +467,8 @@ describe("API de rutinas por programa", () => {
 
             assert.equal(response.status, 200, JSON.stringify(response.body));
             assert.deepEqual(response.body.programs, []);
-            assert.equal(response.body.total, 3);
-            assert.equal(response.body.totalPages, 2);
+            assert.equal(response.body.total, 5);
+            assert.equal(response.body.totalPages, 3);
         });
 
         test("page=0 devuelve 400 INVALID_DATA", async () => {
