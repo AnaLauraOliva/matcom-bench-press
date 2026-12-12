@@ -5,6 +5,7 @@ import { PrismaAssignableClientDataSource } from "../infrastructure/database/pri
 import { PrismaExerciseDataSource } from "../infrastructure/database/prisma/prisma-exercise-data-source.js";
 import { PrismaLocationDataSource } from "../infrastructure/database/prisma/prisma-location-data-source.js";
 import { PrismaMuscleGroupDataSource } from "../infrastructure/database/prisma/prisma-muscle-group-data-source.js";
+import { PrismaValidatorRoutinesDataSource } from "../infrastructure/database/prisma/prisma-validator-routines-data-source.js";
 import { PrismaRoutineCompositionDataSource } from "../infrastructure/database/prisma/prisma-routine-composition-data-source.js";
 import { PrismaRoutineAssignmentDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-data-source.js";
 import { PrismaRoutineAssignmentRequestDataSource } from "../infrastructure/database/prisma/prisma-routine-assignment-request-data-source.js";
@@ -18,6 +19,7 @@ import { ExerciseGatewayImpl } from "../interfaces/gateways/exercise-gateway-imp
 import { JwtTokenGateway } from "../interfaces/gateways/jwt-token-gateway.js";
 import { LocationGatewayImpl } from "../interfaces/gateways/location-gateway-impl.js";
 import { MuscleGroupGatewayImpl } from "../interfaces/gateways/muscle-group-gateway-impl.js";
+import { ValidatorRoutinesGatewayImpl } from "../interfaces/gateways/validator-routines-gateway-impl.js";
 import { RoutineCompositionGatewayImpl } from "../interfaces/gateways/routine-composition-gateway-impl.js";
 import { RoutineAssignmentGatewayImpl } from "../interfaces/gateways/routine-assignment-gateway-impl.js";
 import { RoutineAssignmentRequestGatewayImpl } from "../interfaces/gateways/routine-assignment-request-gateway-impl.js";
@@ -61,6 +63,9 @@ export async function createContainer() {
     );
     const routineGateway = new RoutineGatewayImpl(
         new PrismaRoutineDataSource(prisma),
+    );
+    const validatorRoutinesGateway = new ValidatorRoutinesGatewayImpl(
+        new PrismaValidatorRoutinesDataSource(prisma),
     );
     const routineCompositionGateway = new RoutineCompositionGatewayImpl( 
         new PrismaRoutineCompositionDataSource(prisma),
@@ -118,6 +123,7 @@ export async function createContainer() {
                 routineAssignmentRequests: routineAssignmentRequestGateway,
                 assignableClients: assignableClientGateway, 
                 routineCompositions: routineCompositionGateway, 
+                validatorRoutines: validatorRoutinesGateway,
                 sessions,
             }),
             ...createExerciseControllers({ prisma, sessions }),
