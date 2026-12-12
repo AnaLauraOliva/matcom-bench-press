@@ -17,6 +17,7 @@ import {
     routineListQuerySchema,
     routineValidationHistoryQuerySchema,
 } from "../validators/routine-schemas.js";
+import { validatorRoutinesQuerySchema } from "../validators/validator-routines-schemas.js";
 import { routineComparisonQuerySchema } from "../validators/routine-comparison-schemas.js";
 import {
     assignRoutineBodySchema,
@@ -109,7 +110,8 @@ export type ControllerName =
     | "deleteEnrollmentRequest"
     | "createRoutineAssignmentRequest"
     | "listRoutineAssignmentRequests"
-    | "deleteRoutineAssignmentRequest";
+    | "deleteRoutineAssignmentRequest"
+    | "listValidatorRoutines";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -542,6 +544,20 @@ const routineComparisonNotAllowed: ApiErrorDoc = {
     code: "ROUTINE_COMPARISON_NOT_ALLOWED",
     message: "Un CLIENT no tiene permiso para comparar rutinas.",
     description: "Solo ADMIN, TRAINER y HEAD_TRAINER pueden comparar rutinas, y deben tener acceso a todas las comparadas.",
+};
+
+const validatorRoutinesAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "VALIDATION_ACCESS_DENIED",
+    message: "No tienes permiso de consultar las rutinas validadas por este revisor.",
+    description: "Solo el ADMIN (cualquier revisor) o el propio HEAD_TRAINER (solo las suyas).",
+};
+
+const validatorNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "VALIDATOR_NOT_FOUND",
+    message: "No existe el revisor con id 99.",
+    description: "El id no corresponde a un jefe de sala.",
 };
 
 const commonErrors: readonly ApiErrorDoc[] = [
@@ -2855,6 +2871,133 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAlreadyAccepted,
             routineAlreadyRejected,
             routineAlreadyValidated,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/validators/:id/routines",
+        controller: "listValidatorRoutines",
+        summary: "Listar rutinas validadas por un revisor",
+        description:
+            "Devuelve las validaciones (aprobaciones y rechazos) que hizo un revisor (jefe de sala): rutina, programas, resultado, fecha de validación y observaciones. Cada fila es una validación, así que una rutina rechazada y luego aprobada por el mismo revisor aparece dos veces, cada una con su fecha y observaciones. El ADMIN consulta a cualquier revisor; un HEAD_TRAINER solo las suyas; TRAINER y CLIENT no tienen acceso. Filtros opcionales: `state` (Aprobada o Rechazada) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `sortOrder` ordena por fecha (por defecto desc). Pagina con `page` y `limit` (máximo 100). La respuesta incluye `summary`, con datos listos para graficar (total, aprobadas contra rechazadas y desglose por mes); se calcula sobre TODAS las validaciones que cumplen los filtros, no solo sobre la página.",
+        tag: "Validación",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del revisor (jefe de sala).",
+        querySchema: validatorRoutinesQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de validaciones del revisor y su resumen.",
+            schema: {
+                type: "object",
+                required: ["validator", "validations", "total", "page", "limit", "totalPages", "summary"],
+                properties: {
+                    validator: {
+                        type: "object",
+                        required: ["id", "name"],
+                        properties: {
+                            id: { type: "integer", minimum: 1 },
+                            name: { type: "string", nullable: true },
+                        },
+                    },
+                    validations: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            required: ["validationId", "routineId", "routineName", "programs", "state", "validationDate", "observations"],
+                            properties: {
+                                validationId: { type: "integer", minimum: 1 },
+                                routineId: { type: "integer", minimum: 1 },
+                                routineName: { type: "string" },
+                                programs: {
+                                    type: "array",
+                                    items: {
+                                        type: "object",
+                                        required: ["id", "name"],
+                                        properties: {
+                                            id: { type: "integer", minimum: 1 },
+                                            name: { type: "string" },
+                                        },
+                                    },
+                                },
+                                state: { type: "string", enum: ["Aprobada", "Rechazada"] },
+                                validationDate: { type: "string", format: "date-time" },
+                                observations: { type: "string" },
+                            },
+                        },
+                    },
+                    total: { type: "integer", minimum: 0 },
+                    page: { type: "integer", minimum: 1 },
+                    limit: { type: "integer", minimum: 1 },
+                    totalPages: { type: "integer", minimum: 0 },
+                    summary: {
+                        type: "object",
+                        required: ["total", "approved", "rejected", "byMonth"],
+                        properties: {
+                            total: { type: "integer", minimum: 0 },
+                            approved: { type: "integer", minimum: 0 },
+                            rejected: { type: "integer", minimum: 0 },
+                            byMonth: {
+                                type: "array",
+                                items: {
+                                    type: "object",
+                                    required: ["month", "approved", "rejected"],
+                                    properties: {
+                                        month: { type: "string", example: "2026-12" },
+                                        approved: { type: "integer", minimum: 0 },
+                                        rejected: { type: "integer", minimum: 0 },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            example: {
+            validator: { id: 6, name: "Satoru Gojo" },
+            validations: [
+                {
+                    validationId: 12,
+                    routineId: 3,
+                    routineName: "Movilidad general",
+                    programs: [{ id: 3, name: "Movilidad y Bienestar" }],
+                    state: "Aprobada",
+                    validationDate: "2026-12-10T00:00:00.000Z",
+                    observations: "Cumple con los requisitos del programa",
+                },
+                {
+                    validationId: 9,
+                    routineId: 2,
+                    routineName: "Fuerza tren inferior",
+                    programs: [{ id: 1, name: "Hipertrofia" }],
+                    state: "Rechazada",
+                    validationDate: "2026-11-28T00:00:00.000Z",
+                    observations: "Falta trabajo de flexibilidad",
+                },
+            ],
+            total: 2,
+            page: 1,
+            limit: 20,
+            totalPages: 1,
+            summary: {
+                total: 2,
+                approved: 1,
+                rejected: 1,
+                byMonth: [
+                    { month: "2026-11", approved: 0, rejected: 1 },
+                    { month: "2026-12", approved: 1, rejected: 0 },
+                ],
+            },
+        },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            validatorRoutinesAccessDenied,
+            validatorNotFound,
             ...commonErrors,
         ],
     },
