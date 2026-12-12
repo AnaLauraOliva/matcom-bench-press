@@ -186,4 +186,7 @@ export interface IRoutineGateway {
     create(data: INewRoutineData): Promise<IRoutineSummary>;
     update(routineId: number, data: IUpdateRoutineData): Promise<IRoutineSummary>;
     deleteById(routineId: number): Promise<void>;
+    // Identificadores de todas las rutinas. Permite comparar PostgreSQL con
+    // las estructuras de MongoDB y detectar huérfanas.
+    listRoutineIds(): Promise<readonly number[]>;
 }

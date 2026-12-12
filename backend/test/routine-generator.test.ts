@@ -388,6 +388,7 @@ function createFakes(options?: {
         deleteById: async (routineId) => {
             deletedFromPostgres.push(routineId);
         },
+        listRoutineIds: async () => [],
         // En el test no se usan as'i que no hay port que implementarlas aun
         findPendingByValidationPermission: function (idTrainer: number, pagination: IRoutinePagination): Promise<IListPendingRoutinesPage> {
             throw new Error("Function not implemented.");
@@ -412,6 +413,11 @@ function createFakes(options?: {
         },
         deleteStructure: async (id) => {
             savedInMongo.delete(id);
+        },
+        listStructureRoutineIds: async () => [...savedInMongo.keys()],
+        deleteStructures: async (ids) => {
+            for (const id of ids) savedInMongo.delete(id);
+            return ids.length;
         },
     };
     const routineStructures = new CachedRoutineStructureGateway(

@@ -126,6 +126,7 @@ export function createRoutineControllers({
     );
     const acceptRoutine = new AcceptRoutineInteractor(
         routines,
+        routineStructures,
         validationPolicy,
     );
     const rejectRoutine = new RejectRoutineInteractor(

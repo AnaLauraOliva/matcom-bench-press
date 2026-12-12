@@ -111,14 +111,16 @@ export class RoutineAccessDeniedError extends ApplicationError {
     }
 }
 
-/*export class RoutineStructureNotFoundError extends ApplicationError {
+export class RoutineStructureNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_STRUCTURE_NOT_FOUND";
 
     constructor(routineId: number) {
-        super(`La rutina con id ${routineId} no tiene estructura registrada.`);
+        super(
+            `La rutina con id ${routineId} no tiene estructura registrada y no puede aprobarse.`,
+        );
     }
-}*/
-// Si se decide que estructura vacía -> error descomentar este error y cada lanzamiento del mismo
+}
+// Una rutina siempre debe tener su estructura en MongoDB para poder aprobarse.
 
 export class ProgramNotFoundError extends ApplicationError {
     readonly code = "PROGRAM_NOT_FOUND";

@@ -14,14 +14,19 @@
 import assert from "node:assert/strict";
 import "dotenv/config";
 import { after, before, describe, test } from "node:test";
+import { connectMongo } from "../src/infrastructure/database/mongo/connect-mongo.js";
+import { createRoutineStructureModel } from "../src/infrastructure/database/mongo/routine-structure-schema.js";
 import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import { assertError, login, request, SEED_USERS } from "./support/api.js";
 
 const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
+const mongoConnection = await connectMongo(process.env.MONGODB_URI ?? "");
+const structureModel = createRoutineStructureModel(mongoConnection);
 const createdRoutineIds: number[] = [];
 const sessions: Record<string, string> = {};
 
 let pendingId = 0;
+let missingStructureId = 0;
 let alreadyAcceptedId = 0;
 let alreadyRejectedId = 0;
 let noPermissionRoutineId = 0;
@@ -78,6 +83,19 @@ before(async () => {
         7,
         [1],
     );
+    // La aceptación exige que la estructura exista en MongoDB.
+    await structureModel.updateOne(
+        { _id: pendingId },
+        { $set: { version: 1, bloques: [] } },
+        { upsert: true },
+    );
+
+    // Existe en PostgreSQL pero no en MongoDB: no debe poder aprobarse.
+    missingStructureId = await createRoutine(
+        `Rutina sin estructura ${suffix}`,
+        7,
+        [1],
+    );
 
     alreadyAcceptedId = await createRoutine(
         `Rutina ya aceptada ${suffix}`,
@@ -131,6 +149,9 @@ before(async () => {
 
 after(async () => {
     if (createdRoutineIds.length > 0) {
+        await structureModel.deleteMany({
+            _id: { $in: createdRoutineIds },
+        });
         await prisma.validateRoutine.deleteMany({
             where: { idRoutine: { in: createdRoutineIds } },
         });
@@ -141,6 +162,7 @@ after(async () => {
             where: { idRoutine: { in: createdRoutineIds } },
         });
     }
+    await mongoConnection.close();
     if (noPermissionProgramId !== 0) {
         await prisma.trainingProgram.delete({
             where: { idProgram: noPermissionProgramId },
@@ -221,6 +243,25 @@ describe("POST /api/validation/routines/:id/accept", () => {
             "VALIDATION_ACCESS_DENIED",
             `No tienes permiso para validar la rutina ${partialPermissionRoutineId}.`,
         );
+    });
+
+    test("no acepta una rutina sin estructura en MongoDB", async () => {
+        const response = await request(
+            "POST",
+            acceptPath(missingStructureId),
+            { token: sessions.headTrainer },
+        );
+        assertError(
+            response,
+            409,
+            "ROUTINE_STRUCTURE_NOT_FOUND",
+            `La rutina con id ${missingStructureId} no tiene estructura registrada y no puede aprobarse.`,
+        );
+
+        const validation = await prisma.validateRoutine.findUnique({
+            where: { idRoutine: missingStructureId },
+        });
+        assert.equal(validation, null);
     });
 
     test("una rutina inexistente responde 404 ROUTINE_NOT_FOUND", async () => {

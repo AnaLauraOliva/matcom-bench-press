@@ -48,6 +48,18 @@ export class CachedRoutineStructureGateway
         this.cache.delete(routineId);
     }
 
+    listStructureRoutineIds(): Promise<readonly number[]> {
+        return this.inner.listStructureRoutineIds();
+    }
+
+    async deleteStructures(routineIds: readonly number[]): Promise<number> {
+        const deleted = await this.inner.deleteStructures(routineIds);
+        for (const routineId of routineIds) {
+            this.cache.delete(routineId);
+        }
+        return deleted;
+    }
+
     private setCache(
         routineId: number,
         value: IRoutineStructureData | null,

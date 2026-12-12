@@ -261,6 +261,11 @@ function createFakes(options?: { failMongoSave?: boolean }) {
         deleteStructure: async (id) => {
             savedInMongo.delete(id);
         },
+        listStructureRoutineIds: async () => [...savedInMongo.keys()],
+        deleteStructures: async (ids) => {
+            for (const id of ids) savedInMongo.delete(id);
+            return ids.length;
+        },
     };
 
     const exercises = {

@@ -87,6 +87,10 @@ Desde la carpeta `backend`:
 | `npm run prisma:seed` | Carga los datos de ejemplo definidos en `prisma/seed.ts`. |
 | `npm run prisma:studio` | Abre Prisma Studio para explorar la base de datos. |
 | `npm run mongo:seed` | Carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`. |
+| `npm run mongo:consistency` | Informa rutinas sin estructura y estructuras huérfanas, sin borrar nada. |
+| `npm run mongo:consistency:fix` | Elimina de MongoDB las estructuras huérfanas. |
+
+La consistencia entre ambas bases se comprueba al arrancar y luego cada `ROUTINE_CONSISTENCY_INTERVAL_SECONDS` segundos (600 por defecto; `0` lo desactiva). El servicio `RoutineConsistencyService` compara los identificadores de las rutinas de PostgreSQL con los `_id` de `rutina_estructura` y elimina los documentos sin rutina. Los flujos de creación y edición mantienen además sus propias compensaciones para no dejar huérfanos si falla una de las dos escrituras.
 
 ## Documentación de la API (Swagger / OpenAPI)
 

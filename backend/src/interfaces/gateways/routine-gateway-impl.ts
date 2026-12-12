@@ -245,5 +245,8 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     deleteById(routineId: number): Promise<void> {
         return this.dataSource.deleteById(routineId);
     }
+    listRoutineIds(): Promise<readonly number[]> {
+        return this.dataSource.findAllIds();
+    }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }
