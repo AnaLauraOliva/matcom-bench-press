@@ -467,20 +467,56 @@ async function seedAssignmentRequests(){
 
 //===Sesiones de entrenamiento===
 async function seedSessions(){
-    if(await prisma.session.count()>0) return;
-    await prisma.session.createMany({
-        data:[
-            // Light con la rutina de fuerza
-            {idSession:1, idClient:9 , idRoutine:1, date:new Date('2026-10-15'), duration:new Date(Date.UTC(1970, 0, 1, 1, 15)), observations:"Primera sesión de la rutina; técnica correcta en press de banca"},
-            {idSession:2, idClient:9 , idRoutine:1, date:new Date('2026-10-17'), duration:new Date(Date.UTC(1970, 0, 1, 1, 10)), observations:"Buena ejecución general; se aumentó la carga en sentadilla"},
-            {idSession:3, idClient:9 , idRoutine:1, date:new Date('2026-10-19'), duration:new Date(Date.UTC(1970, 0, 1, 1, 20)), observations:"Sesión completa; plancha abdominal sostenida un minuto"},
-            // Derek con la rutina de resistencia
-            {idSession:4, idClient:10, idRoutine:2, date:new Date('2026-10-16'), duration:new Date(Date.UTC(1970, 0, 1, 0, 45)), observations:"Caminata rápida y bicicleta completadas sin molestias"},
-            {idSession:5, idClient:10, idRoutine:2, date:new Date('2026-10-18'), duration:new Date(Date.UTC(1970, 0, 1, 0, 50)), observations:"Mejoró la resistencia; plancha sostenida durante 40 segundos"},
-        ],
-        skipDuplicates:true,
-    });
-    console.log("Datos de la tabla Sesion añadidos correctamente")
+    if (await prisma.session.count() === 0) {
+        await prisma.session.createMany({
+            data:[
+                // Light con la rutina de fuerza
+                {idSession:1, idClient:9 , idRoutine:1, date:new Date('2026-10-15'), duration:new Date(Date.UTC(1970, 0, 1, 1, 15)), observations:"Primera sesión de la rutina; técnica correcta en press de banca", totalRoutineExercises:5, completionRate:60},
+                {idSession:2, idClient:9 , idRoutine:1, date:new Date('2026-10-17'), duration:new Date(Date.UTC(1970, 0, 1, 1, 10)), observations:"Buena ejecución general; se aumentó la carga en sentadilla", totalRoutineExercises:5, completionRate:80},
+                {idSession:3, idClient:9 , idRoutine:1, date:new Date('2026-10-19'), duration:new Date(Date.UTC(1970, 0, 1, 1, 20)), observations:"Sesión completa; plancha abdominal sostenida un minuto", totalRoutineExercises:5, completionRate:100},
+                // Derek con la rutina de resistencia
+                {idSession:4, idClient:10, idRoutine:2, date:new Date('2026-10-16'), duration:new Date(Date.UTC(1970, 0, 1, 0, 45)), observations:"Caminata rápida y bicicleta completadas sin molestias", totalRoutineExercises:4, completionRate:50},
+                {idSession:5, idClient:10, idRoutine:2, date:new Date('2026-10-18'), duration:new Date(Date.UTC(1970, 0, 1, 0, 50)), observations:"Mejoró la resistencia; plancha sostenida durante 40 segundos", totalRoutineExercises:4, completionRate:100},
+            ],
+            skipDuplicates:true,
+        });
+        console.log("Datos de la tabla Sesion añadidos correctamente")
+    }
+    if (await prisma.sessionExercise.count() === 0) {
+        await prisma.sessionExercise.createMany({
+            data:[
+                // Sesión 1 (Light - rutina 1: 1,2,3,4,7)
+                {idSession:1, idExercise:1, completed:true, notes:"Técnica correcta en press de banca"},
+                {idSession:1, idExercise:2, completed:true, notes:null},
+                {idSession:1, idExercise:3, completed:true, notes:null},
+                {idSession:1, idExercise:4, completed:false, notes:"Fatiga en la última serie"},
+                // Sesión 2
+                {idSession:2, idExercise:1, completed:true, notes:null},
+                {idSession:2, idExercise:2, completed:true, notes:"Se aumentó la carga en sentadilla"},
+                {idSession:2, idExercise:3, completed:true, notes:null},
+                {idSession:2, idExercise:4, completed:true, notes:null},
+                {idSession:2, idExercise:7, completed:false, notes:"Pendiente completar último minuto"},
+                // Sesión 3
+                {idSession:3, idExercise:1, completed:true, notes:null},
+                {idSession:3, idExercise:2, completed:true, notes:null},
+                {idSession:3, idExercise:3, completed:true, notes:null},
+                {idSession:3, idExercise:4, completed:true, notes:null},
+                {idSession:3, idExercise:7, completed:true, notes:"Plancha sostenida un minuto"},
+                // Sesión 4 (Derek - rutina 2: 5,6,7,2)
+                {idSession:4, idExercise:5, completed:true, notes:"Sin molestias"},
+                {idSession:4, idExercise:6, completed:true, notes:"Ritmo constante"},
+                {idSession:4, idExercise:7, completed:false, notes:"Molestia leve en zona lumbar"},
+                // Sesión 5
+                {idSession:5, idExercise:5, completed:true, notes:null},
+                {idSession:5, idExercise:6, completed:true, notes:null},
+                {idSession:5, idExercise:7, completed:true, notes:"Sostenida durante 40 segundos"},
+                {idSession:5, idExercise:2, completed:true, notes:null},
+            ],
+            skipDuplicates:true,
+        });
+        console.log("Datos de la tabla Sesion_Ejercicio añadidos correctamente")
+    }
+    await resetSequence('Sesion', 'id_sesion');
 }
 
 //===Solicitudes de ajustes===

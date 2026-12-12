@@ -228,6 +228,7 @@ model Exercise{
   classificationByType         ClassificationByType[]
   classificationByMuscleGroups ClassificationByMuscleGroup[] 
   includesExercises            IncludesExercise[]
+  sessionExercises             SessionExercise[]
   intensity Intensity                                        @default(MEDIA) @map("intensidad")
   
   @@map("Ejercicio")
@@ -345,17 +346,36 @@ model AssignedRoutine{
 }
 
 model Session{
-  idSession       Int             @map("id_sesion")
-  observations    String          @map("observaciones")
-  date            DateTime        @db.Date @map("fecha")
-  duration        DateTime        @db.Time() @map("duracion")
-  idRoutine       Int             @map("id_rutina")
-  idClient        Int             @map("id_cliente")
+  idSession             Int               @unique @default(autoincrement()) @map("id_sesion")
+  observations          String?           @map("observaciones")
+  date                  DateTime          @default(now()) @db.Date @map("fecha")
+  duration              DateTime          @db.Time() @map("duracion")
+  idRoutine             Int               @map("id_rutina")
+  idClient              Int               @map("id_cliente")
+  totalRoutineExercises Int               @default(0) @map("total_ejercicios_rutina")
+  completionRate        Decimal           @default(0) @db.Decimal(5, 2) @map("tasa_finalizacion")
 
-  assignedRoutine AssignedRoutine @relation(fields: [idClient,idRoutine], references: [idClient, idRoutine])
+  assignedRoutine  AssignedRoutine   @relation(fields: [idClient,idRoutine], references: [idClient, idRoutine])
+  sessionExercises SessionExercise[]
   
   @@id([idSession,idClient,idRoutine])
+  @@index([idClient, date])
+  @@index([idRoutine, date])
   @@map("Sesion")
+}
+
+model SessionExercise{
+  idSession  Int      @map("id_sesion")
+  idExercise Int      @map("id_ejercicio")
+  completed  Boolean  @default(false) @map("completado")
+  notes      String?  @map("notas")
+
+  session    Session  @relation(fields: [idSession], references: [idSession], onDelete: Cascade)
+  exercise   Exercise @relation(fields: [idExercise], references: [idExercise])
+
+  @@id([idSession, idExercise])
+  @@index([idExercise])
+  @@map("Sesion_Ejercicio")
 }
 
 // Flujo para solicitud de ajuste. Cuando se aprueba un ajuste, se crea una nueva rutina a partir de la 
