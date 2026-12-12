@@ -73,6 +73,7 @@ export type ControllerName =
     | "generateRoutine"
     | "createManualRoutine"
     | "updateManualRoutine"
+    | "regenerateRoutine"
     | "listRoutines"
     | "getRoutine"
     | "getRoutineParameters"
@@ -1762,6 +1763,79 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             programInactive,
             exerciseNotFound,
             insufficientMuscleCoverage,
+            routineAcceptedCannotEdit,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/routines/:id/regenerate",
+        controller: "regenerateRoutine",
+        summary: "Regenerar rutina automáticamente",
+        description:
+            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina aprobada (409); las pendientes y rechazadas sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        requestSchema: generateRoutineBodySchema,
+        success: {
+            status: 200,
+            description: "Rutina regenerada.",
+            schema: { $ref: "#/components/schemas/RoutineDetailsResponse" },
+            example: {
+                routine: {
+                    id: 5,
+                    name: "Rutina regenerada de fuerza",
+                    date: "2026-12-11T00:00:00.000Z",
+                    idCreator: 6,
+                    creatorName: "Satoru Gojo",
+                    parameters: {
+                        strength: 0.5,
+                        cardio: 0.25,
+                        flexibility: 0.25,
+                        exercisesNumber: 4,
+                    },
+                    programNames: ["Hipertrofia inicial"],
+                    assignedClientsCount: 0,
+                    creatorSpecialty: "Fuerza e hipertrofia",
+                    validation: {
+                        status: "Pendiente",
+                        validatorId: null,
+                        validatorName: null,
+                        date: null,
+                        observations: null,
+                    },
+                    blocks: [
+                        {
+                            type: "Calentamiento",
+                            order: 1,
+                            duration: 5,
+                            repetitions: null,
+                            rest: null,
+                            exercises: [],
+                            blocks: [],
+                        },
+                    ],
+                    hasStructure: true,
+                    structureVersion: 1,
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            invalidRoutineData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineNotFound,
+            routineAccessDenied,
+            routineGenerationForbidden,
+            programNotFound,
+            programInactive,
+            exerciseNotFound,
+            muscleGroupNotFound,
+            insufficientExercises,
             routineAcceptedCannotEdit,
             ...commonErrors,
         ],

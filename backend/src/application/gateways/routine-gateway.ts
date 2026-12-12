@@ -5,6 +5,7 @@ import { IRoutineValidationHistoryEntry } from "../../domain/entities/routine-va
 import {
     IGenerationParameters,
     IRoutineSummary,
+    RoutineValidationStatus,
 } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
@@ -33,6 +34,36 @@ export interface IRoutineEditState {
     readonly routine: IRoutineSummary;
     readonly programIds: readonly number[];
     readonly exerciseIds: readonly number[];
+}
+
+// Campos ordenables del historial de validación. `id` es el identificador del
+// evento, que mantiene el orden real aunque dos eventos compartan fecha.
+export const ROUTINE_VALIDATION_HISTORY_SORT_FIELDS = [
+    "id",
+    "date",
+    "state",
+    "actorName",
+] as const;
+
+export type RoutineValidationHistorySortField =
+    (typeof ROUTINE_VALIDATION_HISTORY_SORT_FIELDS)[number];
+
+export interface IRoutineValidationHistoryFilters {
+    // Texto libre sobre el nombre del actor y las observaciones.
+    readonly search?: string;
+    readonly state?: RoutineValidationStatus;
+    readonly actorId?: number;
+    readonly dateFrom?: Date;
+    readonly dateTo?: Date;
+    readonly sortBy?: RoutineValidationHistorySortField;
+    readonly sortOrder?: "asc" | "desc";
+    readonly page: number;
+    readonly limit: number;
+}
+
+export interface IRoutineValidationHistoryPage {
+    readonly entries: readonly IRoutineValidationHistoryEntry[];
+    readonly total: number;
 }
 
 export interface IRoutineWithAccess {

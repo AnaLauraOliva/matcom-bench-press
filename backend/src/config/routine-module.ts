@@ -14,6 +14,7 @@ import { GetRoutineInteractor } from "../application/use-cases/get-routine/get-r
 import { ListRoutinesInteractor } from "../application/use-cases/list-routines/list-routines-interactor.js";
 import { ListValidationRoutinesInteractor } from "../application/use-cases/list-validation-routines/list-validation-routines-interactor.js";
 import { RejectRoutineInteractor } from "../application/use-cases/reject-routine/reject-routine-interactor.js";
+import { RegenerateRoutineInteractor } from "../application/use-cases/regenerate-routine/regenerate-routine-interactor.js";
 import { ManualRoutinePolicy } from "../domain/policies/manual-routine-policy.js";
 import { RoutineAccessPolicy } from "../domain/policies/routine-access-policy.js";
 import { ValidationAccessPolicy } from "../domain/policies/validation-access-policy.js";
@@ -40,6 +41,7 @@ import { GetRoutineController } from "../interfaces/controllers/get-routine-cont
 import { ListRoutinesController } from "../interfaces/controllers/list-routines-controller.js";
 import { ListValidationRoutinesController } from "../interfaces/controllers/list-validation-routines-controller.js";
 import { RejectRoutineController } from "../interfaces/controllers/reject-routine-controller.js";
+import { RegenerateRoutineController } from "../interfaces/controllers/regenerate-routine-controller.js";
 import type { SessionResolver } from "../interfaces/http/session-resolver.js";
 
 export interface RoutineModuleDependencies {
@@ -96,6 +98,14 @@ export function createRoutineControllers({
         exercises,
         manualPolicy,
     );
+    const regenerateRoutine = new RegenerateRoutineInteractor(
+        routines,
+        routineStructures,
+        exercises,
+        muscleGroupChecker,
+        generationPolicy,
+        generator,
+    );
     const listRoutines = new ListRoutinesInteractor(routines, accessPolicy);
     const listValidationRoutines = new ListValidationRoutinesInteractor(
         routines,
@@ -148,6 +158,10 @@ export function createRoutineControllers({
         updateManualRoutine: new UpdateManualRoutineController(
             sessions,
             updateManualRoutine,
+        ),
+        regenerateRoutine: new RegenerateRoutineController(
+            sessions,
+            regenerateRoutine,
         ),
         listRoutines: new ListRoutinesController(sessions, listRoutines),
         listValidationRoutines: new ListValidationRoutinesController(
