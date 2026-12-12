@@ -90,7 +90,7 @@ export class CreateManualRoutineInteractor
             parameters,
             programIds: normalized.programIds,
             exerciseIds: normalized.exerciseIds,
-        });
+        }, false);
 
         try {
             await this.routineStructures.saveStructure(created.id, structure);

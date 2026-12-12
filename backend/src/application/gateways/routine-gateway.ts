@@ -183,7 +183,7 @@ export interface IRoutineGateway {
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
     findByIdForEdit(routineId: number): Promise<IRoutineEditState | null>;
-    create(data: INewRoutineData): Promise<IRoutineSummary>;
+    create(data: INewRoutineData, automatic: boolean): Promise<IRoutineSummary>;
     update(routineId: number, data: IUpdateRoutineData): Promise<IRoutineSummary>;
     deleteById(routineId: number): Promise<void>;
     // Identificadores de todas las rutinas. Permite comparar PostgreSQL con

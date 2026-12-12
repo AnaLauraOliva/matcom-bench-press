@@ -30,6 +30,7 @@ export interface IRoutineBaseRecord {
     readonly parameters: IGenerationParametersRecord;
     readonly programNames: string[];
     readonly assignedClientsCount: number;
+    readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidation;
 }
 
@@ -142,7 +143,7 @@ export interface IRoutineDataSource {
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
     findByIdForEdit(idRoutine: number): Promise<IRoutineEditRecord | null>;
-    create(data: INewRoutineData): Promise<IRoutineBaseRecord>;
+    create(data: INewRoutineData, automatic: boolean): Promise<IRoutineBaseRecord>;
     update(
         idRoutine: number,
         data: IUpdateRoutineData,

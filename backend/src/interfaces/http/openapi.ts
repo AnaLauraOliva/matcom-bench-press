@@ -420,6 +420,7 @@ export const openApiDocument = {
                     "programNames",
                     "assignedClientsCount",
                     "creatorSpecialty",
+                    "automaticGeneration",
                     "validation",
                 ],
                 properties: {
@@ -438,6 +439,11 @@ export const openApiDocument = {
                     programNames: { type: "array", items: { type: "string" } },
                     assignedClientsCount: { type: "integer", minimum: 0 },
                     creatorSpecialty: { type: "string" },
+                    automaticGeneration: {
+                        type: "boolean",
+                        description:
+                            "true si la rutina se generó automáticamente; false si se creó manualmente.",
+                    },
                     validation: {
                         $ref: "#/components/schemas/RoutineValidation",
                     },
