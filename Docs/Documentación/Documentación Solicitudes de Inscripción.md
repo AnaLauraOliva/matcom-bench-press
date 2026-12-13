@@ -2,7 +2,7 @@
 
 Documentación del flujo por el que un cliente pide inscribirse, reincorporarse o darse de baja de un programa de entrenamiento, y por el que un administrador acepta o rechaza esas solicitudes.
 
-El flujo iniciado por un cliente no modifica la inscripción directamente: crea una **solicitud pendiente** en la tabla `Peticion_Inscripcion`. La inscripción (`Inscripcion_Programa`) cambia cuando un administrador acepta la solicitud o cuando un administrador la modifica directamente con el `PATCH` administrativo (sección 5).
+El flujo iniciado por un cliente no modifica la inscripción directamente: crea una **solicitud pendiente** en la tabla `Peticion_Inscripcion`. La inscripción (`Inscripcion_Programa`) cambia cuando un administrador acepta la solicitud (si existe) o cuando la modifica directamente con el `PATCH` administrativo (sección 5).
 
 ## 1. Resumen del flujo
 
@@ -11,7 +11,7 @@ El flujo iniciado por un cliente no modifica la inscripción directamente: crea 
 | 1 | `CLIENT` | Crea una solicitud pendiente. |
 | 2 | Todos los roles autenticados | Consultan las solicitudes visibles según su rol. |
 | 3 | `ADMIN`, `TRAINER`/`HEAD_TRAINER` del programa o el cliente dueño | Aceptan (solo `ADMIN`) o rechazan/cancelan la solicitud. |
-| 4 | `ADMIN` | Al aceptar, se inscribe al cliente y se elimina la solicitud en una sola transacción. |
+| 4 | `ADMIN` | Al aceptar, se inscribe al cliente y se elimina la solicitud si existe, todo en una sola transacción. |
 
 Una solicitud pendiente representa una de tres operaciones:
 
@@ -275,13 +275,14 @@ Respuesta `200`:
 Reglas:
 
 - Solo `ADMIN`.
-- **La solicitud pendiente es obligatoria.** Si no existe, se devuelve `404 ENROLLMENT_REQUEST_NOT_FOUND`; no se puede inscribir a un cliente por esta vía sin una solicitud previa.
-- En una única transacción se verifica la solicitud, se hace `upsert` de la inscripción y se elimina la solicitud.
-- El `state` del cuerpo es opcional. Si se omite, lo decide el tipo de solicitud:
+- **La solicitud pendiente es opcional.** Si existe, se consume; si no existe, el cliente se inscribe directamente. Esto permite que el administrador use el endpoint para inscribir sin una solicitud previa.
+- En una única transacción se busca la solicitud (si existe), se hace `upsert` de la inscripción y se elimina la solicitud.
+- El `state` del cuerpo es opcional. Si se omite, lo decide el tipo de solicitud cuando existe:
   - `DESASIGNAR` → `Inactivo`.
   - `ASIGNAR` o `REASIGNAR` → `Activo`.
+  - Sin solicitud → `Activo`.
 - Si se envía `state`, ese valor prevalece sobre el tipo. Por ejemplo, es posible aceptar una solicitud `DESASIGNAR` con `state: "Completado"`.
-- Si el cuerpo envía `state: "Activo"`, se exige que el programa esté activo. Si el `state` se omite, el estado se deriva del tipo y no se vuelve a comprobar el estado del programa en ese momento.
+- Si el estado final es `Activo`, se exige que el programa esté activo. Si el `state` se omite y no hay solicitud, el estado por defecto es `Activo`, por lo que también se comprueba el estado del programa.
 - El cliente debe existir y estar activo.
 
 Errores:
@@ -291,7 +292,6 @@ Errores:
 | `400` | `INVALID_DATA` | `clientId` ausente/inválido o `state` inválido. |
 | `403` | `PROGRAM_ACCESS_DENIED` | El actor no es `ADMIN`. |
 | `404` | `CLIENT_NOT_FOUND` | El cliente no existe o no está activo. |
-| `404` | `ENROLLMENT_REQUEST_NOT_FOUND` | No hay solicitud pendiente para el par cliente-programa. |
 | `409` | `PROGRAM_INACTIVE` | Se intenta dejar la inscripción en `Activo` con el programa inactivo. |
 
 ## 5. Cambio directo por parte del `ADMIN`
@@ -299,7 +299,7 @@ Errores:
 El `PATCH /api/clients/:id/programs/:programId` conserva su comportamiento administrativo:
 
 - Un `ADMIN` cambia el estado de la inscripción directamente (`Activo`, `Inactivo` o `Completado`).
-- **No exige una solicitud pendiente.** La restricción de "debe existir en la tabla de pendientes" aplica solo al endpoint de aceptación (`POST /api/programs/:id/clients`).
+- **No exige una solicitud pendiente.** Ninguno de los dos caminos de administración la exige; el endpoint de aceptación (`POST /api/programs/:id/clients`) la consume si existe.
 - Debe existir la inscripción (`404 ENROLLMENT_NOT_FOUND` si no).
 - La baja se representa como `Inactivo`; la fila no se borra.
 - Reactivar (`Activo`) exige un programa activo.
@@ -311,7 +311,7 @@ Comparación de caminos:
 |---|---|---|
 | `PATCH` como `ADMIN` | ❌ No | Cambia la inscripción directamente, incluido `Completado`. |
 | `PATCH` como `CLIENT` | ❌ No (la crea) | Crea una solicitud `REASIGNAR` o `DESASIGNAR`. |
-| `POST /api/programs/:id/clients` | ✅ Sí | Inscribe/actualiza y elimina la solicitud. |
+| `POST /api/programs/:id/clients` | ❌ No (la consume si existe) | Inscribe/actualiza y, si había solicitud, la elimina. |
 
 ## 6. Reglas de negocio consolidadas
 
@@ -319,7 +319,7 @@ Comparación de caminos:
 2. Un programa debe estar activo para crear una solicitud `ASIGNAR` o `REASIGNAR`.
 3. Un cliente debe tener una inscripción existente para pedir `REASIGNAR` o `DESASIGNAR`.
 4. El par cliente-programa admite una sola solicitud pendiente.
-5. Aceptar exige que la solicitud exista y la consume de forma transaccional.
+5. Aceptar consume la solicitud si existe, de forma transaccional; si no existe, inscribe directamente al cliente.
 6. Rechazar y cancelar eliminan la fila; no se guarda histórico de solicitudes resueltas.
 7. Un `TRAINER` o `HEAD_TRAINER` solo puede rechazar solicitudes de los programas que atiende.
 8. La inscripción no se elimina al pedir o aceptar una baja: pasa a `Inactivo`.
@@ -330,6 +330,7 @@ Comparación de caminos:
 
 - `date` se guarda como `DATE` en PostgreSQL, por eso las respuestas muestran `T00:00:00.000Z`.
 - La creación de una solicitud `ASIGNAR` no comprueba si el cliente ya está inscrito; la aceptación hace `upsert`, por lo que actualizaría el estado de la inscripción existente.
+- La aceptación no exige una solicitud pendiente: si no existe, crea la inscripción con estado `Activo` (o con el `state` indicado).
 - Al aceptar, el `state` explícito del cuerpo tiene prioridad sobre el tipo de solicitud.
 - El cliente Prisma generado está en `backend/src/infrastructure/database/generated` y no se versiona.
 

@@ -200,7 +200,7 @@ Respuesta `201`:
 
 Reglas para `TRAINER` y `HEAD_TRAINER`:
 
-- **La solicitud pendiente es obligatoria.** Si no existe, se devuelve `404 ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND`; no se puede asignar directamente.
+- **La solicitud pendiente es opcional.** Si existe, se consume; si no existe, el actor puede asignar directamente siempre que cumpla el resto de las reglas.
 - El actor debe tener acceso a la rutina (permiso de generación en algún programa de la rutina, o validación si es jefe de sala).
 - El actor debe atender **todos** los programas compartidos por el cliente y la rutina. Si le falta alguno, se devuelve `403 ROUTINE_ASSIGNMENT_PERMISSION_DENIED`.
 - Se mantienen las validaciones previas: rutina aprobada, cliente activo y sin asignación duplicada.
@@ -210,7 +210,7 @@ Reglas para `ADMIN`:
 - Puede asignar directamente sin solicitud previa.
 - Si existe una solicitud pendiente para el par cliente-rutina, también se consume al asignar.
 
-En todos los casos, si la asignación se crea, la solicitud pendiente se elimina en la misma transacción.
+En todos los casos, si la asignación se crea, la solicitud pendiente se elimina en la misma transacción cuando existe.
 
 Errores del endpoint de aceptación:
 
@@ -222,7 +222,6 @@ Errores del endpoint de aceptación:
 | `403` | `ROUTINE_ASSIGNMENT_PERMISSION_DENIED` | No atiende todos los programas compartidos. |
 | `404` | `ROUTINE_NOT_FOUND` | La rutina no existe. |
 | `404` | `CLIENT_NOT_FOUND` | El cliente no existe. |
-| `404` | `ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND` | No hay solicitud pendiente para el par cliente-rutina. |
 | `409` | `ROUTINE_NOT_APPROVED` | La rutina no está aprobada. |
 | `409` | `CLIENT_INACTIVE` | El cliente no tiene la cuenta activa. |
 | `409` | `ROUTINE_ALREADY_ASSIGNED` | El cliente ya tiene esa rutina asignada. |
@@ -234,9 +233,9 @@ Errores del endpoint de aceptación:
 2. La rutina solicitada debe estar aprobada.
 3. El cliente debe estar inscrito en al menos uno de los programas de la rutina.
 4. El par cliente-rutina admite una sola solicitud pendiente.
-5. Un `TRAINER` o `HEAD_TRAINER` solo acepta una solicitud real y solo si atiende todos los programas compartidos.
+5. Un `TRAINER` o `HEAD_TRAINER` puede aceptar una solicitud o asignar directamente, pero solo si atiende todos los programas compartidos.
 6. El `ADMIN` puede asignar directamente y también aceptar solicitudes.
-7. Aceptar consume la solicitud de forma transaccional junto con la asignación.
+7. Aceptar consume la solicitud si existe, de forma transaccional junto con la asignación.
 8. Rechazar y cancelar eliminan la fila; no se guarda histórico de solicitudes resueltas.
 9. Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación. Al desactivar o eliminar un cliente se eliminan todas sus solicitudes pendientes de asignación.
 
