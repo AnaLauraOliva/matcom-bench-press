@@ -50,4 +50,13 @@ export interface IProgramManagementGateway {
         clientId: number,
         state: string,
     ): Promise<IEnrollmentResult>;
+    // Inscribe al cliente y, si existe, elimina su solicitud pendiente. Si no
+    // hay estado explícito, el tipo de solicitud decide el estado final
+    // (DESASIGNAR -> Inactivo; ASIGNAR/REASIGNAR -> Activo) y sin solicitud
+    // se usa Activo.
+    acceptEnrollmentRequest(
+        programId: number,
+        clientId: number,
+        state?: string | undefined,
+    ): Promise<IEnrollmentResult>;
 }

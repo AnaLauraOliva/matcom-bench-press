@@ -9,9 +9,11 @@ import {
     IEnrollClientRequest,
 } from "./enroll-client-boundaries.js";
 
-    // Inscribe a un cliente en un programa o cambia el estado de su inscripción (upsert, solo ADMIN).
-    // Nunca se borra la inscripción: se pasa a "Inactivo"/"Completado" para conservar el histórico.
- 
+// Inscribe a un cliente en un programa. La solicitud pendiente es opcional:
+// si existe se elimina al inscribir y su tipo decide el estado final; si no
+// existe, el cliente queda inscrito como Activo (el estado se puede indicar).
+// Solo ADMIN puede gestionar inscripciones.
+
 export class EnrollClientInteractor implements IEnrollClientInputBoundary {
     constructor(
         private readonly management: IProgramManagementGateway,
@@ -29,7 +31,10 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
             output.presentFailure(access.failure);
             return;
         }
-        if (state === "Activo" && !access.program.active) {
+        // Sin estado explícito se inscribe como Activo, así que el programa
+        // debe estar activo.
+        const finalState = state ?? "Activo";
+        if (finalState === "Activo" && !access.program.active) {
             output.presentFailure(new InactiveProgramError(programId));
             return;
         }
@@ -37,7 +42,11 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
             output.presentFailure(new ClientNotFoundError(clientId));
             return;
         }
-        const enrollment = await this.management.upsertEnrollment(programId, clientId, state);
+        const enrollment = await this.management.acceptEnrollmentRequest(
+            programId,
+            clientId,
+            state,
+        );
         output.presentSuccess({ programId, clientId, ...enrollment });
     }
 }

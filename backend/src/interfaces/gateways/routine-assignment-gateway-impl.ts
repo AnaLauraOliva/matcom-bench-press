@@ -24,8 +24,7 @@ export class RoutineAssignmentGatewayImpl implements IRoutineAssignmentGateway {
         routineId: number,
         clientId: number,
     ): Promise<AssignRoutineResult> {
-        const inserted = await this.dataSource.insert(routineId, clientId);
-        return inserted ? "assigned" : "already-assigned";
+        return this.dataSource.assign(routineId, clientId);
     }
 
     async findOne(

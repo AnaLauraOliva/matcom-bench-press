@@ -60,6 +60,10 @@ export class ProgramAccessPolicy {
                     facts.hasGenerationPermission ||
                     facts.hasValidationPermission
                 );
+            // El cliente puede consultar las rutinas del programa; el filtro
+            // assignment del listado limita lo que ve a sus asignaciones.
+            case "CLIENT":
+                return true;
             default:
                 return false;
         }

@@ -60,8 +60,10 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 | `Puede_Generar_Rutina` | Permiso de un entrenador para generar rutinas de un programa. |
 | `Puede_Validar_Rutina` | Permiso de un entrenador para validar rutinas de un programa. |
 | `Inscripcion_Programa` | Inscripción de un cliente a un programa (fecha, estado). |
+| `Peticion_Inscripcion` | Solicitud pendiente de un cliente para inscribirse, reincorporarse o darse de baja de un programa (`ASIGNAR`, `REASIGNAR`, `DESASIGNAR`). |
 | `Rutina_Asignada` | Rutina asignada a un cliente (estado). |
-| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones). |
+| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones y tasa de finalización). |
+| `Sesion_Ejercicio` | Ejercicios ejecutados en cada sesión (si fueron completados y notas por ejercicio). |
 | `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (`id_solicitud`, motivo, resultado, estado, fecha, fecha de resolución). |
 | `Es_Modificacion` | Trazabilidad entre una rutina original y la rutina modificada tras aplicar un ajuste (`id_rutina_original`, `id_rutina_modificada`). |
 
@@ -75,8 +77,10 @@ Entrenador 1──1 Jefe_de_sala
 
 Sede 1──N Cliente
 Cliente N──M Programa_de_Entrenamiento (Inscripcion_Programa)
+Cliente N──M Programa_de_Entrenamiento (Peticion_Inscripcion)
 Cliente N──M Rutina (Rutina_Asignada)
 Rutina_Asignada 1──N Sesion
+Sesion N──M Ejercicio (Sesion_Ejercicio)
 
 Entrenador N──M Programa_de_Entrenamiento (Puede_Generar_Rutina, Puede_Validar_Rutina)
 Programa_de_Entrenamiento N──M Rutina (Rutina_Pertenece_Programa)
@@ -189,6 +193,20 @@ npm run mongo:seed
 ```
 
 Este script lee `backend/scripts/seed-data/routine-structures.ts` e inserta (sin sobrescribir si ya existen) tres estructuras de rutina: fuerza cuerpo completo, resistencia básica y movilidad general.
+
+### Consistencia con PostgreSQL
+
+PostgreSQL es la fuente de verdad de las rutinas y MongoDB solo almacena su estructura. El `_id` de cada documento debe coincidir con un `id_rutina` existente; si una rutina se borra y su documento permanece, queda un **huérfano**.
+
+El backend comprueba esta correspondencia al arrancar y cada `ROUTINE_CONSISTENCY_INTERVAL_SECONDS` segundos (600 por defecto; `0` desactiva la comprobación). Los documentos cuyo `_id` ya no existe en la tabla `Rutina` se eliminan automáticamente. Las rutinas que existen en PostgreSQL pero no tienen documento se informan, pero no se reconstruyen porque los bloques no pueden deducirse de las tablas relacionales.
+
+Para revisar o reparar manualmente:
+
+```bash
+cd backend
+npm run mongo:consistency       # solo informa, no borra
+npm run mongo:consistency:fix   # elimina los documentos huérfanos
+```
 
 ### Volumen de Docker
 

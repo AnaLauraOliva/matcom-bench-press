@@ -29,7 +29,9 @@ import type {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineGateway,
+    IRoutineValidationHistoryPage,
     IRoutineWithAccess,
 } from "../src/application/gateways/routine-gateway.js";
 import type { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
@@ -123,6 +125,7 @@ function sampleRoutine(
         },
         programNames: ["Resistencia general"],
         assignedClientsCount: 1,
+        automaticGeneration: true,
         creatorSpecialty: "Resistencia",
         validation: {
             status,
@@ -351,14 +354,32 @@ class FakeRoutineGateway implements IRoutineGateway {
     registerRoutineValidation(): Promise<IRegisterRoutineValidationResult> {
         throw new Error("No usado");
     }
+    findValidationHistory(): Promise<IRoutineValidationHistoryPage> {
+        return Promise.resolve({ entries: [], total: 0 });
+    }
+    hasValidationAction(): Promise<boolean> {
+        return Promise.resolve(false);
+    }
+    markModifiedRoutineAsPending(): Promise<void> {
+        return Promise.resolve();
+    }
     findProgramsForGeneration(): Promise<readonly IProgramGenerationTarget[]> {
         return Promise.resolve([]);
+    }
+    findByIdForEdit(): Promise<IRoutineEditState | null> {
+        return Promise.resolve(null);
     }
     create(_data: INewRoutineData): Promise<IRoutineSummary> {
         throw new Error("No usado");
     }
+    update(): Promise<IRoutineSummary> {
+        throw new Error("No usado");
+    }
     deleteById(): Promise<void> {
         return Promise.resolve();
+    }
+    listRoutineIds(): Promise<readonly number[]> {
+        return Promise.resolve([]);
     }
 }
 

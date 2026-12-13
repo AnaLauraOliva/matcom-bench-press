@@ -5,6 +5,8 @@ import {
 import {
     INewRoutineData,
     IRoutineFilters,
+    IRoutineValidationHistoryFilters,
+    IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
@@ -28,6 +30,7 @@ export interface IRoutineBaseRecord {
     readonly parameters: IGenerationParametersRecord;
     readonly programNames: string[];
     readonly assignedClientsCount: number;
+    readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidation;
 }
 
@@ -40,6 +43,13 @@ export interface IRoutineAccessRecord {
 
 export interface IRoutineWithAccessRecord
     extends IRoutineBaseRecord, IRoutineAccessRecord {}
+
+// Estado completo que necesita la edición manual para poder restaurar la
+// rutina si falla la escritura en MongoDB.
+export interface IRoutineEditRecord extends IRoutineBaseRecord {
+    readonly programIds: readonly number[];
+    readonly exerciseIds: readonly number[];
+}
 export interface IListRoutinesPagination {
     readonly page: number;
     readonly limit: number;
@@ -80,6 +90,21 @@ export interface IRegisterRoutineValidationRecordResult {
     readonly routine: IRoutineValidationRecord | null;
 }
 
+export interface IRoutineValidationHistoryRecord {
+    readonly idValidation: number;
+    readonly idRoutine: number;
+    readonly state: string;
+    readonly date: Date;
+    readonly idActor: number;
+    readonly actorName: string;
+    readonly observations: string;
+}
+
+export interface IRoutineValidationHistoryRecordPage {
+    readonly entries: readonly IRoutineValidationHistoryRecord[];
+    readonly total: number;
+}
+
 export interface IRoutineDataSource {
     findByIdWithAccess(
         idRoutine: number,
@@ -104,10 +129,27 @@ export interface IRoutineDataSource {
         approved: boolean,
         observations: string,
     ): Promise<IRegisterRoutineValidationRecordResult>;
+    findValidationHistory(
+        idRoutine: number,
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryRecordPage>;
+    hasValidationAction(idRoutine: number, actorId: number): Promise<boolean>;
+    markModifiedRoutineAsPending(
+        idRoutine: number,
+        idActor: number,
+    ): Promise<void>;
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
-    create(data: INewRoutineData): Promise<IRoutineBaseRecord>;
+    findByIdForEdit(idRoutine: number): Promise<IRoutineEditRecord | null>;
+    create(data: INewRoutineData, automatic: boolean): Promise<IRoutineBaseRecord>;
+    update(
+        idRoutine: number,
+        data: IUpdateRoutineData,
+    ): Promise<IRoutineBaseRecord>;
     deleteById(idRoutine: number): Promise<void>;
+    // Identificadores de todas las rutinas. Se usa para detectar estructuras
+    // huérfanas en MongoDB comparándolos con los documentos almacenados.
+    findAllIds(): Promise<number[]>;
 }

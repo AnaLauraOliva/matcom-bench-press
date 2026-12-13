@@ -49,7 +49,7 @@ describe('mapeo del contrato de ejercicios', () => {
 })
 
 describe('mapeo del contrato de programas', () => {
-  it('mapea los campos y permisos devueltos por el backend', () => {
+  it('mapea los campos del programa y sus permisos', () => {
     const apiProgram: ApiProgram = {
       programId: 2,
       name: 'Resistencia general',
@@ -58,10 +58,10 @@ describe('mapeo del contrato de programas', () => {
       description: 'Programa centrado en actividades aeróbicas continuas.',
       routineCount: 4,
       enrolledClientsCount: 7,
-      permissions: { canGenerate: true, canValidate: false },
+      attends: true,
     }
 
-    expect(mapProgram(apiProgram)).toEqual({
+    expect(mapProgram(apiProgram, { canGenerate: false, canValidate: true })).toEqual({
       id: 2,
       name: 'Resistencia general',
       active: true,
@@ -69,8 +69,10 @@ describe('mapeo del contrato de programas', () => {
       description: 'Programa centrado en actividades aeróbicas continuas.',
       enrolledClientsCount: 7,
       routineCount: 4,
-      permissions: { canGenerate: true, canValidate: false },
+      canGenerate: false,
+      canValidate: true,
     })
+    expect(mapProgram(apiProgram)).toMatchObject({ canGenerate: false, canValidate: false })
   })
 })
 

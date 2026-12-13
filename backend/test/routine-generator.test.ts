@@ -22,8 +22,10 @@ import type { MuscleGroupGateway } from "../src/application/gateways/muscle-grou
 import type {
     IListPendingRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineGateway,
     IRoutinePagination,
+    IUpdateRoutineData,
 } from "../src/application/gateways/routine-gateway.js";
 import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
 import { MuscleGroupChecker } from "../src/application/services/muscle-group-checker.js";
@@ -357,6 +359,7 @@ function createFakes(options?: {
         findManyByScope: async () => ({ routines: [], total: 0 }),
         findManyByProgram: async () => ({ routines: [], total: 0 }),
         findProgramsForGeneration: async () => options?.programs ?? SAMPLE_PROGRAMS,
+        findByIdForEdit: async (): Promise<IRoutineEditState | null> => null,
         create: async (data): Promise<IRoutineSummary> => {
             savedInPostgres.push(data);
             const id = nextId++;
@@ -370,6 +373,7 @@ function createFakes(options?: {
                 parameters: data.parameters,
                 programNames: ["Hipertrofia inicial"],
                 assignedClientsCount: 0,
+                automaticGeneration: true,
                 validation: {
                     status: "Pendiente",
                     validatorId: null,
@@ -379,14 +383,23 @@ function createFakes(options?: {
                 },
             };
         },
+        update: async (_id, _data: IUpdateRoutineData): Promise<IRoutineSummary> => {
+            throw new Error("No usado en las pruebas del generador automático.");
+        },
         deleteById: async (routineId) => {
             deletedFromPostgres.push(routineId);
         },
+        listRoutineIds: async () => [],
         // En el test no se usan as'i que no hay port que implementarlas aun
         findPendingByValidationPermission: function (idTrainer: number, pagination: IRoutinePagination): Promise<IListPendingRoutinesPage> {
             throw new Error("Function not implemented.");
         },
         registerRoutineValidation: function (idRoutine: number, idTrainer: number, approved: boolean, observations: string): Promise<IRegisterRoutineValidationResult> {
+            throw new Error("Function not implemented.");
+        },
+        findValidationHistory: async () => ({ entries: [], total: 0 }),
+        hasValidationAction: async () => false,
+        markModifiedRoutineAsPending: function (idRoutine: number, idActor: number): Promise<void> {
             throw new Error("Function not implemented.");
         }
     };
@@ -398,6 +411,14 @@ function createFakes(options?: {
                 throw new Error("Mongo connection failed");
             }
             savedInMongo.set(id, structure);
+        },
+        deleteStructure: async (id) => {
+            savedInMongo.delete(id);
+        },
+        listStructureRoutineIds: async () => [...savedInMongo.keys()],
+        deleteStructures: async (ids) => {
+            for (const id of ids) savedInMongo.delete(id);
+            return ids.length;
         },
     };
     const routineStructures = new CachedRoutineStructureGateway(

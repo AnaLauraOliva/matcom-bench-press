@@ -5,12 +5,14 @@ import {
   BarChart3,
   BookOpen,
   ClipboardCheck,
+  Clock,
   Dumbbell,
+  Layers,
   Sparkles,
+  Users,
 } from 'lucide-react'
 
 import type { TrainerDashboard } from '../../../domain/entities/TrainerDashboard'
-import RoutineTable from './RoutineTable'
 import type { TrainerSection } from './trainerNavigation'
 
 type QuickActionProps = {
@@ -36,22 +38,58 @@ function OverviewSection({
   isHeadTrainer,
   onNavigate,
   pendingReviews,
+  attendedPrograms,
+  approvedCreatedRoutines,
 }: {
   dashboard: TrainerDashboard
   isHeadTrainer: boolean
   onNavigate: (section: TrainerSection) => void
   pendingReviews: number
+  attendedPrograms: number
+  approvedCreatedRoutines: number
 }) {
   const metrics = [
-    { label: 'Clientes activos', value: dashboard.summary.activeClients, icon: Dumbbell, note: 'En tus programas' },
-    { label: 'Rutinas creadas', value: dashboard.summary.createdRoutines, icon: BookOpen, note: 'En total' },
-    { label: 'Ejercicios disponibles', value: dashboard.summary.registeredExercises, icon: Dumbbell, note: 'En el banco' },
-    { label: 'Clientes pendientes', value: dashboard.summary.pendingClients, icon: ClipboardCheck, note: 'En espera de nueva rutina' },
+    {
+      label: 'Clientes activos',
+      value: dashboard.summary.activeClientsInRoutines,
+      icon: Users,
+      note: 'En tus rutinas',
+    },
+    {
+      label: 'Programas',
+      value: attendedPrograms,
+      icon: Layers,
+      note: 'Que atiendes',
+    },
+    {
+      label: 'Rutinas aprobadas',
+      value: approvedCreatedRoutines,
+      icon: BookOpen,
+      note: 'Creadas por ti',
+    },
+    {
+      label: 'Clientes a la espera',
+      value: dashboard.summary.waitingClients,
+      icon: Clock,
+      note: 'De ser atendidos',
+    },
+    ...(isHeadTrainer
+      ? [
+          {
+            label: 'Rutinas por validar',
+            value: pendingReviews,
+            icon: ClipboardCheck,
+            note: 'Pendientes de aprobación',
+          },
+        ]
+      : []),
   ]
 
   return (
     <div className="space-y-7">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        className={`grid gap-4 sm:grid-cols-2 ${isHeadTrainer ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}
+      >
         {metrics.map((metric) => {
           const Icon = metric.icon
           return (
@@ -102,6 +140,7 @@ function OverviewSection({
             <ArrowDownRight size={18} className="text-[#9bb2ae]" />
           </div>
           <div className="mt-5 space-y-2">
+            <QuickAction icon={Users} label="Atender clientes" onClick={() => onNavigate('clients')} />
             <QuickAction icon={Dumbbell} label="Consultar ejercicios" onClick={() => onNavigate('exercises')} />
             <QuickAction icon={BookOpen} label="Ver rutinas" onClick={() => onNavigate('routines')} />
             <QuickAction icon={BarChart3} label="Consultar reportes" onClick={() => onNavigate('reports')} />
@@ -110,19 +149,6 @@ function OverviewSection({
             )}
           </div>
         </article>
-      </section>
-
-      <section className="rounded-2xl border border-[#e3ecea] bg-white p-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-[#214c48]">Actividad reciente</h2>
-            <p className="mt-1 text-xs text-[#91a29f]">Últimas rutinas registradas</p>
-          </div>
-          <button onClick={() => onNavigate('routines')} className="inline-flex items-center gap-1 text-xs font-bold text-[#008d82] hover:text-[#005c55]">
-            Ver todas <ArrowRight size={14} />
-          </button>
-        </div>
-        <RoutineTable routines={dashboard.recentRoutines.slice(0, 3)} />
       </section>
     </div>
   )

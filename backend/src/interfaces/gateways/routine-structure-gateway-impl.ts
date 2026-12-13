@@ -102,4 +102,16 @@ export class RoutineStructureGatewayImpl implements IRoutineStructureGateway {
             bloques: structure.blocks.map(toBlockRecord),
         });
     }
+
+    deleteStructure(routineId: number): Promise<void> {
+        return this.datasource.deleteByRoutineId(routineId);
+    }
+
+    listStructureRoutineIds(): Promise<readonly number[]> {
+        return this.datasource.findAllRoutineIds();
+    }
+
+    deleteStructures(routineIds: readonly number[]): Promise<number> {
+        return this.datasource.deleteByRoutineIds(routineIds);
+    }
 }

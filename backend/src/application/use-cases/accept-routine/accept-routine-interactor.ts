@@ -4,9 +4,11 @@ import {
     RoutineAlreadyRejectedError,
     RoutineAlreadyValidatedError,
     RoutineNotFoundError,
+    RoutineStructureNotFoundError,
     ValidationAccessDeniedError,
 } from "../../errors/application-errors.js";
 import { IRoutineGateway } from "../../gateways/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../../gateways/routine-structure-gateway.js";
 import { toAcceptedRoutineResponse } from "../../models/accepted-routine-response.js";
 import {
     IAcceptRoutineInputBoundary,
@@ -17,6 +19,7 @@ import {
 export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
     constructor(
         private readonly routines: IRoutineGateway,
+        private readonly routineStructures: IRoutineStructureGateway,
         private readonly policy: ValidationAccessPolicy,
     ) {}
 
@@ -55,6 +58,17 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
                 new ValidationAccessDeniedError(
                     `No tienes permiso para validar la rutina ${routineId}.`,
                 ),
+            );
+            return;
+        }
+
+        // Una rutina no puede aprobarse si su estructura no existe en MongoDB:
+        // se aprobaría una rutina que el cliente no podría consultar correctamente.
+        const structure =
+            await this.routineStructures.findStructureByRoutineId(routineId);
+        if (structure === null) {
+            output.presentFailure(
+                new RoutineStructureNotFoundError(routineId),
             );
             return;
         }

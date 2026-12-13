@@ -1,0 +1,25 @@
+import type { IUserActor } from "../../../domain/entities/user-actor.js";
+import type { IFailureOutputBoundary } from "../../boundaries/failure-output-boundary.js";
+import type { IProgressReportFilters } from "../../gateways/progress-report-gateway.js";
+import type { IProgressReportResponse } from "../../models/progress-report-response.js";
+
+/** Solicitud del reporte de progreso basado en sesiones ejecutadas. */
+export interface IGetProgressReportRequest {
+    readonly actor: IUserActor;
+    readonly filters: IProgressReportFilters;
+    readonly recentLimit: number;
+}
+
+export type IGetProgressReportResponse = IProgressReportResponse;
+
+export interface IGetProgressReportInputBoundary {
+    execute(
+        request: IGetProgressReportRequest,
+        output: IGetProgressReportOutputBoundary,
+    ): Promise<void>;
+}
+
+export interface IGetProgressReportOutputBoundary
+    extends IFailureOutputBoundary {
+    presentSuccess(response: IGetProgressReportResponse): void;
+}

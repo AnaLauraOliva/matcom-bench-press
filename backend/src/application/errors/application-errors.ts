@@ -111,14 +111,16 @@ export class RoutineAccessDeniedError extends ApplicationError {
     }
 }
 
-/*export class RoutineStructureNotFoundError extends ApplicationError {
+export class RoutineStructureNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_STRUCTURE_NOT_FOUND";
 
     constructor(routineId: number) {
-        super(`La rutina con id ${routineId} no tiene estructura registrada.`);
+        super(
+            `La rutina con id ${routineId} no tiene estructura registrada y no puede aprobarse.`,
+        );
     }
-}*/
-// Si se decide que estructura vacía -> error descomentar este error y cada lanzamiento del mismo
+}
+// Una rutina siempre debe tener su estructura en MongoDB para poder aprobarse.
 
 export class ProgramNotFoundError extends ApplicationError {
     readonly code = "PROGRAM_NOT_FOUND";
@@ -196,6 +198,24 @@ export class InsufficientExercisesError extends ApplicationError {
     constructor(available: number, requested: number) {
         super(
             `No hay suficientes ejercicios disponibles para generar la rutina: se pidieron ${requested} y solo hay ${available}.`,
+        );
+    }
+}
+
+// Los ejercicios elegidos a mano no cubren al menos el 70% de los grupos
+// musculares del programa (y la petición no envió force=true).
+export class InsufficientMuscleCoverageError extends ApplicationError {
+    readonly code = "INSUFFICIENT_MUSCLE_COVERAGE";
+    constructor(
+        programName: string,
+        covered: number,
+        total: number,
+        required: number,
+    ) {
+        super(
+            `Los ejercicios cubren ${covered} de ${total} grupos musculares del programa "${programName}". ` +
+                `Se requiere al menos el 70% (${required} grupos). ` +
+                `Envía force=true para guardar la rutina de todos modos.`,
         );
     }
 }

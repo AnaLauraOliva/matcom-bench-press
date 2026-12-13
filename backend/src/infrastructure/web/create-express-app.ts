@@ -22,6 +22,9 @@ function mountApiRoute(
         case "post":
             app.post(route.path, handler);
             break;
+        case "put":
+            app.put(route.path, handler);
+            break;
         case "patch":
             app.patch(route.path, handler);
             break;

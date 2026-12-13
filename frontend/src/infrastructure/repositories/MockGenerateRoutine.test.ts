@@ -10,7 +10,17 @@ function exercise(id: number, name: string, intensity: Exercise['intensity'] = '
 
 function request(exercises: Exercise[]): GenerateRoutineRequest {
   return {
-    programs: [{ id: 1, name: 'Acondicionamiento físico', active: true, objetive: '', desciption: '' }],
+    programs: [{
+      id: 1,
+      name: 'Hipertrofia inicial',
+      active: true,
+      objective: '',
+      description: '',
+      enrolledClientsCount: 0,
+      routineCount: 0,
+      canGenerate: true,
+      canValidate: true,
+    }],
     exercises,
     exerciseCount: exercises.length,
     muscleGroupIds: [],

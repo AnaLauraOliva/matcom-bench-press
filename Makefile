@@ -6,7 +6,7 @@ ROOT := $(CURDIR)
 LOGS := $(ROOT)/logs
 PIDS := $(ROOT)/pids
 
-.PHONY: help install start stop stop-processes check-env check-container check-docker db-migrate db-seed mongo-seed db-studio check reset
+.PHONY: help install start stop stop-processes check-env check-container check-docker db-migrate db-seed mongo-seed mongo-check mongo-fix db-studio check reset
 
 help:
 	@echo "Uso: make <objetivo>"
@@ -17,6 +17,8 @@ help:
 	@echo "  db-migrate     Aplica migraciones de Prisma"
 	@echo "  db-seed        Carga datos de ejemplo"
 	@echo "  mongo-seed     Carga estructuras de rutina en MongoDB"
+	@echo "  mongo-check    Informa rutinas y estructuras inconsistentes (no borra)"
+	@echo "  mongo-fix      Elimina estructuras huérfanas en MongoDB"
 	@echo "  db-studio      Abre Prisma Studio"
 	@echo "  check          Typecheck, lint y build de ambos proyectos"
 	@echo "  reset          Borra la BD y la reconstruye (DESTRUCTIVO)"
@@ -88,6 +90,12 @@ db-seed:
 
 mongo-seed:
 	cd backend && npm run mongo:seed
+
+mongo-check:
+	cd backend && npm run mongo:consistency
+
+mongo-fix:
+	cd backend && npm run mongo:consistency:fix
 
 db-studio:
 	cd backend && npm run prisma:studio

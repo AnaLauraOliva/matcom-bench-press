@@ -31,7 +31,11 @@ enum Intensity {
   MEDIA
   ALTA
 }
-
+enum AssignamentType {
+  ASIGNAR
+  REASIGNAR
+  DESASIGNAR
+}
 //Tabla Sede
 
 model Location{
@@ -58,6 +62,8 @@ model User{
     admin        Admin?
     trainer      Trainer?
 
+    validationHistory RoutineValidationHistory[]
+
     //Agiliza la busqueda por nombre
     @@index([name])
     @@map("Usuario")
@@ -77,6 +83,8 @@ model Client{
   programEnrollments ProgramEnrollment[]
   adjustmentRequests AdjustmentRequest[]
   assignedRoutines   AssignedRoutine[]
+  enrollmentRequest  EnrollmentRequest[]
+  assignmentRequest  AssignmentRequest[]
   
   @@map("Cliente")
 }
@@ -131,6 +139,7 @@ model TrainingProgram{
   routineBelongPrograms     RoutineBelongProgram[]
   programEnrollments        ProgramEnrollment[]
   programCoversGroups       ProgramCoversGroup[]
+  enrollmentRequest         EnrollmentRequest[]
 
   @@map("Programa_de_Entrenamiento")
 }
@@ -176,6 +185,7 @@ model Routine{
   flexibility          Decimal                @map("proporcion_fexibilidad")
   cardio               Decimal                @map("proporcion_cardio")
   exercisesNumber      Int                    @map("cantidad_ejercicios")
+  automaticGeneration  Boolean                @map("generada_automaticamente") @default(true)
   // Como una rutina puede ser creada por solo un entrenador la relación entrenador genera rutina
   // se traduce como idCreator en esta tabla
   idCreator            Int                    @map("id_creador")
@@ -184,11 +194,13 @@ model Routine{
 
   routineBelongProgram RoutineBelongProgram[]
   validateRoutine      ValidateRoutine?
+  validationHistory    RoutineValidationHistory[]
   adjustmentRequests   AdjustmentRequest[]
   includesExercises    IncludesExercise[]
   assignedRoutines     AssignedRoutine[]
   isModificationOld    IsModification[]       @relation("OriginalRoutine")
   isModificationNew    IsModification[]       @relation("ModifiedRoutine")
+  assignmentRequest    AssignmentRequest[]
 
   @@map("Rutina")
 }
@@ -208,6 +220,25 @@ model ValidateRoutine{
   @@map("Validar_Rutina")
 }
 
+// Historial completo de la validación de una rutina. Cada evento
+// (Pendiente, Aprobada o Rechazada) agrega una fila nueva; el estado vigente
+// de la rutina sigue viviendo en Validar_Rutina.
+model RoutineValidationHistory{
+  idValidation Int      @id @default(autoincrement()) @map("id_validacion")
+  idRoutine    Int      @map("id_rutina")
+  state        String   @map("estado")
+  date         DateTime @default(now()) @map("fecha") @db.Date
+  observations String   @default("") @map("observaciones")
+  idActor      Int      @map("id_actor")
+
+  routine      Routine  @relation(fields: [idRoutine], references: [idRoutine], onDelete: Cascade)
+  actor        User     @relation(fields: [idActor], references: [idUser])
+
+  @@index([idRoutine])
+  @@index([idActor])
+  @@map("Historial_Validacion_Rutina")
+}
+
 model Exercise{
   idExercise                   Int                           @id @default(autoincrement()) @map("id_ejercicio")
   description                  String                        @map("descripcion") @unique
@@ -220,6 +251,7 @@ model Exercise{
   classificationByType         ClassificationByType[]
   classificationByMuscleGroups ClassificationByMuscleGroup[] 
   includesExercises            IncludesExercise[]
+  sessionExercises             SessionExercise[]
   intensity Intensity                                        @default(MEDIA) @map("intensidad")
   
   @@map("Ejercicio")
@@ -337,17 +369,36 @@ model AssignedRoutine{
 }
 
 model Session{
-  idSession       Int             @map("id_sesion")
-  observations    String          @map("observaciones")
-  date            DateTime        @db.Date @map("fecha")
-  duration        DateTime        @db.Time() @map("duracion")
-  idRoutine       Int             @map("id_rutina")
-  idClient        Int             @map("id_cliente")
+  idSession             Int               @unique @default(autoincrement()) @map("id_sesion")
+  observations          String?           @map("observaciones")
+  date                  DateTime          @default(now()) @db.Date @map("fecha")
+  duration              DateTime          @db.Time() @map("duracion")
+  idRoutine             Int               @map("id_rutina")
+  idClient              Int               @map("id_cliente")
+  totalRoutineExercises Int               @default(0) @map("total_ejercicios_rutina")
+  completionRate        Decimal           @default(0) @db.Decimal(5, 2) @map("tasa_finalizacion")
 
-  assignedRoutine AssignedRoutine @relation(fields: [idClient,idRoutine], references: [idClient, idRoutine])
+  assignedRoutine  AssignedRoutine   @relation(fields: [idClient,idRoutine], references: [idClient, idRoutine])
+  sessionExercises SessionExercise[]
   
   @@id([idSession,idClient,idRoutine])
+  @@index([idClient, date])
+  @@index([idRoutine, date])
   @@map("Sesion")
+}
+
+model SessionExercise{
+  idSession  Int      @map("id_sesion")
+  idExercise Int      @map("id_ejercicio")
+  completed  Boolean  @default(false) @map("completado")
+  notes      String?  @map("notas")
+
+  session    Session  @relation(fields: [idSession], references: [idSession], onDelete: Cascade)
+  exercise   Exercise @relation(fields: [idExercise], references: [idExercise])
+
+  @@id([idSession, idExercise])
+  @@index([idExercise])
+  @@map("Sesion_Ejercicio")
 }
 
 // Flujo para solicitud de ajuste. Cuando se aprueba un ajuste, se crea una nueva rutina a partir de la 
@@ -363,4 +414,31 @@ model IsModification{
   new                  Routine @relation("ModifiedRoutine", fields: [modificatedRoutineId], references: [idRoutine])
   @@map("Es_Modificacion")
   @@id([originalRoutineId, modificatedRoutineId])
+}
+
+// Funcionalidad adicional: solicitud de inscripción(solo pendientes) y solicitud de inscripción (solo pendientes)
+model EnrollmentRequest{
+  idRequest         Int             @id @default(autoincrement())
+  clientId          Int             @map("id_cliente")
+  trainingProgramId Int             @map("id_programa_entrenamiento")
+  date              DateTime        @db.Date
+  type              AssignamentType
+  client            Client          @relation(fields: [clientId], references: [idClient])
+  trainingProgram   TrainingProgram @relation(fields: [trainingProgramId], references: [idProgram])
+  @@unique([clientId,trainingProgramId])
+  @@map("Peticion_Inscripcion")
+}
+// Como es la lista de pendientes esto tiene sentido ya que un mismo cliente no va a pedir que se le 
+// inscriba en un programa ya teniendo pendiente la solicitud
+
+model AssignmentRequest{
+  idRequest        Int             @id @default(autoincrement())
+  clientId         Int             @map("id_cliente")
+  routineId        Int             @map("id_rutina")
+  date             DateTime        @db.Date
+  type             AssignamentType
+  client           Client          @relation(fields: [clientId], references: [idClient])
+  routine          Routine         @relation(fields: [routineId], references: [idRoutine])
+  @@unique([clientId,routineId])
+  @@map("Peticion_Asignacion")
 }

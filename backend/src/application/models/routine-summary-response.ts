@@ -14,6 +14,7 @@ export interface IRoutineSummaryResponse {
     readonly programNames: string[];
     readonly assignedClientsCount: number;
     readonly creatorSpecialty: string;
+    readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidationResponse;
 }
 
@@ -30,6 +31,7 @@ export function toRoutineSummaryResponse(
         programNames: summary.programNames,
         assignedClientsCount: summary.assignedClientsCount,
         creatorSpecialty: summary.creatorSpecialty,
+        automaticGeneration: summary.automaticGeneration,
         validation: toRoutineValidationResponse(summary.validation),
     };
 }

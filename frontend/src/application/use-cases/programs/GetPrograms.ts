@@ -1,6 +1,6 @@
 import type { ProgramRepository } from '../../ports/ProgramRepository'
 
-/** Obtiene todos los programas de entrenamiento disponibles. */
+/** Obtiene todos los programas de entrenamiento con los permisos del entrenador. */
 export class GetPrograms {
   private readonly repository: ProgramRepository
 
@@ -8,7 +8,7 @@ export class GetPrograms {
     this.repository = repository
   }
 
-  execute() {
-    return this.repository.getAll()
+  execute(trainerId?: number) {
+    return this.repository.getAll(trainerId)
   }
 }

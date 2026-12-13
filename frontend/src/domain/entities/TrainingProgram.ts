@@ -1,10 +1,4 @@
-/** Permisos del usuario sobre un programa de entrenamiento. */
-export type ProgramPermissions = {
-  canGenerate: boolean
-  canValidate: boolean
-}
-
-/** Programa de entrenamiento tal como lo expone el backend. */
+/** Programa de entrenamiento tal como lo expone el backend, con los permisos del entrenador. */
 export type TrainingProgramSummary = {
   id: number
   name: string
@@ -13,20 +7,18 @@ export type TrainingProgramSummary = {
   description: string
   enrolledClientsCount: number
   routineCount: number
-  permissions: ProgramPermissions
+  /** Verdadero si el entrenador puede generar rutinas en el programa. */
+  canGenerate: boolean
+  /** Verdadero si el entrenador puede validar rutinas del programa. */
+  canValidate: boolean
 }
 
-/**
- * Indica si el usuario atiende un programa.
- *
- * Se considera que lo atiende si puede generar o validar rutinas en él; el
- * permiso de asignación no se expone por separado en el contrato actual.
- */
+/** Indica si el entrenador genera o valida rutinas en el programa. */
 export function attendsProgram(program: TrainingProgramSummary): boolean {
-  return program.permissions.canGenerate || program.permissions.canValidate
+  return program.canGenerate || program.canValidate
 }
 
-/** Suma las inscripciones de los programas que el usuario atiende. */
+/** Suma las inscripciones de los programas que el entrenador atiende. */
 export function totalAttendedEnrollments(programs: readonly TrainingProgramSummary[]): number {
   return programs
     .filter(attendsProgram)

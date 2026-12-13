@@ -2,18 +2,26 @@ import {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IRoutineEditState,
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
+    IRoutineValidationHistoryFilters,
+    IRoutineValidationHistoryPage,
     IRoutineWithAccess,
+    IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import {
     IRegisterRoutineValidationResult,
     IRoutineValidationResult,
 } from "../../domain/entities/routine-validation-result.js";
+import { IRoutineValidationHistoryEntry } from "../../domain/entities/routine-validation-history.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
-import { IRoutineSummary } from "../../domain/entities/routine-summary.js";
+import {
+    IRoutineSummary,
+    isRoutineValidationStatus,
+} from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
     IRoutineAccessFacts,
@@ -24,6 +32,7 @@ import {
     IRegisterRoutineValidationRecordResult,
     IRoutineBaseRecord,
     IRoutineDataSource,
+    IRoutineValidationHistoryRecord,
     IRoutineWithAccessRecord,
 } from "../data-sources/routine-data-source.js";
 
@@ -38,6 +47,7 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         parameters: record.parameters,
         name: record.name,
         assignedClientsCount: record.assignedClientsCount,
+        automaticGeneration: record.automaticGeneration,
         validation: record.validation,
     };
 }
@@ -80,7 +90,7 @@ export function toRoutineValidationResult(
         routine:
             record.routine === null
                 ? null
-                : {
+                : ({
                       id: record.routine.idRoutine,
                       name: record.routine.name,
                       validationDate: record.routine.validationDate,
@@ -90,7 +100,26 @@ export function toRoutineValidationResult(
                       },
                       approved: record.routine.approved,
                       observations: record.routine.observations,
-                  } satisfies IRoutineValidationResult,
+                  } satisfies IRoutineValidationResult),
+    };
+}
+
+function toRoutineValidationHistoryEntry(
+    record: IRoutineValidationHistoryRecord,
+): IRoutineValidationHistoryEntry {
+    if (!isRoutineValidationStatus(record.state)) {
+        throw new Error(
+            `Estado de validación desconocido "${record.state}" (rutina ${record.idRoutine}).`,
+        );
+    }
+    return {
+        id: record.idValidation,
+        routineId: record.idRoutine,
+        state: record.state,
+        date: record.date,
+        actorId: record.idActor,
+        actorName: record.actorName,
+        observations: record.observations,
     };
 }
 
@@ -163,18 +192,64 @@ export class RoutineGatewayImpl implements IRoutineGateway {
         );
         return toRoutineValidationResult(result);
     }
+    async findValidationHistory(
+        routineId: number,
+        filters: IRoutineValidationHistoryFilters,
+    ): Promise<IRoutineValidationHistoryPage> {
+        const page = await this.dataSource.findValidationHistory(
+            routineId,
+            filters,
+        );
+        return {
+            entries: page.entries.map(toRoutineValidationHistoryEntry),
+            total: page.total,
+        };
+    }
+    hasValidationAction(idRoutine: number, actorId: number): Promise<boolean> {
+        return this.dataSource.hasValidationAction(idRoutine, actorId);
+    }
+    markModifiedRoutineAsPending(
+        routineId: number,
+        idActor: number,
+    ): Promise<void> {
+        return this.dataSource.markModifiedRoutineAsPending(routineId, idActor);
+    }
     findProgramsForGeneration(
         trainerId: number,
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]> {
         return this.dataSource.findProgramsForGeneration(trainerId, programIds);
     }
-    async create(data: INewRoutineData): Promise<IRoutineSummary> {
-        const record = await this.dataSource.create(data);
+    async findByIdForEdit(
+        routineId: number,
+    ): Promise<IRoutineEditState | null> {
+        const record = await this.dataSource.findByIdForEdit(routineId);
+        if (record === null) return null;
+        return {
+            routine: toRoutineSummary(record),
+            programIds: record.programIds,
+            exerciseIds: record.exerciseIds,
+        };
+    }
+    async create(
+        data: INewRoutineData,
+        automatic: boolean = true,
+    ): Promise<IRoutineSummary> {
+        const record = await this.dataSource.create(data, automatic);
+        return toRoutineSummary(record);
+    }
+    async update(
+        routineId: number,
+        data: IUpdateRoutineData,
+    ): Promise<IRoutineSummary> {
+        const record = await this.dataSource.update(routineId, data);
         return toRoutineSummary(record);
     }
     deleteById(routineId: number): Promise<void> {
         return this.dataSource.deleteById(routineId);
+    }
+    listRoutineIds(): Promise<readonly number[]> {
+        return this.dataSource.findAllIds();
     }
     // El async y el await es necesario o lo que se devuelve es la promesa
 }

@@ -10,6 +10,7 @@ import { ListClientsInteractor } from "../application/use-cases/list-clients/lis
 import { ListTrainerProgramsInteractor } from "../application/use-cases/list-trainer-programs/list-trainer-programs-interactor.js";
 import { ListTrainersInteractor } from "../application/use-cases/list-trainers/list-trainers-interactor.js";
 import { PrismaClientDataSource } from "../infrastructure/database/prisma/prisma-client-data-source.js";
+import { PrismaEnrollmentRequestDataSource } from "../infrastructure/database/prisma/prisma-enrollment-request-data-source.js";
 import { PrismaProgramDataSource } from "../infrastructure/database/prisma/prisma-program-data-source.js";
 import { PrismaTrainerDataSource } from "../infrastructure/database/prisma/prisma-trainer-data-source.js";
 import { ChangeEnrollmentStateController } from "../interfaces/controllers/change-enrollment-state-controller.js";
@@ -18,6 +19,7 @@ import { ListClientsController } from "../interfaces/controllers/list-clients-co
 import { ListTrainerProgramsController } from "../interfaces/controllers/list-trainer-programs-controller.js";
 import { ListTrainersController } from "../interfaces/controllers/list-trainers-controller.js";
 import { ClientGatewayImpl } from "../interfaces/gateways/client-gateway-impl.js";
+import { EnrollmentRequestGatewayImpl } from "../interfaces/gateways/enrollment-request-gateway-impl.js";
 import { ProgramGatewayImpl } from "../interfaces/gateways/program-gateway-impl.js";
 import { TrainerGatewayImpl } from "../interfaces/gateways/trainer-gateway-impl.js";
 
@@ -30,6 +32,9 @@ export interface IPeopleModuleDependencies {
 export function createPeopleControllers({ prisma, sessions }: IPeopleModuleDependencies) {
     const trainers = new TrainerGatewayImpl(new PrismaTrainerDataSource(prisma));
     const clients = new ClientGatewayImpl(new PrismaClientDataSource(prisma));
+    const enrollmentRequests = new EnrollmentRequestGatewayImpl(
+        new PrismaEnrollmentRequestDataSource(prisma),
+    );
     const trainerPolicy = new TrainerAccessPolicy();
     const clientPolicy = new ClientAccessPolicy();
     // Para comprobar el acceso al programa cuando se filtra por programId
@@ -57,7 +62,11 @@ export function createPeopleControllers({ prisma, sessions }: IPeopleModuleDepen
         ),
         changeEnrollmentState: new ChangeEnrollmentStateController(
             sessions,
-            new ChangeEnrollmentStateInteractor(clients, clientPolicy),
+            new ChangeEnrollmentStateInteractor(
+                clients,
+                enrollmentRequests,
+                clientPolicy,
+            ),
         ),
     };
 }

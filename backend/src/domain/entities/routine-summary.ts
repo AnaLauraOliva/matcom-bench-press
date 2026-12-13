@@ -36,5 +36,8 @@ export interface IRoutineSummary {
     readonly programNames: string[];
     readonly assignedClientsCount: number;
     readonly creatorSpecialty: string;
+    // true si la rutina se creó con el generador automático, false si se
+    // creó manualmente (o se editó manualmente desde su creación).
+    readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidation;
 }

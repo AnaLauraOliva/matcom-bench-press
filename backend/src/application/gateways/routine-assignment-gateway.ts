@@ -7,7 +7,10 @@ export type ChangeAssignmentStateResult = "updated" | "not-found";
 
 export interface IRoutineAssignmentGateway {
     exists(routineId: number, clientId: number): Promise<boolean>;
-    assign(routineId: number, clientId: number): Promise<AssignRoutineResult>;
+    assign(
+        routineId: number,
+        clientId: number,
+    ): Promise<AssignRoutineResult>;
     findOne(
         routineId: number,
         clientId: number,
