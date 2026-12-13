@@ -144,7 +144,7 @@ Resumen:
 - `DELETE /api/request/training_program/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER del programa) o cancela (cliente dueño) una solicitud.
 - `POST /api/programs/:id/clients` inscribe al cliente y elimina la solicitud si existe, todo en una transacción. La solicitud pendiente es opcional.
 - Un `ADMIN` puede seguir cambiando el estado de una inscripción directamente con `PATCH`, sin solicitud previa; `Completado` solo se alcanza por esta vía o indicándolo al aceptar.
-- Al desactivar un programa se eliminan sus solicitudes pendientes de inscripción; al desactivar o eliminar un cliente se eliminan las suyas.
+- Al desactivar un programa se eliminan sus solicitudes pendientes de inscripción y se desasignan (estado `Inactivo`) las rutinas asignadas que solo compartían ese programa activo con el cliente; al desactivar o eliminar un cliente se eliminan las suyas.
 
 ## Solicitudes de asignación de rutinas
 

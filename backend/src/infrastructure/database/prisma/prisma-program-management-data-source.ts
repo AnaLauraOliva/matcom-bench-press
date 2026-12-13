@@ -64,7 +64,7 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
         return this.prisma.$transaction(async (tx) => {
             const exists = await tx.trainingProgram.findUnique({
                 where: { idProgram },
-                select: { idProgram: true },
+                select: { idProgram: true, active: true },
             });
             if (!exists) return false;
 
@@ -83,6 +83,59 @@ export class PrismaProgramManagementDataSource implements IProgramManagementData
                 await tx.enrollmentRequest.deleteMany({
                     where: { trainingProgramId: idProgram },
                 });
+            }
+
+            // Al desactivar un programa, las rutinas asignadas que solo
+            // compartían ese programa activo con el cliente se quedan sin
+            // ningún programa activo compartido: se desasignan (estado
+            // Inactivo), igual que exige la regla de asignación. Solo se hace
+            // en la transición activo → inactivo, no si ya estaba inactivo.
+            if (changes.active === false && exists.active) {
+                const assignmentsToDeactivate = await tx.assignedRoutine.findMany({
+                    where: {
+                        state: "Activo",
+                        client: {
+                            programEnrollments: {
+                                some: { idProgram, state: "Activo" },
+                            },
+                        },
+                        routine: {
+                            routineBelongProgram: { some: { idProgram } },
+                        },
+                    },
+                    select: { idClient: true, idRoutine: true },
+                });
+
+                for (const assignment of assignmentsToDeactivate) {
+                    // ¿Queda otro programa activo del que la rutina forme
+                    // parte y en el que el cliente siga inscrito como Activo?
+                    const otherActiveShared = await tx.routineBelongProgram.count({
+                        where: {
+                            idRoutine: assignment.idRoutine,
+                            idProgram: { not: idProgram },
+                            trainingProgram: {
+                                active: true,
+                                programEnrollments: {
+                                    some: {
+                                        idClient: assignment.idClient,
+                                        state: "Activo",
+                                    },
+                                },
+                            },
+                        },
+                    });
+                    if (otherActiveShared === 0) {
+                        await tx.assignedRoutine.update({
+                            where: {
+                                idClient_idRoutine: {
+                                    idClient: assignment.idClient,
+                                    idRoutine: assignment.idRoutine,
+                                },
+                            },
+                            data: { state: "Inactivo" },
+                        });
+                    }
+                }
             }
 
             if (changes.muscleGroupIds !== undefined) {

@@ -108,7 +108,9 @@ describe("Reporte de progreso (GET /api/report/progress)", () => {
             );
             assert.equal(own.status, 200);
             assert.deepEqual(own.body.client, { id: 9, name: "Light Yagami" });
-            assert.ok(own.body.summary.sessions >= 4);
+            // El seed registra 3 sesiones para Light. La prueba no debe depender
+            // de sesiones que otras suites dejen en la base de datos.
+            assert.ok(own.body.summary.sessions >= 3);
             assert.equal(
                 own.body.byRoutine.reduce(
                     (total: number, point: any) => total + point.sessions,

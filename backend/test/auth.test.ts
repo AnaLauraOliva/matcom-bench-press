@@ -6,7 +6,9 @@
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
+import "dotenv/config";
+import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import {
     assertError,
     login,
@@ -18,6 +20,8 @@ import {
 } from "./support/api.js";
 
 const sessions: Record<string, string> = {};
+const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
+const createdUserIds: number[] = [];
 
 function clientBody(email: string, phone: string) {
     return {
@@ -46,6 +50,36 @@ describe("API de autenticación", () => {
             SEED_USERS.trainer7.email,
             SEED_USERS.trainer7.password,
         );
+    });
+
+    after(async () => {
+        try {
+            if (createdUserIds.length > 0) {
+                const ids = { in: createdUserIds };
+
+                // Eliminar primero las especializaciones que tienen FK hacia User.
+                // HeadTrainer depende de Trainer, por eso se elimina antes.
+                await prisma.headTrainer.deleteMany({
+                    where: { idHeadTrainer: ids },
+                });
+                await prisma.client.deleteMany({
+                    where: { idClient: ids },
+                });
+                await prisma.admin.deleteMany({
+                    where: { idAdmin: ids },
+                });
+                await prisma.trainer.deleteMany({
+                    where: { idTrainer: ids },
+                });
+
+                // Finalmente se eliminan los usuarios registrados por esta suite.
+                await prisma.user.deleteMany({
+                    where: { idUser: ids },
+                });
+            }
+        } finally {
+            await prisma.$disconnect();
+        }
     });
 
     describe("POST /api/auth/login", () => {
@@ -163,6 +197,7 @@ describe("API de autenticación", () => {
             assert.equal(response.body.user.email, email);
             assert.equal(typeof response.body.user.idUser, "number");
             assert.ok(response.body.user.idUser > 0);
+            createdUserIds.push(response.body.user.idUser);
             assert.equal(response.body.user.password, undefined);
         });
 
@@ -201,6 +236,7 @@ describe("API de autenticación", () => {
 
             assert.equal(response.status, 201, JSON.stringify(response.body));
             assert.equal(response.body.user.role, "CLIENT");
+            createdUserIds.push(response.body.user.idUser);
         });
 
         test("un trainer no puede registrar otro trainer", async () => {
@@ -233,6 +269,7 @@ describe("API de autenticación", () => {
 
             assert.equal(response.status, 201, JSON.stringify(response.body));
             assert.equal(response.body.user.role, "TRAINER");
+            createdUserIds.push(response.body.user.idUser);
         });
 
         test("rechaza un email ya registrado", async () => {

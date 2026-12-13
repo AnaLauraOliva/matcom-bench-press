@@ -55,7 +55,7 @@ La tabla ya existía en las migraciones de solicitudes; este flujo no requiere u
 | `CLIENT` | Solo para sí mismo | Solo sus solicitudes | ❌ | Solo las suyas |
 | `TRAINER` | ❌ | Rutinas cuyos programas compartidos atiende por completo | Solo con solicitud pendiente y permiso en todos los programas compartidos | Solo las que puede atender por completo |
 | `HEAD_TRAINER` | ❌ | Rutinas cuyos programas compartidos atiende por completo | Solo con solicitud pendiente y permiso en todos los programas compartidos | Solo las que puede atender por completo |
-| `ADMIN` | ❌ | Todas | ✅ (también puede asignar directamente) | Cualquiera |
+| `ADMIN` | ❌ | Todas | ✅ (también puede asignar directamente si hay un programa activo compartido) | Cualquiera |
 
 Un entrenador o jefe de sala **atiende** un programa si tiene permiso de **generación** o de **validación** de rutinas sobre ese programa.
 
@@ -63,8 +63,8 @@ Un entrenador o jefe de sala **atiende** un programa si tiene permiso de **gener
 
 Los programas compartidos por un cliente y una rutina son la intersección de:
 
-- los programas en los que el cliente tiene una fila en `Inscripcion_Programa`;
-- los programas a los que pertenece la rutina en `Rutina_Pertenece_Programa`.
+- los programas en los que el cliente tiene una inscripción en estado `Activo` en `Inscripcion_Programa`;
+- los programas a los que pertenece la rutina en `Rutina_Pertenece_Programa`, siempre que el programa esté activo.
 
 Para que un cliente pueda **crear** la solicitud, esa intersección debe tener al menos un programa. Para que un `TRAINER` o `HEAD_TRAINER` pueda **aceptar o rechazar** la solicitud, debe atender **todos** los programas de la intersección, no solo uno.
 
@@ -106,7 +106,7 @@ Reglas:
 - El cliente debe estar activo.
 - La rutina debe existir y estar **aprobada**.
 - El cliente no puede tener ya esa rutina asignada, en cualquier estado.
-- La rutina debe pertenecer al menos a uno de los programas en los que está inscrito el cliente.
+- La rutina debe pertenecer al menos a uno de los programas activos en los que el cliente tiene una inscripción `Activo`.
 - No puede existir otra solicitud pendiente para el mismo par cliente-rutina.
 - La fecha se registra automáticamente con el día actual.
 - La solicitud se crea siempre con tipo `ASIGNAR`.
@@ -124,7 +124,7 @@ Errores:
 | `404` | `ROUTINE_NOT_FOUND` | La rutina no existe. |
 | `409` | `ROUTINE_NOT_APPROVED` | La rutina está pendiente o fue rechazada. |
 | `409` | `ROUTINE_ALREADY_ASSIGNED` | El cliente ya tiene esa rutina asignada. |
-| `409` | `ROUTINE_NOT_SHARED_WITH_CLIENT` | La rutina no pertenece a ningún programa del cliente. |
+| `409` | `ROUTINE_NOT_SHARED_WITH_CLIENT` | La rutina no comparte ningún programa activo con una inscripción `Activo` del cliente. |
 | `409` | `ROUTINE_ASSIGNMENT_REQUEST_ALREADY_EXISTS` | Ya hay una solicitud pendiente para el par cliente-rutina. |
 
 ### 4.2 Listar solicitudes pendientes
@@ -207,7 +207,7 @@ Reglas para `TRAINER` y `HEAD_TRAINER`:
 
 Reglas para `ADMIN`:
 
-- Puede asignar directamente sin solicitud previa.
+- Puede asignar directamente sin solicitud previa, pero la rutina debe compartir al menos un programa activo con una inscripción `Activo` del cliente.
 - Si existe una solicitud pendiente para el par cliente-rutina, también se consume al asignar.
 
 En todos los casos, si la asignación se crea, la solicitud pendiente se elimina en la misma transacción cuando existe.
@@ -225,19 +225,20 @@ Errores del endpoint de aceptación:
 | `409` | `ROUTINE_NOT_APPROVED` | La rutina no está aprobada. |
 | `409` | `CLIENT_INACTIVE` | El cliente no tiene la cuenta activa. |
 | `409` | `ROUTINE_ALREADY_ASSIGNED` | El cliente ya tiene esa rutina asignada. |
-| `409` | `ROUTINE_NOT_SHARED_WITH_CLIENT` | La rutina no pertenece a ningún programa del cliente. |
+| `409` | `ROUTINE_NOT_SHARED_WITH_CLIENT` | La rutina no comparte ningún programa activo con una inscripción `Activo` del cliente. |
 
 ## 5. Reglas de negocio consolidadas
 
 1. Solo un `CLIENT` inicia solicitudes, y solo para sí mismo.
 2. La rutina solicitada debe estar aprobada.
-3. El cliente debe estar inscrito en al menos uno de los programas de la rutina.
+3. El cliente debe tener una inscripción `Activo` en al menos uno de los programas activos de la rutina.
 4. El par cliente-rutina admite una sola solicitud pendiente.
 5. Un `TRAINER` o `HEAD_TRAINER` puede aceptar una solicitud o asignar directamente, pero solo si atiende todos los programas compartidos.
-6. El `ADMIN` puede asignar directamente y también aceptar solicitudes.
+6. El `ADMIN` puede asignar directamente y también aceptar solicitudes, siempre que exista un programa activo compartido con una inscripción `Activo` del cliente.
 7. Aceptar consume la solicitud si existe, de forma transaccional junto con la asignación.
 8. Rechazar y cancelar eliminan la fila; no se guarda histórico de solicitudes resueltas.
 9. Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación. Al desactivar o eliminar un cliente se eliminan todas sus solicitudes pendientes de asignación.
+10. Al desactivar un programa se desasignan (estado `Inactivo`) las rutinas asignadas que solo compartían ese programa activo con el cliente: dejan de cumplir la regla de programa activo compartido. Si la rutina comparte otro programa activo con una inscripción `Activo` del cliente, la asignación se conserva.
 
 ## 6. Ubicación en el código
 
@@ -275,7 +276,7 @@ Cubren:
 - aceptación por entrenador con solicitud pendiente;
 - rechazo de la aceptación sin solicitud;
 - rechazo de la aceptación sin permiso en todos los programas compartidos;
-- asignación directa del `ADMIN` sin solicitud.
+- asignación directa del `ADMIN` si hay un programa activo compartido y rechazo si no lo hay.
 
 Comandos de verificación del backend:
 

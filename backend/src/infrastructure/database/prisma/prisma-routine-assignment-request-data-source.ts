@@ -172,8 +172,12 @@ export class PrismaRoutineAssignmentRequestDataSource
             where: {
                 idRoutine,
                 trainingProgram: {
+                    // El programa debe seguir activo y el cliente conservar
+                    // una inscripción Activa. Una baja o un programa pausado
+                    // no permiten asignar la rutina.
+                    active: true,
                     programEnrollments: {
-                        some: { idClient },
+                        some: { idClient, state: "Activo" },
                     },
                 },
             },
