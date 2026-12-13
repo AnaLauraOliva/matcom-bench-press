@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { CancelAdjustmentRequest } from '../../application/use-cases/client/CancelAdjustmentRequest'
-import { GetAdjustmentRequests } from '../../application/use-cases/client/GetAdjustmentRequests'
-import { GetClientProgressReport } from '../../application/use-cases/client/GetClientProgressReport'
-import { GetClientRoutines } from '../../application/use-cases/client/GetClientRoutines'
-import { GetClientSessions } from '../../application/use-cases/client/GetClientSessions'
-import { GetEligibleTrainers } from '../../application/use-cases/client/GetEligibleTrainers'
-import { LogWorkoutSession } from '../../application/use-cases/client/LogWorkoutSession'
-import { RequestRoutineAdjustment } from '../../application/use-cases/client/RequestRoutineAdjustment'
+import { CancelAdjustmentRequest } from '../../application/use-cases/clients/CancelAdjustmentRequest'
+import { GetAdjustmentRequests } from '../../application/use-cases/clients/GetAdjustmentRequests'
+import { GetClientProgressReport } from '../../application/use-cases/clients/GetClientProgressReport'
+import { GetClientRoutines } from '../../application/use-cases/clients/GetClientRoutines'
+import { GetClientSessions } from '../../application/use-cases/clients/GetClientSessions'
+import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
+import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
+import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
 import type {
   ClientProgressReport,
   ClientRoutine,

@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import type { ClientRepository } from '../../application/ports/ClientRepository'
-import { DeactivateAccount } from '../../application/use-cases/client/DeactivateAccount'
-import { GetClientProfile } from '../../application/use-cases/client/GetClientProfile'
-import { UpdateClientProfile } from '../../application/use-cases/client/UpdateClientProfile'
+import { DeactivateAccount } from '../../application/use-cases/clients/DeactivateAccount'
+import { GetClientProfile } from '../../application/use-cases/clients/GetClientProfile'
+import { UpdateClientProfile } from '../../application/use-cases/clients/UpdateClientProfile'
 import { GetLocations } from '../../application/use-cases/location/GetLocations'
 import type {
   ClientProfile,
