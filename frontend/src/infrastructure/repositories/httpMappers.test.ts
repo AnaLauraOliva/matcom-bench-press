@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { MuscleGroup } from '../../domain/entities/Exercise'
 import {
+  mapAdjustmentRequest,
   mapExercise,
   mapMuscleGroup,
   mapProgram,
   mapRoutine,
   mapRoutineStructure,
+  type ApiAdjustmentRequest,
   type ApiExercise,
   type ApiProgram,
   type ApiRoutineDetail,
@@ -85,7 +87,10 @@ describe('mapeo del contrato de rutinas', () => {
     creatorName: 'Satoru Gojo',
     programNames: ['Hipertrofia inicial'],
     assignedClientsCount: 2,
-    validation: { status: 'Aprobada' },
+    validation: {
+      status: 'Rechazada',
+      observations: 'Ajustar el descanso entre series.',
+    },
     blocks: [
       {
         type: 'Circuito',
@@ -130,7 +135,8 @@ describe('mapeo del contrato de rutinas', () => {
       creatorName: 'Satoru Gojo',
       programNames: ['Hipertrofia inicial'],
       assignedClientsCount: 2,
-      validationStatus: 'Aprobada',
+      validationStatus: 'Rechazada',
+      validationObservations: 'Ajustar el descanso entre series.',
     })
   })
 
@@ -175,5 +181,31 @@ describe('mapeo del contrato de rutinas', () => {
     expect(
       mapRoutineStructure({ ...apiRoutine, blocks: null, hasStructure: false }),
     ).toEqual({ blocks: [], hasStructure: false })
+  })
+})
+
+describe('mapeo del contrato de solicitudes de ajuste', () => {
+  it('mapea los campos que muestra el panel del entrenador', () => {
+    const apiRequest: ApiAdjustmentRequest = {
+      id: 2,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      reason: 'Siento demasiada carga en el último circuito',
+      state: 'En revisión',
+      date: '2026-12-11T00:00:00.000Z',
+    }
+
+    expect(mapAdjustmentRequest(apiRequest)).toEqual({
+      id: 2,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      reason: 'Siento demasiada carga en el último circuito',
+      state: 'En revisión',
+      date: '2026-12-11T00:00:00.000Z',
+    })
   })
 })

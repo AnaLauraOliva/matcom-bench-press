@@ -4,6 +4,7 @@ import {
   approvedRoutinesForProgram,
   formatDuration,
   pendingRoutinesToValidate,
+  rejectedRoutinesToCorrect,
   routineMatchesSearch,
   totalAssignedClients,
   type RoutineSummary,
@@ -75,8 +76,7 @@ describe('rutinas', () => {
     expect(approvedRoutinesForProgram(routines, 'Hipertrofia inicial')).toEqual([routines[0]])
   })
 
-  it('deja pendientes solo las rutinas de programas que puede validar por completo', () => {
-    const programs: TrainingProgramSummary[] = [
+  it('deja pendientes solo las rutinas de programas que puede validar por completo', () => {    const programs: TrainingProgramSummary[] = [
       program({ id: 1, name: 'Hipertrofia inicial', canValidate: true }),
       program({ id: 2, name: 'Resistencia general', canValidate: false }),
     ]
@@ -89,6 +89,17 @@ describe('rutinas', () => {
     ]
 
     expect(pendingRoutinesToValidate(routines, programs).map((item) => item.id)).toEqual([1])
+  })
+
+  it('devuelve solo las rutinas rechazadas del creador indicado', () => {
+    const routines = [
+      routine({ id: 1, idCreator: 6, validationStatus: 'Rechazada' }),
+      routine({ id: 2, idCreator: 6, validationStatus: 'Aprobada' }),
+      routine({ id: 3, idCreator: 7, validationStatus: 'Rechazada' }),
+    ]
+
+    expect(rejectedRoutinesToCorrect(routines, 6).map((item) => item.id)).toEqual([1])
+    expect(rejectedRoutinesToCorrect(routines, 9)).toEqual([])
   })
 
   it('formatea la duración en minutos y segundos omitiendo los ceros', () => {

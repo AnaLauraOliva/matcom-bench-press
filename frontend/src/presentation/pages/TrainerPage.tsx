@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react'
 
 import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrainerDashboard'
 import { GetTrainerClientSummary } from '../../application/use-cases/trainer/GetTrainerClientSummary'
+import { GetOpenAdjustmentRequests } from '../../application/use-cases/adjustments/GetOpenAdjustmentRequests'
 import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
 import { GetClientEnrollments } from '../../application/use-cases/clients/GetClientEnrollments'
 import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
@@ -16,6 +17,7 @@ import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
 import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRoutine'
 import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
+import { createAdjustmentRequestRepository } from '../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
 import { createRoutineAssignmentRepository } from '../../infrastructure/repositories/routineAssignmentRepositoryFactory'
@@ -29,9 +31,11 @@ import type {
   RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
 import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
+import type { RoutineAdjustmentRequest } from '../../domain/entities/RoutineAdjustmentRequest'
 import { attendsProgram, type TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import {
   pendingRoutinesToValidate,
+  rejectedRoutinesToCorrect,
   type RoutineSummary,
   type RoutineValidationInput,
 } from '../../domain/entities/Routine'
@@ -47,6 +51,7 @@ import ExercisesSection from '../components/trainer/ExercisesSection'
 import GenerateSection from '../components/trainer/GenerateSection'
 import RoutinesSection from '../components/trainer/RoutinesSection'
 import ClientsSection from '../components/trainer/ClientsSection'
+import CorrectionsSection from '../components/trainer/CorrectionsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
@@ -74,6 +79,9 @@ const rejectRoutineAssignmentRequest = new RejectRoutineAssignmentRequest(
   routineAssignmentRepository,
 )
 const assignRoutine = new AssignRoutine(routineAssignmentRepository)
+const getOpenAdjustmentRequests = new GetOpenAdjustmentRequests(
+  createAdjustmentRequestRepository(),
+)
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -95,8 +103,13 @@ function TrainerPage() {
   const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
   const [routineRequests, setRoutineRequests] = useState<RoutineAssignmentRequest[]>([])
+  const [adjustmentRequests, setAdjustmentRequests] = useState<RoutineAdjustmentRequest[]>([])
 
   const pendingRoutines = pendingRoutinesToValidate(routines, programs)
+
+  const pendingCorrections =
+    adjustmentRequests.length +
+    rejectedRoutinesToCorrect(routines, session?.user.idUser ?? 0).length
 
   const generablePrograms = programs.filter((program) => program.canGenerate)
 
@@ -119,8 +132,9 @@ function TrainerPage() {
       getPendingClientAssignments.execute(),
       getClientEnrollments.execute(),
       getRoutineAssignmentRequests.execute(),
+      getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
     ])
-      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList, requestList]) => {
+      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList, requestList, adjustmentRequestList]) => {
         const clientSummary = await getTrainerClientSummary.execute(
           session?.user.idUser ?? 0,
           programList.filter(attendsProgram),
@@ -137,6 +151,7 @@ function TrainerPage() {
         setPendingAssignments(assignmentList)
         setEnrollments(enrollmentList)
         setRoutineRequests(requestList)
+        setAdjustmentRequests(adjustmentRequestList)
         setExerciseLoading(false)
       })
       .catch(() => {
@@ -171,6 +186,10 @@ function TrainerPage() {
     routines: {
       title: 'Rutinas',
       description: 'Consulta las rutinas creadas para tus programas de entrenamiento.',
+    },
+    corrections: {
+      title: 'Correcciones',
+      description: 'Atiende las rutinas rechazadas por un jefe de sala y las solicitudes de ajuste de tus clientes.',
     },
     clients: {
       title: 'Clientes',
@@ -334,6 +353,7 @@ function TrainerPage() {
           onCloseMenu={() => setMobileMenuOpen(false)}
           isHeadTrainer={isHeadTrainer}
           pendingReviews={pendingRoutines.length}
+          pendingCorrections={pendingCorrections}
           session={session}
           logout={logout}
         />
@@ -341,7 +361,7 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {(section == "reports" || section == "clients") && <WorkInProgressNotice />}
+            {(section == "reports" || section == "clients" || section === 'corrections') && <WorkInProgressNotice />}
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -423,6 +443,16 @@ function TrainerPage() {
                     requests={routineRequests}
                     onAssign={assignRoutineToClient}
                     onReject={rejectRoutineRequest}
+                  />
+                )}
+
+                {section === 'corrections' && (
+                  <CorrectionsSection
+                    routines={routines}
+                    creatorId={session?.user.idUser ?? 0}
+                    requests={adjustmentRequests}
+                    enrollments={enrollments}
+                    programs={programs}
                   />
                 )}
 

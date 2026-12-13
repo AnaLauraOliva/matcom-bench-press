@@ -44,6 +44,7 @@ const ROUTINES: RoutineSummary[] = [
     programNames: ['Resistencia general'],
     assignedClientsCount: 0,
     validationStatus: 'Rechazada',
+    validationObservations: 'Incluir más ejercicios de movilidad de cadera antes de volver a presentarla.',
   },
   {
     id: 4,

@@ -1,6 +1,10 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
 import type { RoutineAssignmentRequestType } from '../../domain/entities/ClientAssignment'
 import type {
+  AdjustmentRequestState,
+  RoutineAdjustmentRequest,
+} from '../../domain/entities/RoutineAdjustmentRequest'
+import type {
   RoutineBlockType,
   RoutineIntensity,
   RoutineStructure,
@@ -120,6 +124,7 @@ export type ApiRoutineSummary = {
   assignedClientsCount: number
   validation: {
     status: RoutineValidationStatus
+    observations?: string | null
   }
 }
 
@@ -177,6 +182,43 @@ export type ApiRoutineAssignmentRequests = {
   requests: ApiRoutineAssignmentRequest[]
 }
 
+/** Solicitud de ajuste de rutina devuelta por GET /adjustment-requests. */
+export type ApiAdjustmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  reason: string | null
+  state: AdjustmentRequestState
+  date: string
+}
+
+/** Página de solicitudes de ajuste devuelta por GET /adjustment-requests. */
+export type ApiAdjustmentRequestPage = {
+  items: ApiAdjustmentRequest[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+/** Convierte una solicitud de ajuste del API a la entidad del dominio. */
+export function mapAdjustmentRequest(
+  request: ApiAdjustmentRequest,
+): RoutineAdjustmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    routineId: request.routineId,
+    routineName: request.routineName,
+    reason: request.reason,
+    state: request.state,
+    date: request.date,
+  }
+}
+
 /** Ejercicio de un bloque estructural del API de backend. */
 export type ApiStructureExercise = {
   exerciseId: number
@@ -217,6 +259,7 @@ export function mapRoutine(routine: ApiRoutineSummary): RoutineSummary {
     programNames: routine.programNames,
     assignedClientsCount: routine.assignedClientsCount,
     validationStatus: routine.validation.status,
+    validationObservations: routine.validation.observations,
   }
 }
 

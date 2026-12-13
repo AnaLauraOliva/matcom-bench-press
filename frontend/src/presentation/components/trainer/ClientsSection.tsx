@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 
 import type { AssignRoutineInput } from '../../../application/ports/RoutineAssignmentRepository'
 import type {
@@ -9,6 +9,7 @@ import type {
 import type { RoutineSummary } from '../../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
 
+import SectionTabs from '../common/SectionTabs'
 import EnrolledClientsSection from './EnrolledClientsSection'
 import PendingClientsSection from './PendingClientsSection'
 import RoutineRequestsSection from './RoutineRequestsSection'
@@ -43,54 +44,16 @@ function ClientsSection({
   onReject: (requestId: number) => Promise<void>
 }) {
   const [activeTab, setActiveTab] = useState<ClientListTab>('enrolled')
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-
-  const selectTab = (index: number) => {
-    setActiveTab(TABS[index].id)
-    tabRefs.current[index]?.focus()
-  }
-
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const lastIndex = TABS.length - 1
-    let nextIndex: number | null = null
-
-    if (event.key === 'ArrowRight') nextIndex = index === lastIndex ? 0 : index + 1
-    if (event.key === 'ArrowLeft') nextIndex = index === 0 ? lastIndex : index - 1
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = lastIndex
-
-    if (nextIndex !== null) {
-      event.preventDefault()
-      selectTab(nextIndex)
-    }
-  }
 
   return (
     <div className="space-y-6">
-      <div
-        role="tablist"
-        aria-label="Listas de clientes"
-        className="scroll-area flex gap-1 overflow-x-auto border-b border-[#e3ecea]"
-      >
-        {TABS.map((tab, index) => (
-          <button
-            key={tab.id}
-            ref={(element) => {
-              tabRefs.current[index] = element
-            }}
-            type="button"
-            role="tab"
-            id={`clients-tab-${tab.id}`}
-            aria-selected={activeTab === tab.id}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
-            onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className="relative flex-none whitespace-nowrap px-4 py-3 text-sm font-semibold text-[#718783] transition after:absolute after:inset-x-0 after:bottom-0 after:h-0.75 after:rounded-t-full after:bg-transparent after:content-[''] hover:text-[#004c4c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00a699] aria-selected:text-[#004c4c] aria-selected:after:bg-[#00a699]"
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        tabs={TABS}
+        activeId={activeTab}
+        ariaLabel="Listas de clientes"
+        idPrefix="clients"
+        onChange={setActiveTab}
+      />
 
       <div
         role="tabpanel"

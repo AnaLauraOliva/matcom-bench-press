@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createAuthRepository } from './authRepositoryFactory'
+import { createAdjustmentRequestRepository } from './adjustmentRequestRepositoryFactory'
 import { createLocationRepository } from './locationRepositoryFactory'
 import { createExerciseRepository } from './exerciseRepositoryFactory'
 import { createGenerateRoutinePort } from './generateRoutineFactory'
@@ -11,7 +12,9 @@ import { createRoutineValidationRepository } from './routineValidationRepository
 import { createTrainerClientSummaryRepository } from './trainerClientSummaryRepositoryFactory'
 
 import { HttpAuthRepository } from './HttpAuthRepository'
+import { HttpAdjustmentRequestRepository } from './HttpAdjustmentRequestRepository'
 import { MockAuthRepository } from './MockAuthRepository'
+import { MockAdjustmentRequestRepository } from './MockAdjustmentRequestRepository'
 import { HttpLocationRepository } from './HttpLocationRepository'
 import { MockLocationRepository } from './MockLocationRepository'
 import { HttpExerciseRepository } from './HttpExerciseRepository'
@@ -84,6 +87,12 @@ describe.each([
     createTrainerClientSummaryRepository,
     MockTrainerClientSummaryRepository,
     HttpTrainerClientSummaryRepository,
+  ],
+  [
+    'adjustment requests',
+    createAdjustmentRequestRepository,
+    MockAdjustmentRequestRepository,
+    HttpAdjustmentRequestRepository,
   ],
 ] as const)(
   'factory de %s',
