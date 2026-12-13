@@ -175,8 +175,7 @@ describe('HttpRoutineAssignmentRepository', () => {
         programName: 'Fuerza avanzada',
         enrollmentDate: '2026-09-01T00:00:00.000Z',
         state: 'Activo',
-        routineIds: [],
-        awaitingNewRoutine: true,
+        routines: [],
       },
       {
         clientId: 16,
@@ -186,8 +185,7 @@ describe('HttpRoutineAssignmentRepository', () => {
         programName: 'Fuerza avanzada',
         enrollmentDate: '2026-09-05T00:00:00.000Z',
         state: 'Activo',
-        routineIds: [4],
-        awaitingNewRoutine: false,
+        routines: [{ id: 4, idCreator: 13, assignmentState: 'Activo' }],
       },
       {
         clientId: 19,
@@ -197,8 +195,7 @@ describe('HttpRoutineAssignmentRepository', () => {
         programName: 'Fuerza avanzada',
         enrollmentDate: '2026-08-20T00:00:00.000Z',
         state: 'Completado',
-        routineIds: [9],
-        awaitingNewRoutine: false,
+        routines: [{ id: 9, idCreator: 13, assignmentState: 'Completado' }],
       },
     ])
     expect(get).toHaveBeenCalledWith('/clients', {
@@ -207,23 +204,6 @@ describe('HttpRoutineAssignmentRepository', () => {
     expect(get).not.toHaveBeenCalledWith('/clients', {
       params: { programId: 1, page: 1, limit: 100 },
     })
-  })
-
-  it('considera en espera solo las inscripciones activas sin rutina del programa', async () => {
-    mockBackend()
-
-    const pending = await new HttpRoutineAssignmentRepository().getPending()
-
-    expect(pending).toEqual([
-      {
-        clientId: 15,
-        clientName: 'Carlos Rivas',
-        locationName: 'Sede Norte',
-        programId: 4,
-        programName: 'Fuerza avanzada',
-        enrollmentDate: '2026-09-01T00:00:00.000Z',
-      },
-    ])
   })
 
   it('asigna la rutina al cliente con POST /routines/:id/assignments', async () => {

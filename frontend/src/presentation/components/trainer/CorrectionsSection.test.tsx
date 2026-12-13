@@ -51,8 +51,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-09-20T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [7],
-    awaitingNewRoutine: false,
+    routines: [{ id: 7, idCreator: CREATOR_ID, assignmentState: 'Activo' }],
   },
 ]
 

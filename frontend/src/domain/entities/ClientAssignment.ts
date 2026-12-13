@@ -22,12 +22,19 @@ export type PendingClientAssignment = {
   enrollmentDate: string
 }
 
+/** Rutina asignada a un cliente en una inscripción. */
+export type AssignedRoutine = {
+  id: number
+  idCreator: number
+  assignmentState: string
+}
+
 /**
  * Inscripción de un cliente en un programa.
  *
- * La rutina se guarda como identificador: el nombre se resuelve con el listado
- * de rutinas para no duplicar datos. `routineIds` está vacío mientras la pareja
- * no tenga rutinas asignadas.
+ * Las rutinas se guardan sin nombre: se resuelve con el listado de rutinas para
+ * no duplicar datos. `routines` solo incluye las rutinas del programa inscrito
+ * y está vacío mientras la pareja no tenga ninguna asignada.
  */
 export type ClientProgramEnrollment = {
   clientId: number
@@ -38,12 +45,30 @@ export type ClientProgramEnrollment = {
   enrollmentDate: string
   /** Estado libre de la inscripción tal como lo almacena el backend. */
   state: string
-  routineIds: number[]
-  /**
-   * Indica que la pareja espera una nueva rutina, aunque ya tenga alguna.
-   * Al asignarla, vuelve a `false`.
-   */
-  awaitingNewRoutine: boolean
+  routines: AssignedRoutine[]
+}
+
+/**
+ * Devuelve las inscripciones activas que aún no tienen rutina en su programa.
+ *
+ * Es la lista de espera que el entrenador debe atender. Se deriva de las
+ * inscripciones ya cargadas para no pedirlas otra vez al backend.
+ */
+export function pendingClientAssignments(
+  enrollments: readonly ClientProgramEnrollment[],
+): PendingClientAssignment[] {
+  return enrollments
+    .filter(
+      (enrollment) => enrollment.state === 'Activo' && enrollment.routines.length === 0,
+    )
+    .map(({ clientId, clientName, locationName, programId, programName, enrollmentDate }) => ({
+      clientId,
+      clientName,
+      locationName,
+      programId,
+      programName,
+      enrollmentDate,
+    }))
 }
 
 /**

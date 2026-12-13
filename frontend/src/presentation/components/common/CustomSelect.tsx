@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
 
@@ -35,6 +35,9 @@ function CustomSelect({
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+
+  // Prefijo único para que los ids de las opciones no choquen entre selectores.
+  const listboxId = useId()
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -121,6 +124,10 @@ function CustomSelect({
         className={`custom-select-trigger ${isOpen ? 'is-open' : ''}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={listboxId}
+        aria-activedescendant={
+          isOpen && options[activeIndex] ? `${listboxId}-option-${activeIndex}` : undefined
+        }
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => {
@@ -161,11 +168,11 @@ function CustomSelect({
       </button>
 
       {isOpen && (
-        <div className="custom-select-menu scroll-area" role="listbox">
+        <div id={listboxId} className="custom-select-menu scroll-area" role="listbox">
           {options.map((option, index) => (
             <div
               key={option.value}
-              id={`custom-option-${option.value}`}
+              id={`${listboxId}-option-${index}`}
               role="option"
               aria-selected={option.value === value}
               className={[

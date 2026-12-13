@@ -1,6 +1,5 @@
 import type {
   ClientProgramEnrollment,
-  PendingClientAssignment,
   RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
 
@@ -17,7 +16,6 @@ export type AssignRoutineInput = {
  * Lo implementan un adaptador HTTP y un mock para desarrollo sin backend.
  */
 export interface RoutineAssignmentRepository {
-  getPending(): Promise<PendingClientAssignment[]>
   getEnrollments(): Promise<ClientProgramEnrollment[]>
   getRequests(): Promise<RoutineAssignmentRequest[]>
   assign(input: AssignRoutineInput): Promise<void>

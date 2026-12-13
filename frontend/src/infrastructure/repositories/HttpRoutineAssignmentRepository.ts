@@ -4,7 +4,6 @@ import type {
 } from '../../application/ports/RoutineAssignmentRepository'
 import type {
   ClientProgramEnrollment,
-  PendingClientAssignment,
   RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
 import apiClient from '../http/apiClient'
@@ -22,7 +21,7 @@ const PAGE_SIZE = 100
 type AttendedProgram = { programId: number; name: string }
 
 /** Inscripción visible para el entrenador, sin sus rutinas resueltas. */
-type VisibleEnrollment = Omit<ClientProgramEnrollment, 'routineIds' | 'awaitingNewRoutine'>
+type VisibleEnrollment = Omit<ClientProgramEnrollment, 'routines'>
 
 /**
  * Adaptador HTTP de las inscripciones y asignaciones de rutinas.
@@ -46,31 +45,15 @@ export class HttpRoutineAssignmentRepository implements RoutineAssignmentReposit
     const routinesByClient = await this.fetchRoutinesByClient(enrollments)
 
     return enrollments.map((enrollment) => {
-      const routineIds = (routinesByClient.get(enrollment.clientId) ?? [])
-        .filter((routine) => routine.programNames.includes(enrollment.programName))
-        .map((routine) => routine.id)
+    const routines = (routinesByClient.get(enrollment.clientId) ?? [])
+      .filter((routine) => routine.programNames.includes(enrollment.programName))
+      .map(({ id, idCreator, assignmentState }) => ({ id, idCreator, assignmentState }))
 
-      return {
-        ...enrollment,
-        routineIds,
-        awaitingNewRoutine: enrollment.state === 'Activo' && routineIds.length === 0,
-      }
+    return {
+      ...enrollment,
+      routines,
+    }
     })
-  }
-
-  async getPending(): Promise<PendingClientAssignment[]> {
-    const enrollments = await this.getEnrollments()
-
-    return enrollments
-      .filter((enrollment) => enrollment.awaitingNewRoutine)
-      .map((enrollment) => ({
-        clientId: enrollment.clientId,
-        clientName: enrollment.clientName,
-        locationName: enrollment.locationName,
-        programId: enrollment.programId,
-        programName: enrollment.programName,
-        enrollmentDate: enrollment.enrollmentDate,
-      }))
   }
 
   async getRequests(): Promise<RoutineAssignmentRequest[]> {

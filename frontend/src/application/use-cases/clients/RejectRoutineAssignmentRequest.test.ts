@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   ClientProgramEnrollment,
-  PendingClientAssignment,
   RoutineAssignmentRequest,
 } from '../../../domain/entities/ClientAssignment'
 import type { RoutineAssignmentRepository } from '../../ports/RoutineAssignmentRepository'
@@ -10,10 +9,6 @@ import { RejectRoutineAssignmentRequest } from './RejectRoutineAssignmentRequest
 
 class RecordingRepository implements RoutineAssignmentRepository {
   readonly rejectedIds: number[] = []
-
-  async getPending(): Promise<PendingClientAssignment[]> {
-    return []
-  }
 
   async getEnrollments(): Promise<ClientProgramEnrollment[]> {
     return []

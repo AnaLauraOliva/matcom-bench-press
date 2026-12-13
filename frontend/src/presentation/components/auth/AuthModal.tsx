@@ -1,5 +1,5 @@
 import { ArrowRight, Dumbbell, Eye, EyeOff, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
@@ -56,26 +56,39 @@ function AuthModal({
   const isRegister = mode === 'register'
   // Estado local: la visibilidad de la contraseña es puramente visual.
   const [showPassword, setShowPassword] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    dialogRef.current?.showModal()
+  }, [])
+
+  const close = () => {
+    dialogRef.current?.close()
+    onClose()
+  }
 
   return (
     // Cierra solo al pulsar el fondo, no al arrastrar desde el contenido.
-    <div
+    <dialog
+      ref={dialogRef}
       className="modal-backdrop"
+      aria-labelledby="auth-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+      }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) close()
       }}
     >
-      <section
-        className="auth-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-title"
-      >
+      <section className="auth-modal">
         <button
           className="modal-close"
           type="button"
           aria-label="Cerrar formulario"
-          onClick={onClose}
+          onClick={close}
         >
           <X size={22} />
         </button>
@@ -344,7 +357,7 @@ function AuthModal({
           )}
         </ScrollArea>
       </section>
-    </div>
+    </dialog>
   )
 }
 

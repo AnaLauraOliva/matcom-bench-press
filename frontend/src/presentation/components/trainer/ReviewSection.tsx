@@ -33,7 +33,7 @@ function confirmationMessage(routineName: string, creatorName: string, decision:
 function resultMessage(routineName: string, decision: RoutineValidationDecision): string {
   return decision === 'approve'
     ? `La rutina «${routineName}» fue aprobada.`
-    : `La rutina «${routineName}» fue rechazada y devuelta al entrenador. Aún no está implementada la bandeja que recibe las rutinas rechazadas para corregirlas.`
+    : `La rutina «${routineName}» fue rechazada y devuelta al entrenador.`
 }
 
 /** Muestra el mensaje del backend cuando la decisión falla. */

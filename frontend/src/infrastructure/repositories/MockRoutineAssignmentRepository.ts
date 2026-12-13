@@ -1,15 +1,21 @@
 import type { RoutineAssignmentRepository } from '../../application/ports/RoutineAssignmentRepository'
 import type {
   ClientProgramEnrollment,
-  PendingClientAssignment,
   RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
+import { AUTH_SESSION_KEY } from './LocalStorageSessionRepository'
+
+/**
+ * Marca de las rutinas del mock creadas por la cuenta con sesión activa.
+ *
+ * Se sustituye por el id del usuario guardado al listar las inscripciones, igual
+ * que hace `MockRoutineRepository` con las rutinas propias.
+ */
+const OWN_CREATOR = 0
 
 /**
  * Inscripciones de demostración a los programas que atiende el entrenador.
- *
- * Las que esperan una nueva rutina alimentan la lista de espera, tengan o no
- * rutinas asignadas; el resto ya no espera ninguna.
+ * Las activas sin rutina alimentan la lista de espera.
  */
 const ENROLLMENTS: ClientProgramEnrollment[] = [
   {
@@ -20,8 +26,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-10-01T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 11,
@@ -31,8 +36,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-10-03T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 10,
@@ -42,8 +46,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Resistencia general',
     enrollmentDate: '2026-10-05T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 12,
@@ -53,8 +56,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Resistencia general',
     enrollmentDate: '2026-10-08T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 13,
@@ -64,8 +66,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Movilidad y Bienestar',
     enrollmentDate: '2026-10-12T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 14,
@@ -75,8 +76,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Movilidad y Bienestar',
     enrollmentDate: '2026-10-15T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 15,
@@ -86,8 +86,10 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-09-20T00:00:00.000Z',
     state: 'Completado',
-    routineIds: [7, 1],
-    awaitingNewRoutine: false,
+    routines: [
+      { id: 7, idCreator: 3, assignmentState: 'Completado' },
+      { id: 1, idCreator: OWN_CREATOR, assignmentState: 'Activo' },
+    ],
   },
   {
     clientId: 16,
@@ -97,8 +99,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Resistencia general',
     enrollmentDate: '2026-09-28T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [8],
-    awaitingNewRoutine: true,
+    routines: [{ id: 8, idCreator: 4, assignmentState: 'Activo' }],
   },
   {
     clientId: 17,
@@ -108,8 +109,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Movilidad y Bienestar',
     enrollmentDate: '2026-09-15T00:00:00.000Z',
     state: 'Inactivo',
-    routineIds: [9],
-    awaitingNewRoutine: false,
+    routines: [{ id: 9, idCreator: OWN_CREATOR, assignmentState: 'Activo' }],
   },
 ]
 
@@ -148,23 +148,30 @@ const REQUESTS: RoutineAssignmentRequest[] = [
 export class MockRoutineAssignmentRepository implements RoutineAssignmentRepository {
   private requests = [...REQUESTS]
 
-  async getPending(): Promise<PendingClientAssignment[]> {
-    return ENROLLMENTS.filter(
-      (enrollment) => enrollment.state === 'Activo' && enrollment.routineIds.length === 0,
-    ).map(
-      ({ clientId, clientName, locationName, programId, programName, enrollmentDate }) => ({
-        clientId,
-        clientName,
-        locationName,
-        programId,
-        programName,
-        enrollmentDate,
-      }),
-    )
+  async getEnrollments(): Promise<ClientProgramEnrollment[]> {
+    const ownCreator = this.ownCreatorId()
+
+    return ENROLLMENTS.map((enrollment) => ({
+      ...enrollment,
+      routines: enrollment.routines.map((routine) =>
+        routine.idCreator === OWN_CREATOR
+          ? { ...routine, idCreator: ownCreator }
+          : routine,
+      ),
+    }))
   }
 
-  async getEnrollments(): Promise<ClientProgramEnrollment[]> {
-    return ENROLLMENTS
+  /** Usuario con sesión activa, al que se atribuyen las rutinas propias. */
+  private ownCreatorId(): number {
+    try {
+      const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) ?? 'null') as {
+        user?: { idUser: number }
+      } | null
+
+      return session?.user?.idUser ?? OWN_CREATOR
+    } catch {
+      return OWN_CREATOR
+    }
   }
 
   async getRequests(): Promise<RoutineAssignmentRequest[]> {
