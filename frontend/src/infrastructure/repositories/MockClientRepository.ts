@@ -478,6 +478,7 @@ export class MockClientRepository implements ClientRepository {
   async getProgressReport(
     _idUser: number,
     programId?: number,
+    routineId?: number,
   ): Promise<ClientProgressReport> {
     const programName = programId
       ? this.profile.enrolledPrograms.find(
@@ -485,6 +486,10 @@ export class MockClientRepository implements ClientRepository {
         )?.programName
       : undefined
 
-    return buildProgressReportFromSessions(this.sessions, programName)
+    return buildProgressReportFromSessions(
+      this.sessions,
+      programName,
+      routineId,
+    )
   }
 }

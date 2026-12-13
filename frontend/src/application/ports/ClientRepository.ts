@@ -31,8 +31,12 @@ export interface ClientQueryRepository {
   /** Obtiene el historial de sesiones ejecutadas por el cliente. */
   getSessions(idUser: number): Promise<WorkoutSession[]>
 
-  /** Obtiene el reporte consolidado de progreso del cliente. */
-  getProgressReport(idUser: number, programId?: number): Promise<ClientProgressReport>
+  /** Obtiene el reporte consolidado de progreso filtrado por programa y/o rutina. */
+  getProgressReport(
+    idUser: number,
+    programId?: number,
+    routineId?: number,
+  ): Promise<ClientProgressReport>
 }
 
 /**

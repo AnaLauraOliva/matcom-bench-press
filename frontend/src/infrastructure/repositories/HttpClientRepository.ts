@@ -285,11 +285,17 @@ export class HttpClientRepository implements ClientRepository {
   async getProgressReport(
     idUser: number,
     programId?: number,
+    routineId?: number,
   ): Promise<ClientProgressReport> {
     try {
       const response = await apiClient.get<{ report: ClientProgressReport }>(
         `/clients/${idUser}/progress`,
-        { params: programId ? { programId } : undefined },
+        {
+          params: {
+            ...(programId !== undefined ? { programId } : {}),
+            ...(routineId !== undefined ? { routineId } : {}),
+          },
+        },
       )
       return response.data.report
     } catch (error) {
@@ -301,6 +307,7 @@ export class HttpClientRepository implements ClientRepository {
         return buildProgressReportFromSessions(
           this.fallbackSessions,
           programName,
+          routineId,
         )
       }
       throw extractApiError(error, 'No se pudo cargar el reporte de progreso.')

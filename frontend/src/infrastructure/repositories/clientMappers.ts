@@ -211,15 +211,18 @@ export function mapWorkoutSession(session: ApiWorkoutSession): WorkoutSession {
 
 /**
  * Construye el reporte de progreso a partir de una lista de sesiones.
- * Compartido entre el mock y el respaldo local mientras el backend expone el endpoint.
+ * Admite filtrado opcional por nombre de programa y/o identificador de rutina.
  */
 export function buildProgressReportFromSessions(
   sessions: WorkoutSession[],
   programName?: string,
+  routineId?: number,
 ): ClientProgressReport {
-  const filtered = programName
-    ? sessions.filter((session) => session.programName === programName)
-    : sessions
+  const filtered = sessions.filter((session) => {
+    if (programName && session.programName !== programName) return false
+    if (routineId !== undefined && session.routineId !== routineId) return false
+    return true
+  })
 
   const totalSessions = filtered.length
   const totalMinutes = filtered.reduce(
