@@ -1,12 +1,16 @@
+import { useMemo, useState } from 'react'
 import {
   Activity,
+  ArrowDown,
   ArrowDownRight,
   ArrowRight,
+  ArrowUp,
+  ArrowUpDown,
+  BicepsFlexed,
   BookOpen,
   CheckCircle2,
   Clock,
   Dumbbell,
-  SlidersHorizontal,
   Sparkles,
   User,
 } from 'lucide-react'
@@ -29,6 +33,22 @@ type ClientOverviewProps = {
   progressReport: ClientProgressReport | null
   pendingAdjustmentsCount: number
   onNavigate: (section: ClientSection) => void
+}
+
+type OverviewSortColumn =
+  | 'routineName'
+  | 'executedAt'
+  | 'durationMinutes'
+  | 'completionRate'
+
+const OVERVIEW_SORT_STRATEGIES: Record<
+  OverviewSortColumn,
+  (a: WorkoutSession, b: WorkoutSession) => number
+> = {
+  routineName: (a, b) => a.routineName.localeCompare(b.routineName),
+  executedAt: (a, b) => a.executedAt.localeCompare(b.executedAt),
+  durationMinutes: (a, b) => a.durationMinutes - b.durationMinutes,
+  completionRate: (a, b) => a.completionRate - b.completionRate,
 }
 
 type QuickActionProps = {
@@ -55,7 +75,7 @@ function QuickAction({ icon: Icon, label, onClick }: QuickActionProps) {
 
 /**
  * Vista de resumen del cliente con métricas principales, acceso directo
- * a su rutina activa, accesos rápidos y sesiones recientes.
+ * a su rutina activa, accesos rápidos y sesiones recientes ordenables.
  */
 function ClientOverview({
   profile,
@@ -65,6 +85,9 @@ function ClientOverview({
   pendingAdjustmentsCount,
   onNavigate,
 }: ClientOverviewProps) {
+  const [sortColumn, setSortColumn] = useState<OverviewSortColumn>('executedAt')
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
+
   const activeProgramsCount =
     profile?.enrolledPrograms.filter((program) => program.state === 'Activo')
       .length ?? 0
@@ -100,7 +123,33 @@ function ClientOverview({
     },
   ]
 
-  const recentSessions = sessions.slice(0, 3)
+  const recentSessions = useMemo(() => {
+    const comparator = OVERVIEW_SORT_STRATEGIES[sortColumn]
+    const factor = sortDirection === 'asc' ? 1 : -1
+    return [...sessions.slice(0, 3)].sort(
+      (a, b) => comparator(a, b) * factor,
+    )
+  }, [sessions, sortColumn, sortDirection])
+
+  const handleSort = (column: OverviewSortColumn) => {
+    if (sortColumn === column) {
+      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortColumn(column)
+      setSortDirection(column === 'executedAt' ? 'desc' : 'asc')
+    }
+  }
+
+  const renderSortIcon = (column: OverviewSortColumn) => {
+    if (sortColumn !== column) {
+      return <ArrowUpDown size={12} className="text-[#9bb2ae]" />
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp size={12} className="text-[#00645d]" />
+    ) : (
+      <ArrowDown size={12} className="text-[#00645d]" />
+    )
+  }
 
   return (
     <div className="space-y-7">
@@ -191,22 +240,22 @@ function ClientOverview({
           <div className="mt-5 space-y-2">
             <QuickAction
               icon={Dumbbell}
-              label="Ver bloques de mi rutina"
+              label={
+                pendingAdjustmentsCount > 0
+                  ? `Mi rutina y ajustes (${pendingAdjustmentsCount})`
+                  : 'Ver bloques de mi rutina'
+              }
               onClick={() => onNavigate('routines')}
+            />
+            <QuickAction
+              icon={BicepsFlexed}
+              label="Consultar banco de ejercicios"
+              onClick={() => onNavigate('exercises')}
             />
             <QuickAction
               icon={Activity}
               label="Registrar sesión o ver reportes"
               onClick={() => onNavigate('sessions')}
-            />
-            <QuickAction
-              icon={SlidersHorizontal}
-              label={
-                pendingAdjustmentsCount > 0
-                  ? `Solicitudes de ajuste (${pendingAdjustmentsCount})`
-                  : 'Solicitar ajuste de rutina'
-              }
-              onClick={() => onNavigate('routines')}
             />
             <QuickAction
               icon={User}
@@ -244,10 +293,25 @@ function ClientOverview({
               <table className="w-full min-w-120 text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
-                    <th className="px-3 py-3 font-bold">Rutina</th>
-                    <th className="px-3 py-3 font-bold">Fecha</th>
-                    <th className="px-3 py-3 font-bold">Duración</th>
-                    <th className="px-3 py-3 font-bold">Cumplimiento</th>
+                    {(
+                      [
+                        ['routineName', 'Rutina'],
+                        ['executedAt', 'Fecha'],
+                        ['durationMinutes', 'Duración'],
+                        ['completionRate', 'Cumplimiento'],
+                      ] as const
+                    ).map(([column, label]) => (
+                      <th key={column} className="px-3 py-3 font-bold">
+                        <button
+                          type="button"
+                          onClick={() => handleSort(column)}
+                          className="inline-flex items-center gap-1 uppercase hover:text-[#004c4c]"
+                        >
+                          <span>{label}</span>
+                          {renderSortIcon(column)}
+                        </button>
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>

@@ -1,6 +1,7 @@
 import { useAuthSession } from '../contexts/useAuthSession'
 import { useClientDashboard } from '../hooks/useClientDashboard'
 import BackendIntegrationNotice from '../components/development/BackendIntegrationNotice'
+import ClientExercisesSection from '../components/client/ClientExercisesSection'
 import ClientLayout from '../components/client/ClientLayout'
 import ClientOverview from '../components/client/ClientOverview'
 import ClientProfileSection from '../components/client/ClientProfileSection'
@@ -21,6 +22,11 @@ const PAGE_TITLES: Record<
     title: 'Mis rutinas',
     description:
       'Revisa los bloques de entrenamiento en tiempo real o solicita un ajuste a un entrenador.',
+  },
+  exercises: {
+    title: 'Banco de ejercicios',
+    description:
+      'Explora los ejercicios disponibles por tipo, intensidad o grupo muscular y consulta su ejecución.',
   },
   sessions: {
     title: 'Sesiones y reportes',
@@ -47,6 +53,8 @@ function ClientPage() {
     setSection,
     routines,
     activeRoutine,
+    exercises,
+    muscleGroups,
     trainersByRoutine,
     loadTrainersForRoutine,
     adjustmentRequests,
@@ -133,6 +141,13 @@ function ClientPage() {
               onRequestAdjustment={requestAdjustment}
               onCancelAdjustment={cancelAdjustment}
               onGoToSessions={() => setSection('sessions')}
+            />
+          )}
+
+          {section === 'exercises' && (
+            <ClientExercisesSection
+              exercises={exercises}
+              muscleGroups={muscleGroups}
             />
           )}
 

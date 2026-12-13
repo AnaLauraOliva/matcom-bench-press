@@ -8,6 +8,8 @@ import { GetClientSessions } from '../../application/use-cases/clients/GetClient
 import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
 import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
 import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
+import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
+import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import type {
   ClientProgressReport,
   ClientRoutine,
@@ -17,7 +19,9 @@ import type {
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type { Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { createClientRepository } from '../../infrastructure/repositories/clientRepositoryFactory'
+import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
@@ -32,6 +36,7 @@ export type ProgressFilters = {
  */
 export function useClientDashboard(idUser: number) {
   const repository = useMemo(() => createClientRepository(), [])
+  const exerciseRepository = useMemo(() => createExerciseRepository(), [])
 
   const getRoutinesUseCase = useMemo(
     () => new GetClientRoutines(repository),
@@ -65,12 +70,22 @@ export function useClientDashboard(idUser: number) {
     () => new LogWorkoutSession(repository),
     [repository],
   )
+  const getExercisesUseCase = useMemo(
+    () => new GetExercises(exerciseRepository),
+    [exerciseRepository],
+  )
+  const getMuscleGroupsUseCase = useMemo(
+    () => new GetMuscleGroups(exerciseRepository),
+    [exerciseRepository],
+  )
 
   const profileState = useClientProfile(idUser, repository)
   const { loadProfile } = profileState
 
   const [section, setSection] = useState<ClientSection>('overview')
   const [routines, setRoutines] = useState<ClientRoutine[]>([])
+  const [exercises, setExercises] = useState<Exercise[]>([])
+  const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
   const [trainersByRoutine, setTrainersByRoutine] = useState<
     Record<number, TrainerOption[]>
   >({})
@@ -117,28 +132,42 @@ export function useClientDashboard(idUser: number) {
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
       getProgressUseCase.execute(idUser),
+      getExercisesUseCase.execute().catch(() => []),
+      getMuscleGroupsUseCase.execute().catch(() => []),
     ])
-      .then(async ([, loadedRoutines, loadedRequests, loadedSessions, report]) => {
-        if (!isMounted) return
-        setRoutines(loadedRoutines)
-        setAdjustmentRequests(loadedRequests)
-        setSessions(loadedSessions)
-        setProgressReport(report)
-        setLoadError(null)
+      .then(
+        async ([
+          ,
+          loadedRoutines,
+          loadedRequests,
+          loadedSessions,
+          report,
+          loadedExercises,
+          loadedGroups,
+        ]) => {
+          if (!isMounted) return
+          setRoutines(loadedRoutines)
+          setAdjustmentRequests(loadedRequests)
+          setSessions(loadedSessions)
+          setProgressReport(report)
+          setExercises(loadedExercises)
+          setMuscleGroups(loadedGroups)
+          setLoadError(null)
 
-        const firstRoutine =
-          loadedRoutines.find((item) => item.isActive) ?? loadedRoutines[0]
-        if (firstRoutine) {
-          const trainers = await getEligibleTrainersUseCase
-            .execute(firstRoutine.id)
-            .catch(() => [])
-          if (isMounted) {
-            setTrainersByRoutine({ [firstRoutine.id]: trainers })
+          const firstRoutine =
+            loadedRoutines.find((item) => item.isActive) ?? loadedRoutines[0]
+          if (firstRoutine) {
+            const trainers = await getEligibleTrainersUseCase
+              .execute(firstRoutine.id)
+              .catch(() => [])
+            if (isMounted) {
+              setTrainersByRoutine({ [firstRoutine.id]: trainers })
+            }
           }
-        }
 
-        if (isMounted) setIsLoading(false)
-      })
+          if (isMounted) setIsLoading(false)
+        },
+      )
       .catch((error) => {
         if (!isMounted) return
         setLoadError(
@@ -155,6 +184,8 @@ export function useClientDashboard(idUser: number) {
   }, [
     getAdjustmentRequestsUseCase,
     getEligibleTrainersUseCase,
+    getExercisesUseCase,
+    getMuscleGroupsUseCase,
     getProgressUseCase,
     getRoutinesUseCase,
     getSessionsUseCase,
@@ -251,6 +282,8 @@ export function useClientDashboard(idUser: number) {
     setSection,
     routines,
     activeRoutine,
+    exercises,
+    muscleGroups,
     trainersByRoutine,
     loadTrainersForRoutine,
     adjustmentRequests,
