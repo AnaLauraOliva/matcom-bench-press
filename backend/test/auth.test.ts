@@ -228,15 +228,13 @@ describe("API de autenticación", () => {
             assertError(response, 403, "REGISTRATION_NOT_ALLOWED");
         });
 
-        test("un trainer puede registrar clientes", async () => {
+        test("un trainer no puede registrar clientes", async () => {
             const response = await request("POST", "/api/auth/register", {
                 token: sessions.trainer7,
                 body: clientBody(uniqueEmail("cliente.trainer"), uniquePhone()),
             });
 
-            assert.equal(response.status, 201, JSON.stringify(response.body));
-            assert.equal(response.body.user.role, "CLIENT");
-            createdUserIds.push(response.body.user.idUser);
+            assertError(response, 403, "REGISTRATION_NOT_ALLOWED");
         });
 
         test("un trainer no puede registrar otro trainer", async () => {
@@ -254,7 +252,7 @@ describe("API de autenticación", () => {
             assertError(response, 403, "REGISTRATION_NOT_ALLOWED");
         });
 
-        test("un head trainer puede registrar trainers", async () => {
+        test("un head trainer no puede registrar trainers", async () => {
             const response = await request("POST", "/api/auth/register", {
                 token: sessions.headTrainer,
                 body: {
@@ -264,6 +262,34 @@ describe("API de autenticación", () => {
                     password: "Password123!",
                     role: "TRAINER",
                     specialty: "Movilidad",
+                },
+            });
+
+            assertError(response, 403, "REGISTRATION_NOT_ALLOWED");
+        });
+
+        test("un head trainer no puede registrar clientes", async () => {
+            const response = await request("POST", "/api/auth/register", {
+                token: sessions.headTrainer,
+                body: clientBody(
+                    uniqueEmail("cliente.headtrainer"),
+                    uniquePhone(),
+                ),
+            });
+
+            assertError(response, 403, "REGISTRATION_NOT_ALLOWED");
+        });
+
+        test("un admin puede registrar un trainer", async () => {
+            const response = await request("POST", "/api/auth/register", {
+                token: sessions.admin,
+                body: {
+                    name: "Entrenador del Admin",
+                    email: uniqueEmail("trainer.admin"),
+                    phone: uniquePhone(),
+                    password: "Password123!",
+                    role: "TRAINER",
+                    specialty: "Fuerza",
                 },
             });
 
