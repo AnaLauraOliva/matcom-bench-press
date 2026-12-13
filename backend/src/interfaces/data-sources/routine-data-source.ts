@@ -9,6 +9,7 @@ import {
     IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
+import type { AssignmentState } from "../../domain/entities/assignment-state.js";
 import { IRoutineValidation } from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import { RoutineAccessScope } from "../../domain/policies/routine-access-policy.js";
@@ -32,6 +33,9 @@ export interface IRoutineBaseRecord {
     readonly assignedClientsCount: number;
     readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidation;
+    // Solo está presente cuando el actor es el cliente al que se asignó la
+    // rutina; indica si la asignación está activa, inactiva o completada.
+    readonly assignmentState?: AssignmentState;
 }
 
 export interface IRoutineAccessRecord {

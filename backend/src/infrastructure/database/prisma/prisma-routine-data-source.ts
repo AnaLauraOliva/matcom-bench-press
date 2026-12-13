@@ -4,6 +4,10 @@ import {
     IRoutineValidationHistoryFilters,
     IUpdateRoutineData,
 } from "../../../application/gateways/routine-gateway.js";
+import {
+    type AssignmentState,
+    isAssignmentState,
+} from "../../../domain/entities/assignment-state.js";
 import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
@@ -318,7 +322,10 @@ function toValidationRecord(
         observations: record.observations,
     };
 }
-function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
+function toBaseRecord(
+    row: RoutineBaseRow,
+    assignmentState?: AssignmentState,
+): IRoutineBaseRecord {
     return {
         idRoutine: row.idRoutine,
         name: row.name,
@@ -338,6 +345,7 @@ function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
         ),
         assignedClientsCount: row._count.assignedRoutines,
         automaticGeneration: row.automaticGeneration,
+        ...(assignmentState !== undefined ? { assignmentState } : {}),
     };
 }
 
@@ -471,7 +479,7 @@ const routineBaseSelect = (actorId: number) =>
         },
         assignedRoutines: {
             where: { idClient: actorId },
-            select: { idClient: true },
+            select: { idClient: true, state: true },
         },
         _count: { select: { assignedRoutines: true } },
     }) satisfies Prisma.RoutineSelect;
@@ -555,8 +563,15 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             select: routineBaseSelect(actor.idUser),
         });
         if (row === null) return null;
+        const rawAssignmentState = row.assignedRoutines[0]?.state;
         return {
-            ...toBaseRecord(row),
+            ...toBaseRecord(
+                row,
+                rawAssignmentState !== undefined &&
+                    isAssignmentState(rawAssignmentState)
+                    ? rawAssignmentState
+                    : undefined,
+            ),
             isAssigned: row.assignedRoutines.length > 0,
             hasGenerationPermission: row.routineBelongProgram.some(
                 (p) => p.trainingProgram.generateRoutinePermission.length > 0,
@@ -589,10 +604,40 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             }),
             this.prisma.routine.count({ where }),
         ]);
+        // Cuando consulta un cliente se añade el estado de cada asignación
+        // para que sepa cuál de sus rutinas está activa, inactiva o completada.
+        const assignmentStates =
+            scope.kind === "assigned"
+                ? await this.findAssignmentStates(
+                      scope.idClient,
+                      rows.map((row) => row.idRoutine),
+                  )
+                : undefined;
         return {
-            routines: rows.map((row) => toBaseRecord(row)),
+            routines: rows.map((row) =>
+                toBaseRecord(row, assignmentStates?.get(row.idRoutine)),
+            ),
             total,
         };
+    }
+
+    // Estado de las asignaciones cliente-rutina para las rutinas indicadas.
+    private async findAssignmentStates(
+        clientId: number,
+        routineIds: readonly number[],
+    ): Promise<Map<number, AssignmentState>> {
+        if (routineIds.length === 0) return new Map();
+        const rows = await this.prisma.assignedRoutine.findMany({
+            where: { idClient: clientId, idRoutine: { in: [...routineIds] } },
+            select: { idRoutine: true, state: true },
+        });
+        const states = new Map<number, AssignmentState>();
+        for (const row of rows) {
+            if (isAssignmentState(row.state)) {
+                states.set(row.idRoutine, row.state);
+            }
+        }
+        return states;
     }
 
     async findManyByProgram(
@@ -654,7 +699,9 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                 pendingPromise,
             ]);
             return {
-                routines: [...validated, ...pending].map(toBaseRecord),
+                routines: [...validated, ...pending].map((row) =>
+                    toBaseRecord(row),
+                ),
                 total: validatedTotal + pendingTotal,
             };
         }
