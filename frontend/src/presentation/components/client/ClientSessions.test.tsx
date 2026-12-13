@@ -141,13 +141,12 @@ describe('ClientSessions', () => {
         progressReport={REPORT}
         isLoggingSession={false}
         onLogSession={onLogSession}
-        onFilterByProgram={vi.fn()}
+        onFilterProgress={vi.fn()}
       />,
     )
 
     expect(screen.getByText('Cumplimiento estimado: 100%')).toBeInTheDocument()
 
-    // Desmarca el segundo ejercicio (Plancha Abdominal).
     const checkboxes = screen.getAllByRole('checkbox')
     fireEvent.click(checkboxes[1])
     expect(screen.getByText('Cumplimiento estimado: 50%')).toBeInTheDocument()
@@ -177,8 +176,8 @@ describe('ClientSessions', () => {
     })
   })
 
-  it('cambia a la pestaña de reportes, filtra por programa, ordena y exporta a PDF', async () => {
-    const onFilterByProgram = vi.fn().mockResolvedValue(undefined)
+  it('filtra reportes por programa y por rutina, ordena columnas y exporta a PDF', async () => {
+    const onFilterProgress = vi.fn().mockResolvedValue(undefined)
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
 
     render(
@@ -190,7 +189,7 @@ describe('ClientSessions', () => {
         progressReport={REPORT}
         isLoggingSession={false}
         onLogSession={vi.fn()}
-        onFilterByProgram={onFilterByProgram}
+        onFilterProgress={onFilterProgress}
       />,
     )
 
@@ -201,11 +200,28 @@ describe('ClientSessions', () => {
     ).toBeInTheDocument()
 
     // Filtrar por programa.
-    fireEvent.click(screen.getByText('Todos los programas'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
+    )
     fireEvent.click(
       screen.getByRole('option', { name: 'Hipertrofia inicial' }),
     )
-    expect(onFilterByProgram).toHaveBeenCalledWith(1)
+    expect(onFilterProgress).toHaveBeenCalledWith({
+      programId: 1,
+      routineId: undefined,
+    })
+
+    // Filtrar por rutina.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
+    )
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Fuerza cuerpo completo' }),
+    )
+    expect(onFilterProgress).toHaveBeenCalledWith({
+      programId: undefined,
+      routineId: 1,
+    })
 
     // Ordenar por Finalización.
     fireEvent.click(screen.getByRole('button', { name: /Finalización/i }))

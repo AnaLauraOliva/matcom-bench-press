@@ -10,6 +10,7 @@ import ClientRoutines from './ClientRoutines'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
 })
 
 const ROUTINES: ClientRoutine[] = [
@@ -91,8 +92,9 @@ const TRAINERS: Record<number, TrainerOption[]> = {
 }
 
 describe('ClientRoutines', () => {
-  it('renderiza bloques anidados y permite enviar una solicitud de ajuste', async () => {
+  it('renderiza bloques anidados, exporta la rutina a PDF y envía solicitud de ajuste', async () => {
     const onLoadTrainersForRoutine = vi.fn().mockResolvedValue(TRAINERS[2])
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
     const onRequestAdjustment = vi.fn().mockResolvedValue({
       id: 10,
       clientId: 9,
@@ -121,16 +123,19 @@ describe('ClientRoutines', () => {
       />,
     )
 
-    // Estructura recursiva visible.
     expect(screen.getByText('Circuito · Bloque 1')).toBeInTheDocument()
     expect(screen.getByText('Serie · Bloque 1')).toBeInTheDocument()
     expect(screen.getByText('Press de banca')).toBeInTheDocument()
 
-    // Selecciona entrenador desde CustomSelect y envía el formulario.
-    fireEvent.click(screen.getByText('Selecciona un entrenador'))
+    // Exportar rutina a PDF.
     fireEvent.click(
-      screen.getByRole('option', { name: /Anthony Stark/i }),
+      screen.getByRole('button', { name: /Exportar rutina a PDF/i }),
     )
+    expect(printSpy).toHaveBeenCalledTimes(1)
+
+    // Solicitud de ajuste.
+    fireEvent.click(screen.getByText('Selecciona un entrenador'))
+    fireEvent.click(screen.getByRole('option', { name: /Anthony Stark/i }))
     fireEvent.change(
       screen.getByPlaceholderText(/Siento demasiada carga/i),
       { target: { value: 'Bajar carga' } },
@@ -145,7 +150,6 @@ describe('ClientRoutines', () => {
       })
     })
 
-    // Cambiar de rutina dispara la carga de entrenadores elegibles para esa rutina.
     fireEvent.click(screen.getByRole('button', { name: 'Resistencia básica' }))
     expect(onLoadTrainersForRoutine).toHaveBeenCalledWith(2)
   })

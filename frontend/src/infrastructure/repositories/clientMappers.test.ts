@@ -155,7 +155,7 @@ describe('clientMappers', () => {
     expect(mappedRequest.result).toBe('1->4')
   })
 
-  it('construye métricas por intensidad e historial filtrado por programa', () => {
+  it('construye métricas por intensidad y filtra por programa y por rutina', () => {
     const sessions: WorkoutSession[] = [
       {
         id: 1,
@@ -194,9 +194,13 @@ describe('clientMappers', () => {
       { intensity: 'Alto', totalExercises: 2, completedExercises: 1, completionRate: 50 },
     ])
 
-    const filtered = buildProgressReportFromSessions(sessions, 'Resistencia general')
-    expect(filtered.totalSessions).toBe(1)
-    expect(filtered.averageCompletionRate).toBe(100)
+    const byProgram = buildProgressReportFromSessions(sessions, 'Resistencia general')
+    expect(byProgram.totalSessions).toBe(1)
+    expect(byProgram.averageCompletionRate).toBe(100)
+
+    const byRoutine = buildProgressReportFromSessions(sessions, undefined, 1)
+    expect(byRoutine.totalSessions).toBe(1)
+    expect(byRoutine.averageCompletionRate).toBe(50)
   })
 })
 
