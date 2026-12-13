@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
+import { ASSIGNMENT_STATES } from "../../domain/entities/assignment-state.js";
 import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
 import { GENDERS } from "../../domain/entities/gender.js";
 import { INTENSITY_LEVELS } from "../../domain/entities/instensity-level.js";
@@ -448,6 +449,17 @@ export const openApiDocument = {
                     },
                     validation: {
                         $ref: "#/components/schemas/RoutineValidation",
+                    },
+                    assignmentState: {
+                        type: "string",
+                        enum: ASSIGNMENT_STATES,
+                        description:
+                            "Estado de la asignación de esta rutina al cliente autenticado. Solo se incluye cuando la petición la hace un CLIENT: Activo (vigente), Inactivo (desasignada) o Completado.",
+                    },
+                    active: {
+                        type: "boolean",
+                        description:
+                            "Atajo para clientes: true solo cuando assignmentState es Activo. No se incluye para los demás roles.",
                     },
                 },
             },

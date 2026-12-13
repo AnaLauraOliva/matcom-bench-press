@@ -2225,7 +2225,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutines",
         summary: "Listar rutinas",
         description:
-            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. Para un CLIENT cada rutina incluye `assignmentState` (Activo, Inactivo o Completado) y `active` (true solo si está activa), de modo que puede distinguir cuál es su rutina vigente. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Rutinas",
         auth: "required",
         querySchema: routineListQuerySchema,
@@ -2360,7 +2360,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "getRoutine",
         summary: "Obtener rutina",
         description:
-            "Obtiene el detalle de una rutina. Con blocks=true incluye la estructura de bloques almacenada en MongoDB; sin ese parámetro no consulta MongoDB. Aplica la misma matriz de acceso que el listado.",
+            "Obtiene el detalle de una rutina. Con blocks=true incluye la estructura de bloques almacenada en MongoDB; sin ese parámetro no consulta MongoDB. Aplica la misma matriz de acceso que el listado. Para un CLIENT incluye `assignmentState` y `active` con el estado de su asignación.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",

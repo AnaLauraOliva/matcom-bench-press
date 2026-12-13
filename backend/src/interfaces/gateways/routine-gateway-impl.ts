@@ -49,6 +49,9 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         assignedClientsCount: record.assignedClientsCount,
         automaticGeneration: record.automaticGeneration,
         validation: record.validation,
+        ...(record.assignmentState !== undefined
+            ? { assignmentState: record.assignmentState }
+            : {}),
     };
 }
 
