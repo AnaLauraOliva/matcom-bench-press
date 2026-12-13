@@ -10,7 +10,8 @@ import type {
 
 /**
  * Reporte de los ejercicios con mayor tasa de abandono. Un ejercicio está
- * abandonado para un cliente cuando no lo ha realizado en el último mes.
+ * abandonado para un cliente cuando lo realizó alguna vez y no lo ha vuelto a
+ * hacer en el último mes; si nunca lo hizo, no se considera abandono.
  *
  * El CLIENT solo ve su propio top de ejercicios abandonados (máximo 10); el
  * personal del gimnasio ve el agregado de los programas a los que tiene acceso.

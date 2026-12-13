@@ -106,17 +106,18 @@ describe("buildExerciseAbandonmentReport", () => {
         assert.ok(row);
         assert.equal(row.rank, 1);
         assert.equal(row.assignedClients, 3);
-        assert.equal(row.abandonedClients, 2);
-        assert.equal(row.abandonmentRate, 66.7);
+        // El cliente 11 nunca lo hizo: cuenta como asignado, no como abandono.
+        assert.equal(row.abandonedClients, 1);
+        assert.equal(row.abandonmentRate, 33.3);
         assert.deepEqual(report.summary, {
             exercisesAnalyzed: 1,
             assignments: 3,
-            abandonedAssignments: 2,
-            abandonmentRate: 66.7,
+            abandonedAssignments: 1,
+            abandonmentRate: 33.3,
         });
     });
 
-    test("considera abandonado si nunca se ejecutó", () => {
+    test("no considera abandonado si nunca se ejecutó", () => {
         const report = buildExerciseAbandonmentReport(
             [
                 exercise(1, "Burpee", [
@@ -128,7 +129,10 @@ describe("buildExerciseAbandonmentReport", () => {
             10,
         );
 
-        assert.equal(report.exercises[0]?.abandonmentRate, 100);
+        assert.equal(report.exercises[0]?.assignedClients, 2);
+        assert.equal(report.exercises[0]?.abandonedClients, 0);
+        assert.equal(report.exercises[0]?.abandonmentRate, 0);
+        assert.equal(report.summary.abandonedAssignments, 0);
     });
 
     test("una ejecución justo en la fecha de corte no cuenta como abandono", () => {
@@ -169,28 +173,24 @@ describe("buildExerciseAbandonmentReport", () => {
     });
 
     test("ordena por tasa, desempata por abandonados y recorta con limit", () => {
+        const longAgo = new Date("2026-09-01T00:00:00.000Z");
+        const recent = new Date("2026-12-01T00:00:00.000Z");
         const report = buildExerciseAbandonmentReport(
             [
                 exercise(1, "A", [
-                    { clientId: 1, lastPerformedDate: null },
-                    {
-                        clientId: 2,
-                        lastPerformedDate: new Date("2026-12-01T00:00:00.000Z"),
-                    },
-                    {
-                        clientId: 3,
-                        lastPerformedDate: new Date("2026-12-02T00:00:00.000Z"),
-                    },
+                    { clientId: 1, lastPerformedDate: longAgo },
+                    { clientId: 2, lastPerformedDate: recent },
+                    { clientId: 3, lastPerformedDate: recent },
                 ]),
                 exercise(2, "B", [
-                    { clientId: 1, lastPerformedDate: null },
-                    { clientId: 2, lastPerformedDate: null },
-                    { clientId: 3, lastPerformedDate: null },
+                    { clientId: 1, lastPerformedDate: longAgo },
+                    { clientId: 2, lastPerformedDate: longAgo },
+                    { clientId: 3, lastPerformedDate: longAgo },
                 ]),
                 exercise(3, "C", [
-                    { clientId: 1, lastPerformedDate: null },
-                    { clientId: 2, lastPerformedDate: null },
-                    { clientId: 3, lastPerformedDate: null },
+                    { clientId: 1, lastPerformedDate: longAgo },
+                    { clientId: 2, lastPerformedDate: longAgo },
+                    { clientId: 3, lastPerformedDate: recent },
                 ]),
             ],
             referenceDate,
@@ -208,8 +208,8 @@ describe("buildExerciseAbandonmentReport", () => {
         // El resumen se calcula sobre todo el conjunto, no solo sobre el top.
         assert.equal(report.summary.exercisesAnalyzed, 3);
         assert.equal(report.summary.assignments, 9);
-        assert.equal(report.summary.abandonedAssignments, 7);
-        assert.equal(report.summary.abandonmentRate, 77.8);
+        assert.equal(report.summary.abandonedAssignments, 6);
+        assert.equal(report.summary.abandonmentRate, 66.7);
     });
 
     test("excluye ejercicios sin clientes asignados", () => {
@@ -265,9 +265,10 @@ const client: IUserActor = { idUser: 9, role: "CLIENT" };
 
 describe("GetExerciseAbandonmentReportInteractor", () => {
     test("el CLIENT consulta solo su top de ejercicios abandonados, máximo 10", async () => {
+        const longAgo = new Date("2026-09-01T00:00:00.000Z");
         const abandoned = Array.from({ length: 12 }, (_, index) =>
             exercise(100 + index, `Abandonado ${index}`, [
-                { clientId: 9, lastPerformedDate: null },
+                { clientId: 9, lastPerformedDate: longAgo },
             ]),
         );
         const active = exercise(200, "Activo", [
@@ -276,7 +277,10 @@ describe("GetExerciseAbandonmentReportInteractor", () => {
                 lastPerformedDate: new Date("2026-12-10T00:00:00.000Z"),
             },
         ]);
-        const report = gateway([...abandoned, active]);
+        const never = exercise(300, "Nunca hecho", [
+            { clientId: 9, lastPerformedDate: null },
+        ]);
+        const report = gateway([...abandoned, active, never]);
         const output = new RecordingOutput();
         const interactor = new GetExerciseAbandonmentReportInteractor(
             report,
@@ -297,16 +301,21 @@ describe("GetExerciseAbandonmentReportInteractor", () => {
             output.response?.exercises.some((row) => row.exerciseId === 200),
             false,
         );
+        assert.equal(
+            output.response?.exercises.some((row) => row.exerciseId === 300),
+            false,
+        );
         // El resumen cuenta todos sus abandonados, no solo el top devuelto.
         assert.equal(output.response?.summary.exercisesAnalyzed, 12);
         assert.equal(output.response?.summary.abandonedAssignments, 12);
     });
 
     test("respeta un limit menor al tope del CLIENT", async () => {
+        const longAgo = new Date("2026-09-01T00:00:00.000Z");
         const report = gateway(
             Array.from({ length: 5 }, (_, index) =>
                 exercise(1 + index, `Ejercicio ${index}`, [
-                    { clientId: 9, lastPerformedDate: null },
+                    { clientId: 9, lastPerformedDate: longAgo },
                 ]),
             ),
         );
@@ -325,7 +334,10 @@ describe("GetExerciseAbandonmentReportInteractor", () => {
     test("usa la fecha inyectada, traduce el alcance y reenvía el filtro", async () => {
         const report = gateway([
             exercise(1, "Sentadilla", [
-                { clientId: 9, lastPerformedDate: null },
+                {
+                    clientId: 9,
+                    lastPerformedDate: new Date("2026-09-01T00:00:00.000Z"),
+                },
             ]),
         ]);
         const output = new RecordingOutput();

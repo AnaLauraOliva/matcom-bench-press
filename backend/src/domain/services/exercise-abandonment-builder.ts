@@ -15,9 +15,10 @@ export interface IExerciseAbandonmentOptions {
  * Servicio puro: calcula el top de ejercicios con mayor tasa de abandono.
  * No consulta la base de datos.
  *
- * Una relación cliente-ejercicio está abandonada cuando el cliente no registró
- * ninguna ejecución del ejercicio desde la fecha de corte. También cuenta como
- * abandonada si nunca lo ejecutó.
+ * Una relación cliente-ejercicio está abandonada cuando el cliente realizó el
+ * ejercicio alguna vez, pero no lo ha registrado desde la fecha de corte. Si el
+ * cliente nunca lo ejecutó, no se considera abandono: no hay una conducta que
+ * se haya dejado de repetir.
  *
  * `onlyAbandoned` deja únicamente los ejercicios con al menos un cliente que
  * los abandonó; se usa para la vista de un cliente, que solo ve su top de
@@ -102,10 +103,9 @@ function analyzeExercise(
 
     let abandonedClients = 0;
     for (const lastPerformed of lastPerformedByClient.values()) {
-        if (
-            lastPerformed === null ||
-            lastPerformed.getTime() < cutoffDate.getTime()
-        ) {
+        // Nunca realizado: no hay abandono que medir.
+        if (lastPerformed === null) continue;
+        if (lastPerformed.getTime() < cutoffDate.getTime()) {
             abandonedClients += 1;
         }
     }

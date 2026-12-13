@@ -268,7 +268,7 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
         test("el ADMIN ve el ejercicio con su creador, programa y tasa", async () => {
             const response = await request(
                 "GET",
-                "/api/report/exercise-abandonment?limit=50",
+                "/api/report/exercise-abandonment?limit=10",
                 { token: tokens.admin },
             );
             assert.equal(response.status, 200);
@@ -291,7 +291,7 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
         test("el resumen concuerda con las filas cuando se traen todas", async () => {
             const response = await request(
                 "GET",
-                "/api/report/exercise-abandonment?limit=50",
+                `/api/report/exercise-abandonment?limit=10&programId=${fixture.programId}`,
                 { token: tokens.admin },
             );
             assert.equal(response.status, 200);
@@ -325,32 +325,66 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
                 data: { date: new Date(Date.now() - 1 * DAY_MS) },
             });
 
-            const response = await request(
-                "GET",
-                "/api/report/exercise-abandonment?limit=50",
-                { token: tokens.admin },
-            );
-            assert.equal(response.status, 200);
-            const row = findRow(response.body);
-            assert.ok(row);
-            assert.equal(row.abandonedClients, 0);
-            assert.equal(row.abandonmentRate, 0);
+            try {
+                const response = await request(
+                    "GET",
+                    `/api/report/exercise-abandonment?limit=10&programId=${fixture.programId}`,
+                    { token: tokens.admin },
+                );
+                assert.equal(response.status, 200);
+                const row = findRow(response.body);
+                assert.ok(row);
+                assert.equal(row.abandonedClients, 0);
+                assert.equal(row.abandonmentRate, 0);
 
-            // Para el CLIENT el ejercicio realizado recientemente ni siquiera
-            // aparece: solo ve sus ejercicios abandonados.
-            const client = await request(
-                "GET",
-                "/api/report/exercise-abandonment?limit=50",
-                { token: tokens.client9 },
-            );
-            assert.equal(client.status, 200);
-            assert.equal(findRow(client.body), undefined);
+                // Para el CLIENT el ejercicio realizado recientemente ni
+                // siquiera aparece: solo ve sus ejercicios abandonados.
+                const client = await request(
+                    "GET",
+                    `/api/report/exercise-abandonment?limit=10&programId=${fixture.programId}`,
+                    { token: tokens.client9 },
+                );
+                assert.equal(client.status, 200);
+                assert.equal(findRow(client.body), undefined);
+            } finally {
+                // Se restaura el escenario para las demás pruebas.
+                await prisma.session.update({
+                    where: { idSession: fixture.client9SessionId },
+                    data: { date: new Date(Date.now() - 60 * DAY_MS) },
+                });
+            }
+        });
 
-            // Se restaura el escenario para las demás pruebas.
-            await prisma.session.update({
-                where: { idSession: fixture.client9SessionId },
-                data: { date: new Date(Date.now() - 60 * DAY_MS) },
+        test("un cliente que nunca hizo el ejercicio no cuenta como abandonado", async () => {
+            await prisma.assignedRoutine.create({
+                data: {
+                    idClient: 11,
+                    idRoutine: fixture.routineId,
+                    state: "Activo",
+                },
             });
+
+            try {
+                const response = await request(
+                    "GET",
+                    `/api/report/exercise-abandonment?limit=10&programId=${fixture.programId}`,
+                    { token: tokens.admin },
+                );
+                assert.equal(response.status, 200);
+                const row = findRow(response.body);
+                assert.ok(row);
+                // El cliente 11 está asignado pero no lo ejecutó nunca.
+                assert.equal(row.assignedClients, 3);
+                assert.equal(row.abandonedClients, 1);
+                assert.equal(row.abandonmentRate, 33.3);
+            } finally {
+                await prisma.assignedRoutine.deleteMany({
+                    where: {
+                        idClient: 11,
+                        idRoutine: fixture.routineId,
+                    },
+                });
+            }
         });
     });
 
@@ -383,7 +417,7 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
         test("el TRAINER con permiso ve el programa y el que no lo tiene no", async () => {
             const withAccess = await request(
                 "GET",
-                "/api/report/exercise-abandonment?limit=50",
+                "/api/report/exercise-abandonment?limit=10",
                 { token: tokens.trainer7 },
             );
             assert.equal(withAccess.status, 200);
@@ -391,7 +425,7 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
 
             const withoutAccess = await request(
                 "GET",
-                "/api/report/exercise-abandonment?limit=50",
+                "/api/report/exercise-abandonment?limit=10",
                 { token: tokens.trainer8 },
             );
             assert.equal(withoutAccess.status, 200);
@@ -401,7 +435,7 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
         test("el CLIENT ve como máximo 10 ejercicios abandonados", async () => {
             const many = await request(
                 "GET",
-                "/api/report/exercise-abandonment?limit=50",
+                "/api/report/exercise-abandonment?limit=10",
                 { token: tokens.client9 },
             );
             assert.equal(many.status, 200);
@@ -438,6 +472,15 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
                 await request(
                     "GET",
                     "/api/report/exercise-abandonment?limit=0",
+                    { token: tokens.admin },
+                ),
+                400,
+                "INVALID_DATA",
+            );
+            assertError(
+                await request(
+                    "GET",
+                    "/api/report/exercise-abandonment?limit=11",
                     { token: tokens.admin },
                 ),
                 400,
