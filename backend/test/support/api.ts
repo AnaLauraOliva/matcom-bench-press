@@ -157,4 +157,8 @@ export const SEED_USERS = {
         email: "firefist.client@gym.test",
         password: "WeWillRockYou2026!",
     },
+    client14: {
+        email: "laura.mendez@gym.test",
+        password: "WeWillRockYou2026!",
+    },
 } as const;
