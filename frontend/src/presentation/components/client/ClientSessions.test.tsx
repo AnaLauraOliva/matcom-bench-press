@@ -1,0 +1,222 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { ClientProgram } from '../../../domain/entities/ClientProfile'
+import type {
+  ClientProgressReport,
+  ClientRoutine,
+  SessionProgressRow,
+  WorkoutSession,
+} from '../../../domain/entities/ClientTraining'
+import { sortProgressRows } from './ClientProgressCharts'
+import ClientSessions from './ClientSessions'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const ROUTINE: ClientRoutine = {
+  id: 1,
+  name: 'Fuerza cuerpo completo',
+  date: '2026-10-12',
+  idCreator: 6,
+  creatorName: 'Satoru Gojo',
+  creatorSpecialty: 'Fuerza',
+  programNames: ['Hipertrofia inicial'],
+  validationStatus: 'Aprobada',
+  hasStructure: true,
+  isActive: true,
+  blocks: [
+    {
+      type: 'Serie',
+      order: 1,
+      duration: null,
+      repetitions: null,
+      rest: 60,
+      exercises: [
+        {
+          exerciseId: 1,
+          exerciseName: 'Press de banca',
+          order: 1,
+          sets: 4,
+          repetitions: 8,
+          time: null,
+          intensity: 'Alto',
+        },
+        {
+          exerciseId: 2,
+          exerciseName: 'Plancha Abdominal',
+          order: 2,
+          sets: 3,
+          repetitions: null,
+          time: 40,
+          intensity: 'Medio',
+        },
+      ],
+      blocks: [],
+    },
+  ],
+}
+
+const PROGRAMS: ClientProgram[] = [
+  {
+    programId: 1,
+    programName: 'Hipertrofia inicial',
+    programObjective: 'Fuerza base',
+    programActive: true,
+    state: 'Activo',
+    registrationDate: '2026-10-01',
+  },
+]
+
+const REPORT: ClientProgressReport = {
+  totalSessions: 2,
+  averageCompletionRate: 75,
+  totalMinutes: 105,
+  byIntensity: [
+    { intensity: 'Bajo', totalExercises: 0, completedExercises: 0, completionRate: 0 },
+    { intensity: 'Medio', totalExercises: 2, completedExercises: 2, completionRate: 100 },
+    { intensity: 'Alto', totalExercises: 2, completedExercises: 1, completionRate: 50 },
+  ],
+  history: [
+    {
+      sessionId: 1,
+      executedAt: '2026-10-15',
+      routineName: 'Fuerza cuerpo completo',
+      programName: 'Hipertrofia inicial',
+      durationMinutes: 60,
+      completedCount: 1,
+      totalCount: 2,
+      completionRate: 50,
+    },
+    {
+      sessionId: 2,
+      executedAt: '2026-10-18',
+      routineName: 'Fuerza cuerpo completo',
+      programName: 'Hipertrofia inicial',
+      durationMinutes: 45,
+      completedCount: 2,
+      totalCount: 2,
+      completionRate: 100,
+    },
+  ],
+}
+
+describe('sortProgressRows', () => {
+  it('ordena por cualquier columna en dirección ascendente y descendente', () => {
+    const rows: SessionProgressRow[] = REPORT.history
+
+    expect(
+      sortProgressRows(rows, 'completionRate', 'asc').map((r) => r.sessionId),
+    ).toEqual([1, 2])
+    expect(
+      sortProgressRows(rows, 'completionRate', 'desc').map((r) => r.sessionId),
+    ).toEqual([2, 1])
+    expect(
+      sortProgressRows(rows, 'durationMinutes', 'asc').map((r) => r.durationMinutes),
+    ).toEqual([45, 60])
+  })
+})
+
+describe('ClientSessions', () => {
+  it('permite desmarcar ejercicios y registrar la sesión ejecutada', async () => {
+    const onLogSession = vi.fn().mockResolvedValue({
+      id: 99,
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      programName: 'Hipertrofia inicial',
+      executedAt: '2026-12-13',
+      durationMinutes: 45,
+      completionRate: 50,
+      exerciseResults: [],
+    } satisfies WorkoutSession)
+
+    render(
+      <ClientSessions
+        clientName="Light Yagami"
+        routines={[ROUTINE]}
+        sessions={[]}
+        enrolledPrograms={PROGRAMS}
+        progressReport={REPORT}
+        isLoggingSession={false}
+        onLogSession={onLogSession}
+        onFilterByProgram={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Cumplimiento estimado: 100%')).toBeInTheDocument()
+
+    // Desmarca el segundo ejercicio (Plancha Abdominal).
+    const checkboxes = screen.getAllByRole('checkbox')
+    fireEvent.click(checkboxes[1])
+    expect(screen.getByText('Cumplimiento estimado: 50%')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar sesión/i }))
+
+    await waitFor(() => {
+      expect(onLogSession).toHaveBeenCalledWith({
+        routineId: 1,
+        durationMinutes: 45,
+        overallNotes: '',
+        exerciseResults: [
+          {
+            exerciseId: 1,
+            exerciseName: 'Press de banca',
+            intensity: 'Alto',
+            completed: true,
+          },
+          {
+            exerciseId: 2,
+            exerciseName: 'Plancha Abdominal',
+            intensity: 'Medio',
+            completed: false,
+          },
+        ],
+      })
+    })
+  })
+
+  it('cambia a la pestaña de reportes, filtra por programa, ordena y exporta a PDF', async () => {
+    const onFilterByProgram = vi.fn().mockResolvedValue(undefined)
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+
+    render(
+      <ClientSessions
+        clientName="Light Yagami"
+        routines={[ROUTINE]}
+        sessions={[]}
+        enrolledPrograms={PROGRAMS}
+        progressReport={REPORT}
+        isLoggingSession={false}
+        onLogSession={vi.fn()}
+        onFilterByProgram={onFilterByProgram}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+
+    expect(
+      screen.getByText('Desempeño por nivel de intensidad'),
+    ).toBeInTheDocument()
+
+    // Filtrar por programa.
+    fireEvent.click(screen.getByText('Todos los programas'))
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Hipertrofia inicial' }),
+    )
+    expect(onFilterByProgram).toHaveBeenCalledWith(1)
+
+    // Ordenar por Finalización.
+    fireEvent.click(screen.getByRole('button', { name: /Finalización/i }))
+    const rates = screen
+      .getAllByText(/%$/)
+      .filter((el) => el.tagName === 'SPAN')
+      .map((el) => el.textContent)
+    expect(rates).toEqual(['50%', '100%'])
+
+    // Exportar a PDF.
+    fireEvent.click(screen.getByRole('button', { name: /Exportar a PDF/i }))
+    expect(printSpy).toHaveBeenCalledTimes(1)
+  })
+})
