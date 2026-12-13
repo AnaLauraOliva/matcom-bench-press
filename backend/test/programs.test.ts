@@ -895,4 +895,16 @@ describe("API de rutinas por programa", () => {
             assertError(response, 400, "INVALID_DATA");
         });
     });
+
+    describe("POST /api/programs/:id/clients", () => {
+        test("no inscribe en Activo en un programa inactivo", async () => {
+            // El programa 5 está inactivo en el seed.
+            const response = await request("POST", "/api/programs/5/clients", {
+                token: sessions.admin,
+                body: { clientId: 21, state: "Activo" },
+            });
+
+            assertError(response, 409, "PROGRAM_INACTIVE");
+        });
+    });
 });

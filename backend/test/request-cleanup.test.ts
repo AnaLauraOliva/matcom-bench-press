@@ -18,11 +18,20 @@ import { PrismaUserProfileDataSource } from "../src/infrastructure/database/pris
 // Los dobles solo implementan los métodos que usan los flujos bajo prueba.
 const asPrisma = (fake: unknown): PrismaClient => fake as PrismaClient;
 
-function programPrisma() {
+function programPrisma(options?: {
+    readonly programActive?: boolean;
+    readonly assignments?: readonly { idClient: number; idRoutine: number }[];
+    readonly otherActiveSharedCounts?: readonly number[];
+}) {
     const deleted: unknown[] = [];
+    const deactivated: { idClient: number; idRoutine: number }[] = [];
+    const otherActiveSharedCounts = [...(options?.otherActiveSharedCounts ?? [])];
     const tx = {
         trainingProgram: {
-            findUnique: async () => ({ idProgram: 1 }),
+            findUnique: async () => ({
+                idProgram: 1,
+                active: options?.programActive ?? true,
+            }),
             update: async () => ({ idProgram: 1 }),
         },
         programCoversGroup: {
@@ -35,12 +44,25 @@ function programPrisma() {
                 return { count: 1 };
             },
         },
+        assignedRoutine: {
+            findMany: async () => options?.assignments ?? [],
+            update: async (args: {
+                where: { idClient_idRoutine: { idClient: number; idRoutine: number } };
+                data: { state: string };
+            }) => {
+                deactivated.push(args.where.idClient_idRoutine);
+                return { ...args.where.idClient_idRoutine, state: args.data.state };
+            },
+        },
+        routineBelongProgram: {
+            count: async () => otherActiveSharedCounts.shift() ?? 0,
+        },
     };
     const prisma = {
         $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> =>
             fn(tx),
     };
-    return { prisma: asPrisma(prisma), deleted };
+    return { prisma: asPrisma(prisma), deleted, deactivated };
 }
 
 function routinePrisma() {
@@ -109,6 +131,43 @@ describe("Limpieza al desactivar un programa", () => {
         await dataSource.updateProgram(1, { active: true, name: "Nuevo" });
 
         assert.deepEqual(deleted, []);
+    });
+
+    test("desactiva las rutinas asignadas que pierden su único programa activo compartido", async () => {
+        const { prisma, deactivated } = programPrisma({
+            assignments: [{ idClient: 10, idRoutine: 3 }],
+            otherActiveSharedCounts: [0],
+        });
+        const dataSource = new PrismaProgramManagementDataSource(prisma);
+
+        const updated = await dataSource.updateProgram(1, { active: false });
+
+        assert.equal(updated, true);
+        assert.deepEqual(deactivated, [{ idClient: 10, idRoutine: 3 }]);
+    });
+
+    test("conserva las rutinas asignadas que comparten otro programa activo", async () => {
+        const { prisma, deactivated } = programPrisma({
+            assignments: [{ idClient: 10, idRoutine: 3 }],
+            otherActiveSharedCounts: [1],
+        });
+        const dataSource = new PrismaProgramManagementDataSource(prisma);
+
+        await dataSource.updateProgram(1, { active: false });
+
+        assert.deepEqual(deactivated, []);
+    });
+
+    test("no toca las asignaciones si el programa ya estaba inactivo", async () => {
+        const { prisma, deactivated } = programPrisma({
+            programActive: false,
+            assignments: [{ idClient: 10, idRoutine: 3 }],
+        });
+        const dataSource = new PrismaProgramManagementDataSource(prisma);
+
+        await dataSource.updateProgram(1, { active: false });
+
+        assert.deepEqual(deactivated, []);
     });
 });
 

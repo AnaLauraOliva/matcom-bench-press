@@ -76,6 +76,71 @@ async function setEnrollmentState(
     return current;
 }
 
+// Crea programas temporales activos y una rutina que pertenece a todos ellos.
+async function createTempProgramsWithRoutine(
+    label: string,
+    programCount: number,
+): Promise<{ programIds: number[]; routineId: number }> {
+    const programIds: number[] = [];
+    for (let index = 0; index < programCount; index++) {
+        const program = await prisma.trainingProgram.create({
+            data: {
+                name: `${TEMP_PREFIX} ${label} ${index}__`,
+                active: true,
+                objective: "Prueba de desactivación de programa",
+                description:
+                    "Programa temporal para verificar la desactivación de rutinas asignadas.",
+            },
+            select: { idProgram: true },
+        });
+        programIds.push(program.idProgram);
+    }
+
+    const routine = await prisma.routine.create({
+        data: {
+            name: `${TEMP_PREFIX} rutina ${label}__`,
+            date: new Date("2026-12-03"),
+            strength: 1,
+            flexibility: 0,
+            cardio: 0,
+            exercisesNumber: 3,
+            automaticGeneration: false,
+            idCreator: 6,
+        },
+        select: { idRoutine: true },
+    });
+
+    await prisma.routineBelongProgram.createMany({
+        data: programIds.map((idProgram) => ({
+            idProgram,
+            idRoutine: routine.idRoutine,
+        })),
+    });
+
+    return { programIds, routineId: routine.idRoutine };
+}
+
+async function assignmentState(
+    idClient: number,
+    idRoutine: number,
+): Promise<string | undefined> {
+    const row = await prisma.assignedRoutine.findUnique({
+        where: { idClient_idRoutine: { idClient, idRoutine } },
+        select: { state: true },
+    });
+    return row?.state;
+}
+
+async function deactivateProgram(
+    idProgram: number,
+): Promise<void> {
+    const response = await request("PATCH", `/api/programs/${idProgram}`, {
+        token: tokens.admin,
+        body: { active: false },
+    });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+}
+
 describe("Asignación de rutinas (POST /api/routines/:id/assignments)", () => {
     before(async () => {
         tokens.admin = await login(
@@ -268,6 +333,119 @@ describe("Asignación de rutinas (POST /api/routines/:id/assignments)", () => {
                 409,
                 "ROUTINE_NOT_SHARED_WITH_CLIENT",
             );
+        } finally {
+            await cleanupTempData();
+        }
+    });
+
+    test("no reactiva una asignación si la rutina solo comparte un programa inactivo", async () => {
+        // Camila (20) tiene asignada la rutina 6, que solo pertenece al
+        // programa 5 (inactivo). Reactivarla no debe saltarse la regla de
+        // programas activos.
+        const key = { idClient: 20, idRoutine: 6 };
+        const original = await prisma.assignedRoutine.findUnique({
+            where: { idClient_idRoutine: key },
+            select: { state: true },
+        });
+        assert.ok(original);
+
+        try {
+            await prisma.assignedRoutine.update({
+                where: { idClient_idRoutine: key },
+                data: { state: "Inactivo" },
+            });
+
+            assertError(
+                await request("PATCH", "/api/routines/6/assignments/20", {
+                    token: tokens.admin,
+                    body: { state: "Activo" },
+                }),
+                409,
+                "ROUTINE_NOT_SHARED_WITH_CLIENT",
+            );
+        } finally {
+            await prisma.assignedRoutine.update({
+                where: { idClient_idRoutine: key },
+                data: { state: original.state },
+            });
+        }
+    });
+
+    test("desactivar un programa desasigna la rutina si era su único programa activo compartido", async () => {
+        const { programIds, routineId } = await createTempProgramsWithRoutine(
+            "desactivar unico programa",
+            1,
+        );
+        const [programId] = programIds;
+
+        try {
+            await prisma.programEnrollment.create({
+                data: { idClient: 10, idProgram: programId!, state: "Activo" },
+            });
+            await prisma.assignedRoutine.create({
+                data: { idClient: 10, idRoutine: routineId, state: "Activo" },
+            });
+
+            await deactivateProgram(programId!);
+
+            assert.equal(await assignmentState(10, routineId), "Inactivo");
+        } finally {
+            await cleanupTempData();
+        }
+    });
+
+    test("desactivar un programa conserva la asignación si comparte otro programa activo", async () => {
+        const { programIds, routineId } = await createTempProgramsWithRoutine(
+            "desactivar con otro activo",
+            2,
+        );
+        const [firstProgram, secondProgram] = programIds;
+
+        try {
+            for (const idProgram of programIds) {
+                await prisma.programEnrollment.create({
+                    data: { idClient: 10, idProgram, state: "Activo" },
+                });
+            }
+            await prisma.assignedRoutine.create({
+                data: { idClient: 10, idRoutine: routineId, state: "Activo" },
+            });
+
+            await deactivateProgram(firstProgram!);
+            assert.equal(await assignmentState(10, routineId), "Activo");
+
+            await deactivateProgram(secondProgram!);
+            assert.equal(await assignmentState(10, routineId), "Inactivo");
+        } finally {
+            await cleanupTempData();
+        }
+    });
+
+    test("desactivar un programa desasigna la rutina si la inscripción del otro programa no está Activo", async () => {
+        const { programIds, routineId } = await createTempProgramsWithRoutine(
+            "desactivar con inscripcion inactiva",
+            2,
+        );
+        const [firstProgram, secondProgram] = programIds;
+
+        try {
+            await prisma.programEnrollment.create({
+                data: { idClient: 10, idProgram: firstProgram!, state: "Activo" },
+            });
+            await prisma.programEnrollment.create({
+                data: {
+                    idClient: 10,
+                    idProgram: secondProgram!,
+                    state: "Inactivo",
+                },
+            });
+            await prisma.assignedRoutine.create({
+                data: { idClient: 10, idRoutine: routineId, state: "Activo" },
+            });
+
+            await deactivateProgram(firstProgram!);
+
+            assert.equal(await assignmentState(10, routineId), "Inactivo");
         } finally {
             await cleanupTempData();
         }

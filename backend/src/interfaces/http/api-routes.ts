@@ -2503,7 +2503,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "changeAssignmentState",
         summary: "Cambiar el estado de una asignación (desasignar)",
         description:
-            "Cambia el estado de la rutina asignada a un cliente: `Activo`, `Inactivo` o `Completado`. Desasignar es el estado `Inactivo`: la asignación no se borra, para conservar las sesiones ya registradas. Reactivar (`Activo`) exige que el cliente tenga la cuenta activa. Es idempotente: si ya tiene ese estado, responde 200 sin cambios. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Para asignar por primera vez usa POST /api/routines/:id/assignments.",
+            "Cambia el estado de la rutina asignada a un cliente: `Activo`, `Inactivo` o `Completado`. Desasignar es el estado `Inactivo`: la asignación no se borra, para conservar las sesiones ya registradas. Reactivar (`Activo`) exige que el cliente tenga la cuenta activa y que la rutina comparta al menos un programa activo con una inscripción `Activo` del cliente; para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Es idempotente: si ya tiene ese estado, responde 200 sin cambios. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Para asignar por primera vez usa POST /api/routines/:id/assignments.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "`id`: identificador de la rutina. `clientId`: identificador del cliente.",
@@ -2540,6 +2540,8 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAssignmentNotFound,
             clientNotFound,
             clientInactive,
+            routineNotSharedWithClient,
+            routineAssignmentPermissionDenied,
             ...commonErrors,
         ],
     },
@@ -2790,7 +2792,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateProgram",
         summary: "Editar programa de entrenamiento",
         description:
-            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico) y elimina sus solicitudes pendientes de inscripción. Solo ADMIN.",
+            "Modifica parcialmente un programa: solo se cambian los campos enviados (al menos uno). Si se envía `muscleGroupIds`, reemplaza todos los grupos anteriores. `active: false` desactiva el programa (no existe borrado físico, para conservar el histórico), elimina sus solicitudes pendientes de inscripción y desasigna (estado `Inactivo`) las rutinas asignadas que solo compartían ese programa activo con el cliente. Solo ADMIN.",
         tag: "Programas",
         auth: "required",
         paramDescription: "Identificador entero positivo del programa.",

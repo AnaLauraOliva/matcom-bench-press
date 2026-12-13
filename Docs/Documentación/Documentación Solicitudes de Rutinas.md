@@ -238,6 +238,7 @@ Errores del endpoint de aceptación:
 7. Aceptar consume la solicitud si existe, de forma transaccional junto con la asignación.
 8. Rechazar y cancelar eliminan la fila; no se guarda histórico de solicitudes resueltas.
 9. Al eliminar una rutina se eliminan sus solicitudes pendientes de asignación. Al desactivar o eliminar un cliente se eliminan todas sus solicitudes pendientes de asignación.
+10. Al desactivar un programa se desasignan (estado `Inactivo`) las rutinas asignadas que solo compartían ese programa activo con el cliente: dejan de cumplir la regla de programa activo compartido. Si la rutina comparte otro programa activo con una inscripción `Activo` del cliente, la asignación se conserva.
 
 ## 6. Ubicación en el código
 

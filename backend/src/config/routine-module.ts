@@ -154,6 +154,7 @@ export function createRoutineControllers({
         assignmentPolicy,
         assignableClients,
         routineAssignments,
+        routineAssignmentRequests,
     );
     const listClientRoutines = new ListClientRoutinesInteractor( 
         accessChecker,

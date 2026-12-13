@@ -210,19 +210,24 @@ class TestPresenter implements ICreateManualRoutineOutputBoundary {
         this.failure = error;
         const statuses: Record<string, number> = {
             INSUFFICIENT_MUSCLE_COVERAGE: 422,
+            PROGRAM_INACTIVE: 409,
         };
         this.status = statuses[error.code] ?? 400;
     }
 }
 
-function createFakes(options?: { failMongoSave?: boolean }) {
+function createFakes(options?: {
+    failMongoSave?: boolean;
+    programs?: readonly IProgramGenerationTarget[];
+}) {
     const savedInPostgres: INewRoutineData[] = [];
     const deletedFromPostgres: number[] = [];
     const savedInMongo = new Map<number, IRoutineStructureData>();
     let nextId = 200;
 
     const routines = {
-        findProgramsForGeneration: async () => PROGRAMS,
+        findProgramsForGeneration: async () =>
+            options?.programs ?? PROGRAMS,
         create: async (data: INewRoutineData): Promise<IRoutineSummary> => {
             savedInPostgres.push(data);
             const id = nextId++;
@@ -314,6 +319,22 @@ describe("CreateManualRoutineInteractor", () => {
         );
 
         assert.equal(presenter.failure?.code, "ROUTINE_GENERATION_FORBIDDEN");
+        assert.equal(fakes.savedInPostgres.length, 0);
+    });
+
+    test("rechaza un programa inactivo con PROGRAM_INACTIVE", async () => {
+        const fakes = createFakes({
+            programs: [{ ...PROGRAMS[0]!, active: false }],
+        });
+        const presenter = new TestPresenter();
+
+        await fakes.interactor.execute(
+            { actor: headTrainer, data: input() },
+            presenter,
+        );
+
+        assert.equal(presenter.status, 409);
+        assert.equal(presenter.failure?.code, "PROGRAM_INACTIVE");
         assert.equal(fakes.savedInPostgres.length, 0);
     });
 
