@@ -148,7 +148,7 @@ export function SessionEvolutionChart({
     <article className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
       <h3 className="font-bold text-[#214c48]">Evolución por sesión</h3>
       <p className="mt-1 text-xs text-[#91a29f]">
-        Porcentaje de cumplimiento en tus últimas {ordered.length} sesiones
+        Porcentaje de cumplimiento en las últimas {ordered.length} sesiones
       </p>
 
       <div className="mt-4 overflow-x-auto">

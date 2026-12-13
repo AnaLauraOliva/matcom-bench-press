@@ -1,14 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  BarChart3,
-  CheckCircle2,
-  Clock,
-  PlusCircle,
-} from 'lucide-react'
+import { Activity, BarChart3, CheckCircle2, Clock, PlusCircle } from 'lucide-react'
 
 import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
@@ -19,17 +10,9 @@ import type {
 } from '../../../domain/entities/ClientTraining'
 import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
+import ClientProgressReportView from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'
-import ExportPdfButton from '../common/ExportPdfButton'
 import NumberField from '../common/NumberField'
-import ScrollArea from '../common/ScrollArea'
-import {
-  IntensityCompletionChart,
-  SessionEvolutionChart,
-  sortProgressRows,
-  type ProgressSortColumn,
-  type SortDirection,
-} from './ClientProgressCharts'
 import { extractRoutineExercises } from './routineBlockStrategies'
 
 type ClientSessionsProps = {
@@ -49,8 +32,7 @@ type SessionsTab = 'log' | 'reports'
 
 /**
  * Gestiona el registro de sesiones ejecutadas ante una rutina asignada
- * y la pestaña de reportes de progreso con filtros por programa/rutina,
- * gráficos SVG, ordenamiento por columna y exportación a PDF.
+ * y delega la pestaña de reportes al componente compartido `ClientProgressReportView`.
  */
 function ClientSessions({
   clientName,
@@ -76,9 +58,6 @@ function ClientSessions({
   const [completedMap, setCompletedMap] = useState<Record<number, boolean>>({})
   const [logError, setLogError] = useState<string | null>(null)
   const [logSuccess, setLogSuccess] = useState<string | null>(null)
-
-  const [sortColumn, setSortColumn] = useState<ProgressSortColumn>('executedAt')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
   const selectedRoutine = useMemo(
     () =>
@@ -147,39 +126,6 @@ function ClientSessions({
     }
   }
 
-  const handleSort = (column: ProgressSortColumn) => {
-    if (sortColumn === column) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortColumn(column)
-      setSortDirection(column === 'executedAt' ? 'desc' : 'asc')
-    }
-  }
-
-  const sortedHistory = useMemo(() => {
-    if (!progressReport) return []
-    return sortProgressRows(progressReport.history, sortColumn, sortDirection)
-  }, [progressReport, sortColumn, sortDirection])
-
-  const selectedProgramName =
-    enrolledPrograms.find((program) => program.programId === selectedProgramId)
-      ?.programName ?? 'Todos los programas'
-
-  const selectedFilterRoutineName =
-    routines.find((item) => item.id === selectedRoutineId)?.name ??
-    'Todas las rutinas'
-
-  const renderSortIcon = (column: ProgressSortColumn) => {
-    if (sortColumn !== column) {
-      return <ArrowUpDown size={13} className="text-[#9bb2ae]" />
-    }
-    return sortDirection === 'asc' ? (
-      <ArrowUp size={13} className="text-[#00645d]" />
-    ) : (
-      <ArrowDown size={13} className="text-[#00645d]" />
-    )
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3ecea] bg-white p-3 print:hidden">
@@ -212,12 +158,6 @@ function ClientSessions({
             <BarChart3 size={16} /> Reportes de progreso
           </button>
         </div>
-
-        {activeTab === 'reports' && (
-          <ExportPdfButton
-            documentTitle={`MatCom-Progreso-${clientName}`}
-          />
-        )}
       </div>
 
       {activeTab === 'log' && (
@@ -422,190 +362,21 @@ function ClientSessions({
       )}
 
       {activeTab === 'reports' && (
-        <div className="space-y-6">
-          <div className="hidden border-b border-[#dce8e7] pb-4 print:block">
-            <h2 className="text-xl font-extrabold text-[#004c4c]">
-              MatCom Bench Press · Reporte de Progreso
-            </h2>
-            <p className="mt-1 text-xs text-[#52716d]">
-              Cliente: {clientName} · Programa: {selectedProgramName} · Rutina:{' '}
-              {selectedFilterRoutineName} · Emitido el{' '}
-              {new Date().toISOString().slice(0, 10)}
-            </p>
-          </div>
-
-          <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e3ecea] bg-white p-5 lg:flex-row lg:items-center sm:p-6">
-            <div>
-              <h2 className="font-bold text-[#214c48]">
-                Progreso por programa y rutina
-              </h2>
-              <p className="mt-1 text-xs text-[#91a29f]">
-                Filtra tus métricas por programa o rutina y ordena cualquier
-                columna
-              </p>
-            </div>
-
-            <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-120 print:hidden">
-              <CustomSelect
-                value={selectedProgramId ? String(selectedProgramId) : ''}
-                placeholder="Todos los programas"
-                ariaLabel="Filtrar reporte por programa"
-                options={[
-                  { value: '', label: 'Todos los programas' },
-                  ...enrolledPrograms.map((program) => ({
-                    value: String(program.programId),
-                    label: program.programName,
-                  })),
-                ]}
-                onChange={(value) =>
-                  void onFilterProgress({
-                    programId: value ? Number(value) : undefined,
-                    routineId: selectedRoutineId,
-                  })
-                }
-              />
-
-              <CustomSelect
-                value={selectedRoutineId ? String(selectedRoutineId) : ''}
-                placeholder="Todas las rutinas"
-                ariaLabel="Filtrar reporte por rutina"
-                options={[
-                  { value: '', label: 'Todas las rutinas' },
-                  ...routines.map((routine) => ({
-                    value: String(routine.id),
-                    label: routine.name,
-                  })),
-                ]}
-                onChange={(value) =>
-                  void onFilterProgress({
-                    programId: selectedProgramId,
-                    routineId: value ? Number(value) : undefined,
-                  })
-                }
-              />
-            </div>
-          </section>
-
-          {progressReport && (
-            <>
-              <section className="grid gap-4 sm:grid-cols-3">
-                <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
-                  <p className="text-xs font-semibold text-[#78908d]">
-                    Sesiones en el periodo
-                  </p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
-                    {progressReport.totalSessions}
-                  </p>
-                </article>
-                <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
-                  <p className="text-xs font-semibold text-[#78908d]">
-                    Finalización promedio
-                  </p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
-                    {progressReport.averageCompletionRate}%
-                  </p>
-                </article>
-                <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
-                  <p className="text-xs font-semibold text-[#78908d]">
-                    Tiempo acumulado
-                  </p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
-                    {progressReport.totalMinutes} min
-                  </p>
-                </article>
-              </section>
-
-              <section className="grid gap-6 lg:grid-cols-2">
-                <IntensityCompletionChart
-                  metrics={progressReport.byIntensity}
-                />
-                <SessionEvolutionChart history={progressReport.history} />
-              </section>
-
-              <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
-                <div className="mb-4">
-                  <h3 className="font-bold text-[#214c48]">
-                    Detalle tabular de desempeño
-                  </h3>
-                  <p className="mt-1 text-xs text-[#91a29f]">
-                    Haz clic en los encabezados para ordenar los resultados
-                  </p>
-                </div>
-
-                {sortedHistory.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-[#91a29f]">
-                    No hay sesiones registradas para los filtros seleccionados.
-                  </p>
-                ) : (
-                  <ScrollArea className="overflow-x-auto">
-                    <table className="w-full min-w-160 text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
-                          {(
-                            [
-                              ['executedAt', 'Fecha'],
-                              ['routineName', 'Rutina'],
-                              ['programName', 'Programa'],
-                              ['durationMinutes', 'Duración'],
-                              ['completedCount', 'Ejercicios'],
-                              ['completionRate', 'Finalización'],
-                            ] as const
-                          ).map(([column, label]) => (
-                            <th key={column} className="px-3 py-3 font-bold">
-                              <button
-                                type="button"
-                                onClick={() => handleSort(column)}
-                                className="inline-flex items-center gap-1.5 uppercase hover:text-[#004c4c]"
-                              >
-                                <span>{label}</span>
-                                {renderSortIcon(column)}
-                              </button>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sortedHistory.map((row) => (
-                          <tr
-                            key={row.sessionId}
-                            className="border-b border-[#f0f4f3] last:border-0"
-                          >
-                            <td className="px-3 py-3.5 text-[#718783]">
-                              {formatDate(row.executedAt)}
-                            </td>
-                            <td className="px-3 py-3.5 font-semibold text-[#315652]">
-                              {row.routineName}
-                            </td>
-                            <td className="px-3 py-3.5 text-[#718783]">
-                              {row.programName}
-                            </td>
-                            <td className="px-3 py-3.5 text-[#718783]">
-                              {row.durationMinutes} min
-                            </td>
-                            <td className="px-3 py-3.5 text-[#718783]">
-                              {row.completedCount}/{row.totalCount}
-                            </td>
-                            <td className="px-3 py-3.5">
-                              <span
-                                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                                  row.completionRate >= 80
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-amber-50 text-amber-700'
-                                }`}
-                              >
-                                {row.completionRate}%
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </ScrollArea>
-                )}
-              </section>
-            </>
-          )}
-        </div>
+        <ClientProgressReportView
+          clientName={clientName}
+          programs={enrolledPrograms.map((program) => ({
+            id: program.programId,
+            name: program.programName,
+          }))}
+          routines={routines.map((routine) => ({
+            id: routine.id,
+            name: routine.name,
+          }))}
+          report={progressReport}
+          selectedProgramId={selectedProgramId}
+          selectedRoutineId={selectedRoutineId}
+          onFilterChange={onFilterProgress}
+        />
       )}
     </div>
   )

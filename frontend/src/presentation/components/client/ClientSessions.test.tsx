@@ -8,7 +8,7 @@ import type {
   SessionProgressRow,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
-import { sortProgressRows } from './ClientProgressCharts'
+import { sortProgressRows } from '../common/ClientProgressCharts'
 import ClientSessions from './ClientSessions'
 
 afterEach(() => {
@@ -199,7 +199,6 @@ describe('ClientSessions', () => {
       screen.getByText('Desempeño por nivel de intensidad'),
     ).toBeInTheDocument()
 
-    // Filtrar por programa.
     fireEvent.click(
       screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
     )
@@ -211,7 +210,6 @@ describe('ClientSessions', () => {
       routineId: undefined,
     })
 
-    // Filtrar por rutina.
     fireEvent.click(
       screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
     )
@@ -223,7 +221,6 @@ describe('ClientSessions', () => {
       routineId: 1,
     })
 
-    // Ordenar por Finalización.
     fireEvent.click(screen.getByRole('button', { name: /Finalización/i }))
     const rates = screen
       .getAllByText(/%$/)
@@ -231,7 +228,6 @@ describe('ClientSessions', () => {
       .map((el) => el.textContent)
     expect(rates).toEqual(['50%', '100%'])
 
-    // Exportar a PDF.
     fireEvent.click(screen.getByRole('button', { name: /Exportar a PDF/i }))
     expect(printSpy).toHaveBeenCalledTimes(1)
   })
