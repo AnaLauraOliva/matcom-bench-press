@@ -22,19 +22,6 @@ export interface IAutomaticGeneratedRoutineItem {
     readonly parameters: IGenerationParameters;
 }
 
-// Filtros que acotan el conjunto de generaciones
-export interface IAutomaticGeneratedRoutineRange {
-    readonly dateFrom?: Date;
-    readonly dateTo?: Date;
-    readonly creatorName?: String;
-}
-
-export interface IAutomaticGeneratedRoutineFilters extends IAutomaticGeneratedRoutineRange {
-    readonly sortOrder: RoutineSortOrder;
-    readonly page: number;
-    readonly limit: number;
-}
-
 // Cuántas rutinas generadas por cada entrenador hubo en un día
 export interface IGeneratedRoutineDailyCount {
     readonly date: Date;
