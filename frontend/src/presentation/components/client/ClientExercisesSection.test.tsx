@@ -80,7 +80,7 @@ describe('ClientExercisesSection', () => {
     )
 
     // Ordenar por intensidad ascendente (Bajo antes que Alto).
-    fireEvent.click(screen.getByRole('button', { name: /Intensidad/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Intensidad' }))
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('Caminata rápida')
     expect(rows[1]).toHaveTextContent('Press de banca')
