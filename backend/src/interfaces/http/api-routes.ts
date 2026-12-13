@@ -3,6 +3,7 @@ import type { IHttpController } from "./http-types.js";
 import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { ADJUSTMENT_REQUEST_STATES } from "../../domain/entities/adjustment-request.js";
+import { ROUTINE_CREATION_REQUEST_STATES } from "../../domain/entities/routine-creation-request.js";
 import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
 import {
     createAdjustmentRequestBodySchema,
@@ -58,6 +59,11 @@ import {
     createRoutineAssignmentRequestBodySchema,
     listRoutineAssignmentRequestsQuerySchema,
 } from "../validators/routine-assignment-request-schemas.js";
+import {
+    createRoutineCreationRequestBodySchema,
+    listRoutineCreationRequestsQuerySchema,
+    updateRoutineCreationRequestStateBodySchema,
+} from "../validators/routine-creation-request-schemas.js";
 import {
     listSessionsQuerySchema,
     registerSessionBodySchema,
@@ -118,6 +124,9 @@ export type ControllerName =
     | "createEnrollmentRequest"
     | "listEnrollmentRequests"
     | "deleteEnrollmentRequest"
+    | "createRoutineCreationRequest"
+    | "listRoutineCreationRequests"
+    | "updateRoutineCreationRequestState"
     | "createRoutineAssignmentRequest"
     | "listRoutineAssignmentRequests"
     | "deleteRoutineAssignmentRequest"
@@ -478,6 +487,31 @@ const enrollmentRequestStateNotAllowed: ApiErrorDoc = {
         'Un cliente no puede solicitar el estado "Completado" de su inscripción.',
     description:
         'Un cliente solo puede solicitar la baja ("Inactivo") o la reasignación ("Activo") de su propia inscripción.',
+};
+
+const routineCreationRequestAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_CREATION_REQUEST_ACCESS_DENIED",
+    message:
+        "No tienes permiso para esta operación sobre solicitudes de creación de rutinas.",
+    description:
+        "Solo un HEAD_TRAINER con permiso de validación en todos los programas puede crear la solicitud. Para aceptarla se necesita permiso de generación en todos sus programas. Cancelar es exclusivo del jefe de sala creador o de un ADMIN. Los CLIENT no participan en este flujo.",
+};
+
+const routineCreationRequestNotFound: ApiErrorDoc = {
+    status: 404,
+    code: "ROUTINE_CREATION_REQUEST_NOT_FOUND",
+    message: "No existe la solicitud de creación de rutina con id 5.",
+    description: "La solicitud indicada no existe.",
+};
+
+const routineCreationRequestInvalidTransition: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_CREATION_REQUEST_INVALID_TRANSITION",
+    message:
+        "La solicitud de creación de rutina 5 ya fue resuelta; solo se pueden gestionar solicitudes pendientes.",
+    description:
+        "Solo las solicitudes en estado PENDIENTE pueden aceptarse o cancelarse.",
 };
 
 const routineAssignmentNotAllowed: ApiErrorDoc = {
@@ -1042,6 +1076,64 @@ const enrollmentRequestExample = {
     programName: "Hipertrofia inicial",
     date: "2026-12-10T00:00:00.000Z",
     type: "ASIGNAR",
+};
+
+const routineCreationRequestProgramJsonSchema = {
+    type: "object",
+    required: ["id", "name"],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+    },
+} as const;
+
+const routineCreationRequestJsonSchema = {
+    type: "object",
+    required: [
+        "id",
+        "headTrainerId",
+        "headTrainerName",
+        "message",
+        "programs",
+        "state",
+        "date",
+    ],
+    properties: {
+        id: { type: "integer", minimum: 1 },
+        headTrainerId: {
+            type: "integer",
+            minimum: 1,
+            description: "Id del jefe de sala que creó la solicitud.",
+        },
+        headTrainerName: { type: "string" },
+        message: { type: "string" },
+        programs: {
+            type: "array",
+            items: routineCreationRequestProgramJsonSchema,
+        },
+        state: {
+            type: "string",
+            enum: ROUTINE_CREATION_REQUEST_STATES,
+        },
+        date: {
+            type: "string",
+            format: "date-time",
+            description: "Fecha en que se creó la solicitud.",
+        },
+    },
+} as const;
+
+const routineCreationRequestExample = {
+    id: 1,
+    headTrainerId: 6,
+    headTrainerName: "Satoru Gojo",
+    message: "Necesitamos una rutina de fuerza para el programa de hipertrofia.",
+    programs: [
+        { id: 1, name: "Hipertrofia inicial" },
+        { id: 2, name: "Fuerza avanzada" },
+    ],
+    state: "PENDIENTE",
+    date: "2026-12-12T00:00:00.000Z",
 };
 
 const routineAssignmentRequestJsonSchema = {
@@ -4041,6 +4133,103 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidData,
             ...enrollmentRequestSessionErrors,
             enrollmentRequestNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "post",
+        path: "/api/request/routine_creation",
+        controller: "createRoutineCreationRequest",
+        summary: "Solicitar la creación de una rutina",
+        description:
+            "Registra una solicitud de un HEAD_TRAINER para que se elabore una rutina nueva para uno o varios programas. El jefe de sala debe tener permiso de validación en TODOS los programas solicitados; los programas deben existir y estar activos. La solicitud nace en estado `PENDIENTE`. La aceptación no crea la rutina: solo marca la solicitud como `ACEPTADA` para que un entrenador con permiso de generación la elabore con el flujo normal. Un `CLIENT` no puede crear solicitudes.",
+        tag: "Solicitudes de creación de rutinas",
+        auth: "required",
+        requestSchema: createRoutineCreationRequestBodySchema,
+        success: {
+            status: 201,
+            description: "Solicitud de creación de rutina registrada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: routineCreationRequestJsonSchema },
+            },
+            example: { request: routineCreationRequestExample },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineCreationRequestAccessDenied,
+            programNotFound,
+            programInactive,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/request/routine_creation",
+        controller: "listRoutineCreationRequests",
+        summary: "Listar solicitudes de creación de rutinas",
+        description:
+            "Devuelve las solicitudes visibles para el actor. Un `ADMIN` ve todas; el HEAD_TRAINER que creó una solicitud ve todas las suyas (pendientes, aceptadas y canceladas); los demás `TRAINER` y `HEAD_TRAINER` solo ven las pendientes de programas en los que pueden generar rutinas en todos los programas de la solicitud. Un `CLIENT` recibe 403. Filtros por campos visibles: `search` (jefe de sala, mensaje o programa), `headTrainerName`, `message`, `programName`, `state`, `date` (día exacto) y rango `dateFrom`/`dateTo`. Ordena por `headTrainerName`, `message`, `programName`, `state` o `date` con `sortBy`/`sortOrder`; por defecto, fecha descendente. Los ids no se usan como filtros ni como campos de orden.",
+        tag: "Solicitudes de creación de rutinas",
+        auth: "required",
+        querySchema: listRoutineCreationRequestsQuerySchema,
+        success: {
+            status: 200,
+            description: "Solicitudes de creación de rutinas visibles para el actor.",
+            schema: {
+                type: "object",
+                required: ["requests"],
+                properties: {
+                    requests: {
+                        type: "array",
+                        items: routineCreationRequestJsonSchema,
+                    },
+                },
+            },
+            example: { requests: [routineCreationRequestExample] },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineCreationRequestAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "patch",
+        path: "/api/request/routine_creation/:id",
+        controller: "updateRoutineCreationRequestState",
+        summary: "Aceptar o cancelar una solicitud de creación de rutina",
+        description:
+            "Solo se pueden gestionar solicitudes en estado `PENDIENTE`. Aceptar (`ACEPTADA`) exige ser `ADMIN` o `TRAINER`/`HEAD_TRAINER` con permiso de generación en TODOS los programas de la solicitud. Cancelar (`CANCELADA`) solo lo puede hacer el HEAD_TRAINER que creó la solicitud o un `ADMIN`. El jefe de sala creador puede ver sus solicitudes en cualquier estado, pero no puede cancelar una que ya fue aceptada.",
+        tag: "Solicitudes de creación de rutinas",
+        auth: "required",
+        paramDescription:
+            "Identificador entero positivo de la solicitud de creación de rutina.",
+        requestSchema: updateRoutineCreationRequestStateBodySchema,
+        success: {
+            status: 200,
+            description: "Solicitud de creación de rutina actualizada.",
+            schema: {
+                type: "object",
+                required: ["request"],
+                properties: { request: routineCreationRequestJsonSchema },
+            },
+            example: {
+                request: {
+                    ...routineCreationRequestExample,
+                    state: "ACEPTADA",
+                },
+            },
+        },
+        errors: [
+            invalidData,
+            ...enrollmentRequestSessionErrors,
+            routineCreationRequestAccessDenied,
+            routineCreationRequestNotFound,
+            routineCreationRequestInvalidTransition,
             ...commonErrors,
         ],
     },
