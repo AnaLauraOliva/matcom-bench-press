@@ -18,6 +18,7 @@ import type {
 import { formatDate } from '../../utils/formatDate'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
+import ExportPdfButton from '../common/ExportPdfButton'
 import { RoutineBlockCard } from './routineBlockStrategies'
 
 type ClientRoutinesProps = {
@@ -43,7 +44,7 @@ const ADJUSTMENT_STATUS_STYLES: Record<AdjustmentRequestStatus, string> = {
 
 /**
  * Muestra las rutinas asignadas al cliente con su estructura variable de
- * bloques y gestiona el ciclo virtual de solicitud/cancelación de ajustes.
+ * bloques, exportación a PDF y solicitud/cancelación de ajustes.
  */
 function ClientRoutines({
   routines,
@@ -154,7 +155,7 @@ function ClientRoutines({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+      <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-bold text-[#214c48]">Tus rutinas asignadas</h2>
@@ -192,8 +193,14 @@ function ClientRoutines({
       </section>
 
       {currentRoutine && (
-        <div className="grid gap-6 xl:grid-cols-[1.55fr_1fr]">
-          <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
+        <div className="grid gap-6 xl:grid-cols-[1.55fr_1fr] print:block">
+          <div className="mb-4 hidden border-b border-[#dce8e7] pb-3 print:block">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#008d82]">
+              MatCom Bench Press · Plan de entrenamiento
+            </p>
+          </div>
+
+          <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6 print:border-0 print:p-0">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-[#edf2f1] pb-5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -223,13 +230,19 @@ function ClientRoutines({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={onGoToSessions}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#00645d]"
-              >
-                <Play size={14} /> Registrar ejecución
-              </button>
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <ExportPdfButton
+                  label="Exportar rutina a PDF"
+                  documentTitle={`MatCom-Rutina-${currentRoutine.name}`}
+                />
+                <button
+                  type="button"
+                  onClick={onGoToSessions}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#00645d]"
+                >
+                  <Play size={14} /> Registrar ejecución
+                </button>
+              </div>
             </div>
 
             {!currentRoutine.hasStructure ||
@@ -249,7 +262,7 @@ function ClientRoutines({
             )}
           </section>
 
-          <aside className="space-y-6">
+          <aside className="space-y-6 print:hidden">
             <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6">
               <div className="mb-5 flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-[#eaf5f3] text-[#008d82]">

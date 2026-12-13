@@ -7,7 +7,6 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
-  FileDown,
   PlusCircle,
 } from 'lucide-react'
 
@@ -18,8 +17,10 @@ import type {
   LogWorkoutSessionInput,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
+import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
 import CustomSelect from '../common/CustomSelect'
+import ExportPdfButton from '../common/ExportPdfButton'
 import NumberField from '../common/NumberField'
 import ScrollArea from '../common/ScrollArea'
 import {
@@ -38,17 +39,18 @@ type ClientSessionsProps = {
   enrolledPrograms: ClientProgram[]
   progressReport: ClientProgressReport | null
   selectedProgramId?: number
+  selectedRoutineId?: number
   isLoggingSession: boolean
   onLogSession: (input: LogWorkoutSessionInput) => Promise<WorkoutSession>
-  onFilterByProgram: (programId?: number) => Promise<void>
+  onFilterProgress: (filters: ProgressFilters) => Promise<void>
 }
 
 type SessionsTab = 'log' | 'reports'
 
 /**
  * Gestiona el registro de sesiones ejecutadas ante una rutina asignada
- * y la pestaña de reportes de progreso con gráficos, ordenamiento por columna
- * y exportación a PDF.
+ * y la pestaña de reportes de progreso con filtros por programa/rutina,
+ * gráficos SVG, ordenamiento por columna y exportación a PDF.
  */
 function ClientSessions({
   clientName,
@@ -57,9 +59,10 @@ function ClientSessions({
   enrolledPrograms,
   progressReport,
   selectedProgramId,
+  selectedRoutineId,
   isLoggingSession,
   onLogSession,
-  onFilterByProgram,
+  onFilterProgress,
 }: ClientSessionsProps) {
   const [activeTab, setActiveTab] = useState<SessionsTab>('log')
 
@@ -162,6 +165,10 @@ function ClientSessions({
     enrolledPrograms.find((program) => program.programId === selectedProgramId)
       ?.programName ?? 'Todos los programas'
 
+  const selectedFilterRoutineName =
+    routines.find((item) => item.id === selectedRoutineId)?.name ??
+    'Todas las rutinas'
+
   const renderSortIcon = (column: ProgressSortColumn) => {
     if (sortColumn !== column) {
       return <ArrowUpDown size={13} className="text-[#9bb2ae]" />
@@ -207,13 +214,9 @@ function ClientSessions({
         </div>
 
         {activeTab === 'reports' && (
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#cde0dd] bg-[#eaf5f3] px-4 py-2.5 text-xs font-bold text-[#00645d] transition hover:bg-[#d7ece8]"
-          >
-            <FileDown size={15} /> Exportar a PDF
-          </button>
+          <ExportPdfButton
+            documentTitle={`MatCom-Progreso-${clientName}`}
+          />
         )}
       </div>
 
@@ -425,25 +428,28 @@ function ClientSessions({
               MatCom Bench Press · Reporte de Progreso
             </h2>
             <p className="mt-1 text-xs text-[#52716d]">
-              Cliente: {clientName} · Filtro: {selectedProgramName} · Emitido el{' '}
+              Cliente: {clientName} · Programa: {selectedProgramName} · Rutina:{' '}
+              {selectedFilterRoutineName} · Emitido el{' '}
               {new Date().toISOString().slice(0, 10)}
             </p>
           </div>
 
-          <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e3ecea] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+          <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e3ecea] bg-white p-5 lg:flex-row lg:items-center sm:p-6">
             <div>
               <h2 className="font-bold text-[#214c48]">
-                Progreso por programa de entrenamiento
+                Progreso por programa y rutina
               </h2>
               <p className="mt-1 text-xs text-[#91a29f]">
-                Filtra tus métricas y ordena cualquier columna de la tabla
+                Filtra tus métricas por programa o rutina y ordena cualquier
+                columna
               </p>
             </div>
 
-            <div className="w-full sm:w-72 print:hidden">
+            <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-120 print:hidden">
               <CustomSelect
                 value={selectedProgramId ? String(selectedProgramId) : ''}
                 placeholder="Todos los programas"
+                ariaLabel="Filtrar reporte por programa"
                 options={[
                   { value: '', label: 'Todos los programas' },
                   ...enrolledPrograms.map((program) => ({
@@ -452,7 +458,29 @@ function ClientSessions({
                   })),
                 ]}
                 onChange={(value) =>
-                  void onFilterByProgram(value ? Number(value) : undefined)
+                  void onFilterProgress({
+                    programId: value ? Number(value) : undefined,
+                    routineId: selectedRoutineId,
+                  })
+                }
+              />
+
+              <CustomSelect
+                value={selectedRoutineId ? String(selectedRoutineId) : ''}
+                placeholder="Todas las rutinas"
+                ariaLabel="Filtrar reporte por rutina"
+                options={[
+                  { value: '', label: 'Todas las rutinas' },
+                  ...routines.map((routine) => ({
+                    value: String(routine.id),
+                    label: routine.name,
+                  })),
+                ]}
+                onChange={(value) =>
+                  void onFilterProgress({
+                    programId: selectedProgramId,
+                    routineId: value ? Number(value) : undefined,
+                  })
                 }
               />
             </div>
@@ -506,7 +534,7 @@ function ClientSessions({
 
                 {sortedHistory.length === 0 ? (
                   <p className="py-8 text-center text-sm text-[#91a29f]">
-                    No hay sesiones registradas para el programa seleccionado.
+                    No hay sesiones registradas para los filtros seleccionados.
                   </p>
                 ) : (
                   <ScrollArea className="overflow-x-auto">

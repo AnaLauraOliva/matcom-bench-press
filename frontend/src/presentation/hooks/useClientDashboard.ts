@@ -21,6 +21,11 @@ import { createClientRepository } from '../../infrastructure/repositories/client
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
+export type ProgressFilters = {
+  programId?: number
+  routineId?: number
+}
+
 /**
  * Presentation Model / ViewModel del panel del cliente (patrón MVVM).
  * Centraliza el estado de la interfaz y delega la lógica a los casos de uso.
@@ -78,6 +83,9 @@ export function useClientDashboard(idUser: number) {
   const [selectedProgramId, setSelectedProgramId] = useState<number | undefined>(
     undefined,
   )
+  const [selectedRoutineId, setSelectedRoutineId] = useState<number | undefined>(
+    undefined,
+  )
 
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -102,8 +110,6 @@ export function useClientDashboard(idUser: number) {
 
   useEffect(() => {
     let isMounted = true
-    setIsLoading(true)
-    setLoadError(null)
 
     Promise.all([
       loadProfile(),
@@ -118,6 +124,7 @@ export function useClientDashboard(idUser: number) {
         setAdjustmentRequests(loadedRequests)
         setSessions(loadedSessions)
         setProgressReport(report)
+        setLoadError(null)
 
         const firstRoutine =
           loadedRoutines.find((item) => item.isActive) ?? loadedRoutines[0]
@@ -161,11 +168,16 @@ export function useClientDashboard(idUser: number) {
     [routines],
   )
 
-  /** Filtra el reporte de progreso por programa o muestra el consolidado general. */
-  const filterProgressByProgram = useCallback(
-    async (programId?: number) => {
-      setSelectedProgramId(programId)
-      const report = await getProgressUseCase.execute(idUser, programId)
+  /** Filtra el reporte de progreso por programa y/o rutina. */
+  const filterProgress = useCallback(
+    async (filters: ProgressFilters) => {
+      setSelectedProgramId(filters.programId)
+      setSelectedRoutineId(filters.routineId)
+      const report = await getProgressUseCase.execute(
+        idUser,
+        filters.programId,
+        filters.routineId,
+      )
       setProgressReport(report)
     },
     [getProgressUseCase, idUser],
@@ -179,7 +191,11 @@ export function useClientDashboard(idUser: number) {
         const created = await logSessionUseCase.execute(idUser, input)
         const [updatedSessions, updatedReport] = await Promise.all([
           getSessionsUseCase.execute(idUser),
-          getProgressUseCase.execute(idUser, selectedProgramId),
+          getProgressUseCase.execute(
+            idUser,
+            selectedProgramId,
+            selectedRoutineId,
+          ),
         ])
         setSessions(updatedSessions)
         setProgressReport(updatedReport)
@@ -194,6 +210,7 @@ export function useClientDashboard(idUser: number) {
       idUser,
       logSessionUseCase,
       selectedProgramId,
+      selectedRoutineId,
     ],
   )
 
@@ -240,11 +257,12 @@ export function useClientDashboard(idUser: number) {
     sessions,
     progressReport,
     selectedProgramId,
+    selectedRoutineId,
     isLoading,
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
-    filterProgressByProgram,
+    filterProgress,
     logSession,
     requestAdjustment,
     cancelAdjustment,

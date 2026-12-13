@@ -53,11 +53,12 @@ function ClientPage() {
     sessions,
     progressReport,
     selectedProgramId,
+    selectedRoutineId,
     isLoading,
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
-    filterProgressByProgram,
+    filterProgress,
     logSession,
     requestAdjustment,
     cancelAdjustment,
@@ -143,9 +144,10 @@ function ClientPage() {
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
               progressReport={progressReport}
               selectedProgramId={selectedProgramId}
+              selectedRoutineId={selectedRoutineId}
               isLoggingSession={isLoggingSession}
               onLogSession={logSession}
-              onFilterByProgram={filterProgressByProgram}
+              onFilterProgress={filterProgress}
             />
           )}
 
