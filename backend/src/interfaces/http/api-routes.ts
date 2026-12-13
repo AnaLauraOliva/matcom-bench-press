@@ -62,6 +62,7 @@ import {
     registerSessionBodySchema,
 } from "../validators/session-schemas.js";
 import { programTopExercisesQuerySchema } from "../validators/program-exercise-usage-schemas.js";
+import { intensityPerformanceQuerySchema } from "../validators/intensity-performance-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -124,7 +125,8 @@ export type ControllerName =
     | "registerSession"
     | "listSessions"
     | "getSession"
-    | "getProgramTopExercises";
+    | "getProgramTopExercises"
+    | "getIntensityPerformance";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -4288,6 +4290,63 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             sessionAccessDenied,
             sessionNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/report/intensity-performance",
+        controller: "getIntensityPerformance",
+        summary: "Análisis de intensidad y desempeño",
+        description:
+            "Para cada programa de entrenamiento, correlaciona la intensidad de los ejercicios (BAJA=1, MEDIA=2, ALTA=3) con el rendimiento de los clientes (% de ejercicios de ese nivel completados en sus sesiones). `programs[].byIntensity` sirve para la tabla y la gráfica de barras, `programs[].points` para la gráfica de dispersión y `comparison` para comparar programas. `coefficient` es el de Pearson y es `null` si no hay datos suficientes (ver `explanation`). Correlación no implica causalidad. ADMIN ve todos los programas; TRAINER los que puede generar; HEAD_TRAINER los que puede generar o validar; CLIENT no tiene acceso. Filtros opcionales: `programId`, `dateFrom` y `dateTo`.",
+        tag: "Reportes",
+        auth: "required",
+        querySchema: intensityPerformanceQuerySchema,
+        success: {
+            status: 200,
+            description: "Correlación por programa y datos para tablas y gráficas.",
+            schema: {
+                type: "object",
+                required: ["programs", "comparison"],
+                properties: {
+                    programs: { type: "array", items: { type: "object" } },
+                    comparison: { type: "array", items: { type: "object" } },
+                },
+            },
+            example: {
+                programs: [
+                    {
+                        programId: 1,
+                        programName: "Hipertrofia",
+                        sessions: 4,
+                        clients: 1,
+                        correlation: { coefficient: -0.982, strength: "FUERTE", direction: "NEGATIVA", dataPoints: 3, explanation: "A mayor intensidad, el rendimiento tiende a bajar." },
+                        byIntensity: [
+                            { intensity: "BAJA", level: 1, clients: 1, plannedExercises: 4, completedExercises: 4, averagePerformance: 100 },
+                            { intensity: "MEDIA", level: 2, clients: 1, plannedExercises: 4, completedExercises: 3, averagePerformance: 75 },
+                            { intensity: "ALTA", level: 3, clients: 1, plannedExercises: 4, completedExercises: 1, averagePerformance: 25 },
+                        ],
+                        points: [
+                            { clientId: 9, clientName: "Light Yagami", intensity: "BAJA", level: 1, performance: 100 },
+                            { clientId: 9, clientName: "Light Yagami", intensity: "MEDIA", level: 2, performance: 75 },
+                            { clientId: 9, clientName: "Light Yagami", intensity: "ALTA", level: 3, performance: 25 },
+                        ],
+                    },
+                ],
+                comparison: [
+                    { programId: 1, programName: "Hipertrofia", coefficient: -0.982, strength: "FUERTE", clients: 1, sessions: 4 },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            programNotFound,
             ...commonErrors,
         ],
     },
