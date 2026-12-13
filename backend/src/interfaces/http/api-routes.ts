@@ -664,7 +664,7 @@ const exerciseForbidden: ApiErrorDoc = {
     status: 403,
     code: "EXERCISE_FORBIDDEN",
     message: "No tienes permisos para realizar esta acción sobre los ejercicios.",
-    description: "Solo los entrenadores pueden crear, editar o eliminar ejercicios; entrenadores y clientes pueden consultarlos.",
+    description: "Solo entrenadores y administradores pueden crear ejercicios. Cada entrenador solo puede editar o eliminar los que él creó (el administrador, cualquiera). Entrenadores y clientes pueden consultarlos.",
 };
 
 const exerciseNotFound: ApiErrorDoc = {
@@ -1738,7 +1738,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/exercises/:id",
         controller: "updateExercise",
         summary: "Editar ejercicio",
-        description: "Modifica parcialmente un ejercicio: solo se cambian los campos enviados (al menos uno). Si se envían `types` o `muscleGroupIds`, reemplazan a los anteriores. Solo entrenadores.",
+        description: "Modifica parcialmente un ejercicio: solo se cambian los campos enviados (al menos uno). Si se envían `types` o `muscleGroupIds`, reemplazan a los anteriores. Solo el entrenador que lo creó o un administrador.",
         tag: "Ejercicios",
         auth: "required",
         requestSchema: updateExerciseBodySchema,
@@ -1764,7 +1764,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/exercises/:id",
         controller: "deleteExercise",
         summary: "Eliminar ejercicio",
-        description: "Elimina un ejercicio del banco. Solo entrenadores. No se puede eliminar si forma parte de alguna rutina.",
+        description: "Elimina un ejercicio del banco. Solo el entrenador que lo creó o un administrador. No se puede eliminar si forma parte de alguna rutina.",
         tag: "Ejercicios",
         auth: "required",
         success: {
