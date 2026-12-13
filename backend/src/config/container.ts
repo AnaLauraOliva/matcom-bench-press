@@ -54,6 +54,7 @@ import { createIntensityPerformanceControllers } from "./intensity-performance-m
 import { createAdjustmentRequestControllers } from "./adjustment-request-module.js";
 import { createEnrollmentRequestControllers } from "./enrollment-request-module.js";
 import { createRoutineAssignmentRequestControllers } from "./routine-assignment-request-module.js";
+import { createRoutineCreationRequestControllers } from "./routine-creation-request-module.js";
 
 // Aquí (y solo aquí) se eligen las piezas concretas y se conectan entre sí,
 // de afuera hacia adentro.
@@ -192,6 +193,7 @@ export async function createContainer() {
                 sessions,
             }),
             ...createEnrollmentRequestControllers({ prisma, sessions }),
+            ...createRoutineCreationRequestControllers({ prisma, sessions }),
             ...createRoutineAssignmentRequestControllers({
                 requests: routineAssignmentRequestGateway,
                 sessions,

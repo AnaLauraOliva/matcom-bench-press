@@ -194,6 +194,7 @@ export const openApiDocument = {
         { name: "Entrenadores", description: "Entrenadores y los programas en los que participan." },
         { name: "Clientes", description: "Clientes, sus programas e inscripciones." },
         { name: "Solicitudes de inscripción", description: "Solicitudes pendientes de clientes para inscribirse en programas." },
+        { name: "Solicitudes de creación de rutinas", description: "Solicitudes de jefes de sala para que se elabore una rutina nueva en uno o varios programas." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
