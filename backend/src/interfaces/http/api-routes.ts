@@ -64,6 +64,7 @@ import {
 } from "../validators/session-schemas.js";
 import { programTopExercisesQuerySchema } from "../validators/program-exercise-usage-schemas.js";
 import { intensityPerformanceQuerySchema } from "../validators/intensity-performance-schemas.js";
+import { adjustmentPerformanceQuerySchema } from "../validators/adjustment-performance-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -128,7 +129,8 @@ export type ControllerName =
     | "listSessions"
     | "getSession"
     | "getProgramTopExercises"
-    | "getIntensityPerformance";
+    | "getIntensityPerformance"
+    | "getAdjustmentPerformance";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -4488,6 +4490,49 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                 comparison: [
                     { programId: 1, programName: "Hipertrofia", coefficient: -0.982, strength: "FUERTE", clients: 1, sessions: 4 },
                 ],
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/report/adjustment-performance",
+        controller: "getAdjustmentPerformance",
+        summary: "Desempeño de clientes con ajustes de rutina frente a su sede",
+        description:
+            "Compara, por programa, la tasa de finalización promedio de cada cliente que solicitó un ajuste de rutina con el promedio general de su sede (todas las sesiones de todos sus clientes en ese programa). `rows` es la tabla, `byLocationProgram` sirve para barras agrupadas y `summary` para una gráfica circular. `difference` está en puntos porcentuales. ADMIN ve todos los programas; TRAINER los que puede generar; HEAD_TRAINER los que puede generar o validar; CLIENT no tiene acceso. Filtros opcionales: `programId`, `locationId`, `state` (de la solicitud), `dateFrom` y `dateTo` (de las sesiones).",
+        tag: "Reportes",
+        auth: "required",
+        querySchema: adjustmentPerformanceQuerySchema,
+        success: {
+            status: 200,
+            description: "Comparación para tablas y gráficas.",
+            schema: {
+                type: "object",
+                required: ["rows", "byLocationProgram", "summary"],
+                properties: {
+                    rows: { type: "array", items: { type: "object" } },
+                    byLocationProgram: { type: "array", items: { type: "object" } },
+                    summary: { type: "object" },
+                },
+            },
+            example: {
+                rows: [
+                    { clientId: 9, clientName: "Light Yagami", locationId: 1, locationName: "Sede Centro", programId: 1, programName: "Hipertrofia", adjustmentRequests: 1, clientSessions: 2, clientAverage: 50, locationSessions: 4, locationAverage: 70, difference: -20, status: "POR_DEBAJO" },
+                ],
+                byLocationProgram: [
+                    { locationId: 1, locationName: "Sede Centro", programId: 1, programName: "Hipertrofia", adjustedClients: 1, adjustedAverage: 50, locationAverage: 70, difference: -20 },
+                ],
+                summary: { total: 1, above: 0, equal: 0, below: 1, noData: 0 },
             },
         },
         errors: [
