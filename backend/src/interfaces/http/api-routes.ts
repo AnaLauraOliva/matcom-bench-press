@@ -61,6 +61,7 @@ import {
     listSessionsQuerySchema,
     registerSessionBodySchema,
 } from "../validators/session-schemas.js";
+import { programTopExercisesQuerySchema } from "../validators/program-exercise-usage-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -122,7 +123,8 @@ export type ControllerName =
     | "getProgressReport"
     | "registerSession"
     | "listSessions"
-    | "getSession";
+    | "getSession"
+    | "getProgramTopExercises";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -2744,6 +2746,73 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             description: "Detalle del programa.",
             schema: { type: "object", required: ["program"], properties: { program: programDetailJsonSchema } },
             example: { program: programDetailExample },
+        },
+        errors: [
+            invalidData,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            programAccessDenied,
+            programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/programs/:id/top-exercises",
+        controller: "getProgramTopExercises",
+        summary: "Ejercicios más utilizados de un programa",
+        description:
+            "Devuelve los ejercicios más utilizados en las rutinas finales de un programa, clasificados por nivel de intensidad y por grupo muscular. Una rutina es final cuando pertenece al programa y su validación está aprobada. El uso de un ejercicio es el número de rutinas finales del programa que lo incluyen (cada rutina cuenta una vez); `usagePercentage` es ese número sobre el total de rutinas finales. `exercises` es el ranking general (tabla); `byIntensity` y `byMuscleGroup` clasifican el ranking (un ejercicio con varios grupos aparece en cada uno); `summary` trae los datos para graficar (usos por intensidad y por grupo muscular) y se calcula sobre todo el conjunto filtrado, no solo sobre los `limit` primeros. Filtros opcionales: `intensity`, `muscleGroupId` y `limit` (por defecto 10, máximo 50). Aplica la misma matriz de acceso que `GET /api/programs/:id/routines`. No consulta MongoDB.",
+        tag: "Programas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo del programa.",
+        querySchema: programTopExercisesQuerySchema,
+        success: {
+            status: 200,
+            description: "Ranking de ejercicios del programa y datos para gráficos.",
+            schema: {
+                type: "object",
+                required: ["program", "totalFinalRoutines", "exercises", "byIntensity", "byMuscleGroup", "summary"],
+                properties: {
+                    program: { type: "object" },
+                    totalFinalRoutines: { type: "integer", minimum: 0 },
+                    exercises: { type: "array", items: { type: "object" } },
+                    byIntensity: { type: "array", items: { type: "object" } },
+                    byMuscleGroup: { type: "array", items: { type: "object" } },
+                    summary: { type: "object" },
+                },
+            },
+            example: {
+                program: { programId: 1, name: "Hipertrofia", description: "Ganancia de masa muscular", objective: "Hipertrofia", active: true, routineCount: 6, enrolledClientsCount: 12, attends: true },
+                totalFinalRoutines: 4,
+                exercises: [
+                    { rank: 1, exerciseId: 5, name: "Press de banca", intensity: "ALTA", muscleGroups: [{ id: 1, name: "Pectorales" }], routinesCount: 4, usagePercentage: 100 },
+                    { rank: 2, exerciseId: 8, name: "Remo con barra", intensity: "MEDIA", muscleGroups: [{ id: 2, name: "Espalda" }, { id: 1, name: "Pectorales" }], routinesCount: 3, usagePercentage: 75 },
+                ],
+                byIntensity: [
+                    { intensity: "BAJA", distinctExercises: 0, totalUses: 0, exercises: [] },
+                    { intensity: "MEDIA", distinctExercises: 1, totalUses: 3, exercises: [{ rank: 1, exerciseId: 8, name: "Remo con barra", intensity: "MEDIA", muscleGroups: [{ id: 2, name: "Espalda" }, { id: 1, name: "Pectorales" }], routinesCount: 3, usagePercentage: 75 }] },
+                    { intensity: "ALTA", distinctExercises: 1, totalUses: 4, exercises: [{ rank: 1, exerciseId: 5, name: "Press de banca", intensity: "ALTA", muscleGroups: [{ id: 1, name: "Pectorales" }], routinesCount: 4, usagePercentage: 100 }] },
+                ],
+                byMuscleGroup: [
+                    { muscleGroupId: 1, name: "Pectorales", distinctExercises: 2, totalUses: 7, exercises: [{ rank: 1, exerciseId: 5, name: "Press de banca", intensity: "ALTA", muscleGroups: [{ id: 1, name: "Pectorales" }], routinesCount: 4, usagePercentage: 100 }] },
+                ],
+                summary: {
+                    totalFinalRoutines: 4,
+                    distinctExercises: 2,
+                    totalUses: 7,
+                    usageByIntensity: [
+                        { intensity: "BAJA", exercises: 0, uses: 0, percentage: 0 },
+                        { intensity: "MEDIA", exercises: 1, uses: 3, percentage: 42.9 },
+                        { intensity: "ALTA", exercises: 1, uses: 4, percentage: 57.1 },
+                    ],
+                    usageByMuscleGroup: [
+                        { muscleGroupId: 1, name: "Pectorales", exercises: 2, uses: 7, percentage: 70 },
+                        { muscleGroupId: 2, name: "Espalda", exercises: 1, uses: 3, percentage: 30 },
+                    ],
+                },
+            },
         },
         errors: [
             invalidData,
