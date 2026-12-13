@@ -4076,7 +4076,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listAdjustmentRequests",
         summary: "Listar solicitudes de ajuste de rutina",
         description:
-            "Lista paginada de solicitudes de ajuste visibles según rol: CLIENT ve sus propias solicitudes; TRAINER ve las dirigidas a él; HEAD_TRAINER ve las dirigidas a él y las de los programas que atiende; ADMIN ve todas. Filtros opcionales: `state`, `routineId`, `clientId`, `trainerId`, `dateFrom`, `dateTo`, `page` y `limit`.",
+            "Lista paginada de solicitudes de ajuste visibles según rol: CLIENT ve sus propias solicitudes; TRAINER y HEAD_TRAINER ven únicamente las dirigidas a ellos; ADMIN ve todas. Filtros opcionales: `state`, `routineId`, `clientId`, `trainerId`, `dateFrom`, `dateTo`, `page` y `limit`.",
         tag: "Solicitudes de ajuste",
         auth: "required",
         querySchema: listAdjustmentRequestsQuerySchema,
@@ -4149,7 +4149,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateAdjustmentRequestState",
         summary: "Actualizar estado o resolver solicitud de ajuste",
         description:
-            "Actualiza el estado de la solicitud: CLIENT dueño puede cancelarla (`Cancelada`) mientras siga abierta; TRAINER asignado, HEAD_TRAINER de programas de la rutina o ADMIN pueden pasarla de `Pendiente` a `En revisión`, o resolverla como `Aplicado` (enviando `newRoutineId` aprobado y distinto del original: registra `id_viejo->id_nuevo`, `Es_Modificacion` y reemplaza la asignación activa en `Rutina_Asignada`) o `Rechazado` (con `result` opcional, sin tocar asignaciones ni `Es_Modificacion`).",
+            "Actualiza el estado de la solicitud: CLIENT dueño puede cancelarla (`Cancelada`) mientras siga abierta; TRAINER o HEAD_TRAINER asignado, o ADMIN, pueden pasarla de `Pendiente` a `En revisión`, o resolverla como `Aplicado` (enviando `newRoutineId` aprobado y distinto del original: registra `id_viejo->id_nuevo`, `Es_Modificacion` y reemplaza la asignación activa en `Rutina_Asignada`) o `Rechazado` (con `result` opcional, sin tocar asignaciones ni `Es_Modificacion`).",
         tag: "Solicitudes de ajuste",
         auth: "required",
         paramDescription: "Identificador entero positivo de la solicitud de ajuste.",

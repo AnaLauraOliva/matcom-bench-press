@@ -26,7 +26,6 @@ export interface IAdjustmentTrainerOptionRecord {
 
 export interface IAdjustmentRequestTargetRecord {
     readonly record: IAdjustmentRequestRecord;
-    readonly attendsRoutineProgram: boolean;
     readonly clientIsActive: boolean;
 }
 

@@ -72,17 +72,6 @@ function toRecord(row: AdjustmentRequestRow): IAdjustmentRequestRecord {
     };
 }
 
-function attendedProgramWhere(
-    idTrainer: number,
-): Prisma.TrainingProgramWhereInput {
-    return {
-        OR: [
-            { generateRoutinePermission: { some: { idTrainer } } },
-            { validateRoutinePermission: { some: { idTrainer } } },
-        ],
-    };
-}
-
 function clampResolvedDate(resolvedAt: Date, createdAt: Date): Date {
     return resolvedAt.getTime() < createdAt.getTime() ? createdAt : resolvedAt;
 }
@@ -96,24 +85,8 @@ function buildVisibilityWhere(
         case "CLIENT":
             return { idClient: actor.idUser };
         case "TRAINER":
-            return { idTrainer: actor.idUser };
         case "HEAD_TRAINER":
-            return {
-                OR: [
-                    { idTrainer: actor.idUser },
-                    {
-                        routine: {
-                            routineBelongProgram: {
-                                some: {
-                                    trainingProgram: attendedProgramWhere(
-                                        actor.idUser,
-                                    ),
-                                },
-                            },
-                        },
-                    },
-                ],
-            };
+            return { idTrainer: actor.idUser };
     }
 }
 
@@ -306,7 +279,7 @@ export class PrismaAdjustmentRequestDataSource
     }
 
     async findByIdWithAccess(
-        actor: IUserActor,
+        _actor: IUserActor,
         idRequest: number,
     ): Promise<IAdjustmentRequestTargetRecord | null> {
         const row = await this.prisma.adjustmentRequest.findUnique({
@@ -323,53 +296,12 @@ export class PrismaAdjustmentRequestDataSource
                         },
                     },
                 },
-                routine: {
-                    select: {
-                        name: true,
-                        routineBelongProgram: {
-                            select: {
-                                trainingProgram: {
-                                    select: {
-                                        generateRoutinePermission: {
-                                            where: { idTrainer: actor.idUser },
-                                            select: { idTrainer: true },
-                                        },
-                                        validateRoutinePermission: {
-                                            where: { idTrainer: actor.idUser },
-                                            select: { idTrainer: true },
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                },
             },
         });
         if (!row) return null;
 
-        const attendsRoutineProgram = row.routine.routineBelongProgram.some(
-            (item) =>
-                item.trainingProgram.generateRoutinePermission.length > 0 ||
-                item.trainingProgram.validateRoutinePermission.length > 0,
-        );
-
         return {
-            record: {
-                idRequest: row.idRequest,
-                idClient: row.idClient,
-                clientName: row.client.user.name ?? "Desconocido",
-                idTrainer: row.idTrainer,
-                trainerName: row.trainer.user.name ?? "Desconocido",
-                idRoutine: row.idRoutine,
-                routineName: row.routine.name,
-                reason: row.reason,
-                result: row.result,
-                state: row.state,
-                date: row.date,
-                resolvedAt: row.resolvedAt,
-            },
-            attendsRoutineProgram,
+            record: toRecord(row),
             clientIsActive: row.client.user.active,
         };
     }

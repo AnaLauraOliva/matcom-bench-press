@@ -122,7 +122,6 @@ export class AdjustmentRequestGatewayImpl
         if (!found) return null;
         return {
             request: toEntity(found.record),
-            attendsRoutineProgram: found.attendsRoutineProgram,
             clientIsActive: found.clientIsActive,
         };
     }

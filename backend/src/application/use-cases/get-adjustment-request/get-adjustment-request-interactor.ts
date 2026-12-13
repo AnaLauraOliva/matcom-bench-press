@@ -33,7 +33,6 @@ export class GetAdjustmentRequestInteractor
         const allowed = this.policy.canView(actor, {
             clientId: found.request.clientId,
             trainerId: found.request.trainerId,
-            attendsRoutineProgram: found.attendsRoutineProgram,
         });
         if (!allowed) {
             output.presentFailure(new AdjustmentRequestAccessDeniedError());
