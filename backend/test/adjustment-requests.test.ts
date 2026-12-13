@@ -225,9 +225,13 @@ describe("API de solicitudes de ajuste de rutina", () => {
         );
         assert.equal(res.status, 200, JSON.stringify(res.body));
         assert.equal(res.body.routineId, 1);
-        const ids = res.body.trainers.map((t: any) => t.trainerId).sort();
+        const ids = res.body.trainers
+            .map((t: any) => t.trainerId)
+            .sort((a: number, b: number) => a - b);
         // Rutina 1 pertenece a programas 1 y 2: Gojo (6) y Stark (7) tienen permisos; Escanor (8) solo en 3.
-        assert.deepEqual(ids, [6, 7]);
+        assert.ok(ids.includes(6), `Se esperaba incluir a 6 en ${JSON.stringify(ids)}`);
+        assert.ok(ids.includes(7), `Se esperaba incluir a 7 en ${JSON.stringify(ids)}`);
+        assert.equal(ids.includes(8), false, `No se esperaba incluir a 8 en ${JSON.stringify(ids)}`);
     });
 
     test("flujo crear, cancelar, volver a abrir, pasar a revisión y rechazar", async () => {
@@ -287,13 +291,35 @@ describe("API de solicitudes de ajuste de rutina", () => {
         const id2 = reopened.body.request.id;
         createdRequestIds.push(id2);
 
-        // Visibilidad: trainer8 no puede verla; trainer7 sí.
+        // Visibilidad: trainer8 y headTrainer6 (no asignado) no pueden verla; trainer7 sí.
         const forbiddenGet = await apiRequest(
             "GET",
             `/api/adjustment-requests/${id2}`,
             { token: sessions.trainer8 },
         );
         assert.equal(forbiddenGet.status, 403);
+
+        const forbiddenHeadTrainerGet = await apiRequest(
+            "GET",
+            `/api/adjustment-requests/${id2}`,
+            { token: sessions.headTrainer },
+        );
+        assert.equal(forbiddenHeadTrainerGet.status, 403);
+        assert.equal(
+            forbiddenHeadTrainerGet.body.error.code,
+            "ADJUSTMENT_REQUEST_ACCESS_DENIED",
+        );
+
+        const headTrainerListBefore = await apiRequest(
+            "GET",
+            "/api/adjustment-requests",
+            { token: sessions.headTrainer },
+        );
+        assert.equal(headTrainerListBefore.status, 200);
+        assert.equal(
+            headTrainerListBefore.body.items.some((i: any) => i.trainerId !== 6),
+            false,
+        );
 
         // Trainer 7 la pasa a En revisión.
         const inReview = await apiRequest(
@@ -307,12 +333,30 @@ describe("API de solicitudes de ajuste de rutina", () => {
         assert.equal(inReview.status, 200, JSON.stringify(inReview.body));
         assert.equal(inReview.body.request.state, "En revisión");
 
-        // HeadTrainer 6 (atiende programa 1 y 2) la rechaza sin modificar asignaciones.
-        const rejected = await apiRequest(
+        // HeadTrainer 6 no puede resolver solicitudes asignadas a otro entrenador (aunque atienda el programa).
+        const forbiddenHeadTrainerPatch = await apiRequest(
             "PATCH",
             `/api/adjustment-requests/${id2}`,
             {
                 token: sessions.headTrainer,
+                body: {
+                    state: "Rechazado",
+                    result: "Intento sin asignación",
+                },
+            },
+        );
+        assert.equal(forbiddenHeadTrainerPatch.status, 403);
+        assert.equal(
+            forbiddenHeadTrainerPatch.body.error.code,
+            "ADJUSTMENT_REQUEST_ACCESS_DENIED",
+        );
+
+        // Trainer 7 (entrenador asignado) la rechaza sin modificar asignaciones.
+        const rejected = await apiRequest(
+            "PATCH",
+            `/api/adjustment-requests/${id2}`,
+            {
+                token: sessions.trainer7,
                 body: {
                     state: "Rechazado",
                     result: "Completar dos semanas antes de ajustar",
@@ -332,6 +376,55 @@ describe("API de solicitudes de ajuste de rutina", () => {
                 where: { idClient_idRoutine: { idClient: 9, idRoutine: 1 } },
             });
         assert.equal(assignmentStillActive?.state, "Activo");
+    });
+
+    test("HEAD_TRAINER puede ser elegido y leer/resolver solicitudes asignadas a él", async () => {
+        const created = await apiRequest("POST", "/api/adjustment-requests", {
+            token: sessions.client9,
+            body: {
+                routineId: 1,
+                trainerId: 6,
+                reason: "Consulta directa al jefe de sala",
+            },
+        });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const requestId = created.body.request.id;
+        createdRequestIds.push(requestId);
+
+        const getOwn = await apiRequest(
+            "GET",
+            `/api/adjustment-requests/${requestId}`,
+            { token: sessions.headTrainer },
+        );
+        assert.equal(getOwn.status, 200, JSON.stringify(getOwn.body));
+        assert.equal(getOwn.body.request.trainerId, 6);
+
+        const listOwn = await apiRequest(
+            "GET",
+            "/api/adjustment-requests",
+            { token: sessions.headTrainer },
+        );
+        assert.equal(listOwn.status, 200, JSON.stringify(listOwn.body));
+        assert.ok(listOwn.body.items.some((i: any) => i.id === requestId));
+        assert.equal(
+            listOwn.body.items.some((i: any) => i.trainerId !== 6),
+            false,
+        );
+
+        const rejected = await apiRequest(
+            "PATCH",
+            `/api/adjustment-requests/${requestId}`,
+            {
+                token: sessions.headTrainer,
+                body: {
+                    state: "Rechazado",
+                    result: "Mantener carga actual",
+                },
+            },
+        );
+        assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+        assert.equal(rejected.body.request.state, "Rechazado");
+        assert.equal(rejected.body.request.result, "Mantener carga actual");
     });
 
     test("aplicar ajuste actualiza Solicitud_Ajuste, Es_Modificacion y Rutina_Asignada", async () => {

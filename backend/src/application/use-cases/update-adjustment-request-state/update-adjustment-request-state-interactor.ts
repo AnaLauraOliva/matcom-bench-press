@@ -31,7 +31,7 @@ import type {
 /**
  * Cambia el estado de una solicitud de ajuste:
  * - CLIENT cancela su solicitud abierta (`Cancelada`).
- * - TRAINER asignado, HEAD_TRAINER del programa o ADMIN la pasan a `En revisión`, `Aplicado` o `Rechazado`.
+ * - TRAINER o HEAD_TRAINER asignado, o ADMIN, la pasan a `En revisión`, `Aplicado` o `Rechazado`.
  * - Al pasar a `Aplicado`, registra `Es_Modificacion` y reasigna la nueva rutina aprobada al cliente.
  */
 export class UpdateAdjustmentRequestStateInteractor
@@ -63,7 +63,6 @@ export class UpdateAdjustmentRequestStateInteractor
         const allowed = this.policy.canModifyState(actor, state, {
             clientId: found.request.clientId,
             trainerId: found.request.trainerId,
-            attendsRoutineProgram: found.attendsRoutineProgram,
         });
         if (!allowed) {
             output.presentFailure(new AdjustmentRequestAccessDeniedError());

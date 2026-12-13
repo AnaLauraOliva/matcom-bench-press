@@ -24,7 +24,6 @@ export interface IAdjustmentRequestPage {
 
 export interface IAdjustmentRequestTarget {
     readonly request: IAdjustmentRequest;
-    readonly attendsRoutineProgram: boolean;
     readonly clientIsActive: boolean;
 }
 
