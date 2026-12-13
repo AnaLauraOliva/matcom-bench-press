@@ -6,7 +6,9 @@
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
+import "dotenv/config";
+import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import {
     assertError,
     login,
@@ -17,6 +19,8 @@ import {
 } from "./support/api.js";
 
 const sessions: Record<string, string> = {};
+const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
+const createdUserIds: number[] = [];
 
 const PASSWORD = "Password123!";
 
@@ -44,8 +48,11 @@ async function createClient(): Promise<DisposableClient> {
     });
     assert.equal(registered.status, 201, JSON.stringify(registered.body));
 
+    const id = registered.body.user.idUser as number;
+    createdUserIds.push(id);
+
     return {
-        id: registered.body.user.idUser,
+        id,
         email,
         phone,
         token: await login(email, PASSWORD),
@@ -70,6 +77,27 @@ describe("API de usuarios", () => {
             SEED_USERS.client9.email,
             SEED_USERS.client9.password,
         );
+    });
+
+    after(async () => {
+        try {
+            // DELETE /api/users/:id implementa borrado lógico: los perfiles
+            // Client siguen existiendo y deben eliminarse antes que User.
+            if (createdUserIds.length > 0) {
+                const ids = { in: createdUserIds };
+
+                await prisma.client.deleteMany({
+                    where: { idClient: ids },
+                });
+
+                // El usuario se elimina físicamente solo después de su perfil.
+                await prisma.user.deleteMany({
+                    where: { idUser: ids },
+                });
+            }
+        } finally {
+            await prisma.$disconnect();
+        }
     });
 
     describe("GET /api/users/:id", () => {

@@ -73,38 +73,39 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
             return;
         }
 
-        // 6.Un entrenador o jefe de sala debe atender TODOS los programas que
-        //   comparten el cliente y la rutina. La solicitud pendiente es
-        //   opcional; si existe, se consume al asignar. El ADMIN asigna
-        //   cualquier rutina aprobada a un cliente activo.
-        if (actor.role !== "ADMIN") {
-            const sharedPrograms = await this.requests.findSharedPrograms(
-                clientId,
-                routineId,
+        // 6. La rutina debe compartir al menos un programa activo con el
+        //   cliente. La intersección exige una inscripción Activa en un
+        //   programa activo. Aplica también al ADMIN: no se asigna a un
+        //   programa inactivo ni a un cliente dado de baja.
+        const sharedPrograms = await this.requests.findSharedPrograms(
+            clientId,
+            routineId,
+        );
+        if (sharedPrograms.length === 0) {
+            output.presentFailure(
+                new RoutineNotSharedWithClientError(routineId, clientId),
             );
-            if (sharedPrograms.length === 0) {
-                output.presentFailure(
-                    new RoutineNotSharedWithClientError(
-                        routineId,
-                        clientId,
-                    ),
-                );
-                return;
-            }
-            if (
-                !(await this.requests.hasPermissionInAllPrograms(
-                    actor.idUser,
-                    sharedPrograms,
-                ))
-            ) {
-                output.presentFailure(
-                    new RoutineAssignmentPermissionDeniedError(
-                        routineId,
-                        clientId,
-                    ),
-                );
-                return;
-            }
+            return;
+        }
+
+        // Un TRAINER o HEAD_TRAINER además debe atender TODOS los programas
+        // que comparten el cliente y la rutina. La solicitud pendiente es
+        // opcional; si existe, se consume al asignar. El ADMIN no necesita
+        // permisos de generación o validación.
+        if (
+            actor.role !== "ADMIN" &&
+            !(await this.requests.hasPermissionInAllPrograms(
+                actor.idUser,
+                sharedPrograms,
+            ))
+        ) {
+            output.presentFailure(
+                new RoutineAssignmentPermissionDeniedError(
+                    routineId,
+                    clientId,
+                ),
+            );
+            return;
         }
 
         // 7. La asignación consume la solicitud si existe y garantiza la

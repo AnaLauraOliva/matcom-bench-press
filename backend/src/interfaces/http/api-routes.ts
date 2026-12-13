@@ -545,9 +545,9 @@ const routineNotSharedWithClient: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_NOT_SHARED_WITH_CLIENT",
     message:
-        "La rutina 42 no pertenece a ningún programa en el que esté inscrito el cliente 12.",
+        "La rutina 42 no comparte ningún programa activo con una inscripción activa del cliente 12.",
     description:
-        "El cliente solo puede solicitar rutinas que pertenezcan al menos a uno de sus programas.",
+        "La rutina debe pertenecer a al menos un programa activo donde el cliente tenga una inscripción `Activo`. Aplica a todos los actores, incluido el ADMIN.",
 };
 
 const routineAssignmentPermissionDenied: ApiErrorDoc = {
@@ -2455,7 +2455,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. Para TRAINER y HEAD_TRAINER el actor debe poder generar o validar rutinas en todos los programas compartidos por el cliente y la rutina; el ADMIN puede asignar cualquier rutina aprobada. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. La rutina debe compartir al menos un programa activo con una inscripción `Activo` del cliente; esto aplica también al ADMIN. Para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
