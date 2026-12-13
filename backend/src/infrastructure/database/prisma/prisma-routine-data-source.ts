@@ -337,6 +337,7 @@ function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
             (p) => p.trainingProgram.name,
         ),
         assignedClientsCount: row._count.assignedRoutines,
+        automaticGeneration: row.automaticGeneration,
     };
 }
 
@@ -349,6 +350,7 @@ const routineListSelect = () =>
         flexibility: true,
         cardio: true,
         exercisesNumber: true,
+        automaticGeneration: true,
         idCreator: true,
 
         creator: {
@@ -426,6 +428,7 @@ const routineBaseSelect = (actorId: number) =>
         flexibility: true,
         cardio: true,
         exercisesNumber: true,
+        automaticGeneration: true,
         idCreator: true,
 
         creator: {
@@ -591,6 +594,7 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             total,
         };
     }
+
     async findManyByProgram(
         programId: number,
         filters: IRoutineFilters,
@@ -883,7 +887,10 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         return row === null ? null : toEditRecord(row);
     }
 
-    async create(data: INewRoutineData): Promise<IRoutineBaseRecord> {
+    async create(
+        data: INewRoutineData,
+        automatic: boolean,
+    ): Promise<IRoutineBaseRecord> {
         const row = await this.prisma.$transaction(async (tx) => {
             const created = await tx.routine.create({
                 data: {
@@ -893,6 +900,7 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                     cardio: data.parameters.cardio,
                     flexibility: data.parameters.flexibility,
                     exercisesNumber: data.parameters.exercisesNumber,
+                    automaticGeneration: automatic,
                     routineBelongProgram: {
                         create: data.programIds.map((idProgram) => ({
                             idProgram,

@@ -144,6 +144,7 @@ function summary(
         parameters,
         programNames: ["Hipertrofia inicial"],
         assignedClientsCount: 0,
+        automaticGeneration: true,
         validation: {
             status,
             validatorId: status === "Pendiente" ? null : 6,

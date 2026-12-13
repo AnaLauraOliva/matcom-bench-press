@@ -236,6 +236,7 @@ function createFakes(options?: { failMongoSave?: boolean }) {
                 parameters: data.parameters,
                 programNames: ["Hipertrofia inicial"],
                 assignedClientsCount: 0,
+                automaticGeneration: false,
                 validation: {
                     status: "Pendiente",
                     validatorId: null,

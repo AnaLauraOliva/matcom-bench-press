@@ -123,7 +123,7 @@ export class GenerateRoutineInteractor implements IGenerateRoutineInputBoundary 
             parameters: generated.plan.parameters,
             programIds: normalized.programIds,
             exerciseIds: generated.plan.exerciseIds,
-        });
+        }, true);
 
         try {
             await this.routineStructures.saveStructure(

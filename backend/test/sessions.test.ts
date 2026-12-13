@@ -445,4 +445,8 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             );
         });
     });
+
+    after(async () => {
+        await prisma.$disconnect();
+    });
 });

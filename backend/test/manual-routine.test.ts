@@ -293,6 +293,13 @@ describe("POST /api/routines/manual", () => {
         assert.equal(created.hasStructure, true);
         assert.equal(created.structureVersion, 1);
         assert.equal(created.blocks.length, 2);
+        assert.equal(created.automaticGeneration, false);
+
+        const persistent = await prisma.routine.findUnique({
+            where: { idRoutine: created.id },
+            select: { automaticGeneration: true },
+        });
+        assert.equal(persistent?.automaticGeneration, false);
 
         const getResponse = await request(
             "GET",

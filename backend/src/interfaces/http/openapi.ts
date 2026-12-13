@@ -188,6 +188,7 @@ export const openApiDocument = {
         { name: "Rutinas", description: "Listado, detalle y parámetros de rutinas." },
         { name: "Programas", description: "Listado de programas y de sus rutinas." },
         { name: "Validación", description: "Rutinas pendientes de validación por parte de los jefes de sala." },
+        { name: "Reportes", description: "Reportes sobre la información almacenada en la base de datos." },
         { name: "Sesiones", description: "Registro y consulta del historial de sesiones de entrenamiento." },
         { name: "Solicitudes de ajuste", description: "Creación, consulta, cancelación y resolución de solicitudes de ajuste de rutina." },
         { name: "Entrenadores", description: "Entrenadores y los programas en los que participan." },
@@ -420,6 +421,7 @@ export const openApiDocument = {
                     "programNames",
                     "assignedClientsCount",
                     "creatorSpecialty",
+                    "automaticGeneration",
                     "validation",
                 ],
                 properties: {
@@ -438,6 +440,11 @@ export const openApiDocument = {
                     programNames: { type: "array", items: { type: "string" } },
                     assignedClientsCount: { type: "integer", minimum: 0 },
                     creatorSpecialty: { type: "string" },
+                    automaticGeneration: {
+                        type: "boolean",
+                        description:
+                            "true si la rutina se generó automáticamente; false si se creó manualmente.",
+                    },
                     validation: {
                         $ref: "#/components/schemas/RoutineValidation",
                     },

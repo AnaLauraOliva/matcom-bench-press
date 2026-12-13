@@ -469,6 +469,7 @@ const routine: IRoutineSummary = {
     },
     programNames: ["Resistencia general"],
     assignedClientsCount: 0,
+    automaticGeneration: true,
     creatorSpecialty: "Acondicionamiento físico",
     validation: {
         status: "Aprobada",
