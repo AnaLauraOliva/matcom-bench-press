@@ -48,6 +48,7 @@ import { createUserControllers } from "./user-module.js";
 import { createPeopleControllers } from "./people-module.js";
 import { createProgressReportControllers } from "./progress-report-module.js";
 import { createIntensityPerformanceControllers } from "./intensity-performance-module.js";
+import { createAdjustmentPerformanceControllers } from "./adjustment-performance-module.js";
 import { createAdjustmentRequestControllers } from "./adjustment-request-module.js";
 import { createEnrollmentRequestControllers } from "./enrollment-request-module.js";
 import { createRoutineAssignmentRequestControllers } from "./routine-assignment-request-module.js";
@@ -194,6 +195,7 @@ export async function createContainer() {
                 sessions,
             }),
             ...createIntensityPerformanceControllers({ prisma, sessions }),
+            ...createAdjustmentPerformanceControllers({ prisma, sessions }),
             ...createProgressReportControllers({
                 report: progressReportGateway,
                 sessions,
