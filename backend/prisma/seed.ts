@@ -108,6 +108,7 @@ async function seedUsers(){
                 {idUser:8 , name: "Escanor Lion"      , email: "escanor.trainer@gym.test", phone: "55501018", active:true, password, registerDate:new Date('2026-02-10')},
                 {idUser:12, name: "Marta Sánchez"     , email: "marta.trainer@gym.test"  , phone: "55501022", active:true, password, registerDate:new Date('2026-02-15')},
                 {idUser:13, name: "Rafael Duarte"     , email: "rafael.trainer@gym.test" , phone: "55501023", active:true, password, registerDate:new Date('2026-02-20')},
+                {idUser:23, name: "Carlos Ruiz"       , email: "carlos.trainer@gym.test" , phone: "55501033", active:true, password, registerDate:new Date('2026-02-25')},
 
                 // ==Clientes==
                 {idUser:9 , name: "Light Yagami"      , email: "light.client@gym.test"   , phone: "55501019", active:true, password, registerDate:new Date('2026-03-01')},
@@ -155,6 +156,7 @@ async function seedTrainers(){
             {idTrainer:8, specialty:"Movilidad y flexibilidad"},
             {idTrainer:12, specialty:"Rehabilitación y movilidad"},
             {idTrainer:13, specialty:"Fuerza avanzada y potencia"},
+            {idTrainer:23, specialty:"Fuerza y resistencia"},
         ],
         skipDuplicates:true,
     });
@@ -443,6 +445,9 @@ async function seedGenerateRoutinePermissions(){
             // Rafael es jefe de sala y genera rutinas en dos programas.
             {idTrainer:13, idProgram:4},
             {idTrainer:13, idProgram:5},
+            // Carlos genera rutinas en dos programas activos.
+            {idTrainer:23, idProgram:1},
+            {idTrainer:23, idProgram:2},
         ],
         skipDuplicates:true,
     });
