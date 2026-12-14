@@ -47,6 +47,7 @@ function target(): IRoutineWithAccess {
             programNames: ["Hipertrofia inicial"],
             assignedClientsCount: 0,
             automaticGeneration: true,
+            isDeleted: false,
             validation: {
                 status: "Pendiente",
                 validatorId: null,

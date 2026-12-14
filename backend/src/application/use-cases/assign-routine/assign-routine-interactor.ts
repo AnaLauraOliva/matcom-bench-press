@@ -1,4 +1,5 @@
 import type { RoutineAssignmentPolicy } from "../../../domain/policies/routine-assignment-policy.js";
+import { RoutineInactiveError } from "../../errors/application-errors.js";
 import {
     AssignmentClientNotFoundError,
     ClientNotActiveError,
@@ -41,8 +42,13 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
             return;
         }
 
-        // 2.Puede ver la rutina? (mismo control que el resto de casos de uso de rutinas)
-        const access = await this.accessChecker.check(actor, routineId);
+        // 2.Puede ver la rutina y está activa? (mismo control que el resto de
+        //   casos de uso de rutinas)
+        const access = await this.accessChecker.checkUsable(
+            actor,
+            routineId,
+            "asignar",
+        );
         if (!access.granted) {
             output.presentFailure(access.failure);
             return;
@@ -108,6 +114,10 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
         // 7. La asignación consume la solicitud si existe y garantiza la
         //    unicidad ante peticiones simultáneas.
         const result = await this.assignments.assign(routineId, clientId);
+        if (result === "routine-inactive") {
+            output.presentFailure(new RoutineInactiveError("asignar"));
+            return;
+        }
         if (result === "already-assigned") {
             output.presentFailure(
                 new RoutineAlreadyAssignedError(),

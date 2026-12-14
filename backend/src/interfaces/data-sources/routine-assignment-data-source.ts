@@ -5,7 +5,10 @@ export interface IRoutineAssignmentRecord {
     readonly state: string;
 }
 
-export type AssignRoutineDataResult = "assigned" | "already-assigned";
+export type AssignRoutineDataResult =
+    | "assigned"
+    | "already-assigned"
+    | "routine-inactive";
 
 export interface IRoutineAssignmentDataSource {
     exists(idRoutine: number, idClient: number): Promise<boolean>;

@@ -142,6 +142,7 @@ export class PrismaRoutineAssignmentRequestDataSource
         const row = await this.prisma.routine.findUnique({
             where: { idRoutine },
             select: {
+                isDeleted: true,
                 validateRoutine: {
                     select: {
                         approved: true,
@@ -150,7 +151,10 @@ export class PrismaRoutineAssignmentRequestDataSource
             },
         });
         if (row === null) return null;
-        return { approved: row.validateRoutine?.approved === true };
+        return {
+            approved: row.validateRoutine?.approved === true,
+            isDeleted: row.isDeleted,
+        };
     }
 
     async isRoutineAssigned(

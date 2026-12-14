@@ -5,6 +5,7 @@ import {
     RoutineAccessDeniedError,
     RoutineAlreadyAcceptedError,
     RoutineGenerationForbiddenError,
+    RoutineInactiveError,
     RoutineNotFoundError,
 } from "../../errors/application-errors.js";
 import type { ExerciseGateway } from "../../gateways/exercise-gateway.js";
@@ -82,6 +83,13 @@ export class UpdateManualRoutineInteractor
         ) {
             output.presentFailure(
                 new RoutineAccessDeniedError(),
+            );
+            return;
+        }
+
+        if (current.routine.isDeleted) {
+            output.presentFailure(
+                new RoutineInactiveError("modificar"),
             );
             return;
         }

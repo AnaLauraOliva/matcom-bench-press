@@ -98,6 +98,7 @@ function sampleRoutine(
         programNames: ["Hipertrofia inicial"],
         assignedClientsCount: 1,
         automaticGeneration: true,
+        isDeleted: false,
         creatorSpecialty: "Fuerza",
         validation: {
             status,
@@ -214,6 +215,10 @@ function makeFakeRoutineGateway(options: {
         async update(): Promise<IRoutineSummary> {
             throw new Error("not used");
         },
+        async hasActiveAssignment(): Promise<boolean> {
+            return false;
+        },
+        async deactivateById(): Promise<void> {},
         async deleteById(): Promise<void> {},
         listRoutineIds(): Promise<readonly number[]> {
             return Promise.resolve([]);

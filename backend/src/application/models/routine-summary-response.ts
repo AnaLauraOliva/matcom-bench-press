@@ -16,6 +16,9 @@ export interface IRoutineSummaryResponse {
     readonly assignedClientsCount: number;
     readonly creatorSpecialty: string;
     readonly automaticGeneration: boolean;
+    // true si la rutina fue eliminada lógicamente. Se conserva por su
+    // historial y progreso, pero no puede usarse ni reactivarse.
+    readonly is_deleted: boolean;
     readonly validation: IRoutineValidationResponse;
     // Solo se envía cuando el actor es el cliente al que está asignada la
     // rutina: estado completo de la asignación.
@@ -39,6 +42,7 @@ export function toRoutineSummaryResponse(
         assignedClientsCount: summary.assignedClientsCount,
         creatorSpecialty: summary.creatorSpecialty,
         automaticGeneration: summary.automaticGeneration,
+        is_deleted: summary.isDeleted,
         validation: toRoutineValidationResponse(summary.validation),
     };
     if (summary.assignmentState === undefined) return response;

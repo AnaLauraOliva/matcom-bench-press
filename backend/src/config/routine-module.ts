@@ -7,6 +7,7 @@ import { CompareRoutinesInteractor } from "../application/use-cases/compare-rout
 import { AssignRoutineInteractor } from "../application/use-cases/assign-routine/assign-routine-interactor.js";
 import { AcceptRoutineInteractor } from "../application/use-cases/accept-routine/accept-routine-interactor.js";
 import { CreateManualRoutineInteractor } from "../application/use-cases/create-manual-routine/create-manual-routine-interactor.js";
+import { DeleteRoutineInteractor } from "../application/use-cases/delete-routine/delete-routine-interactor.js";
 import { UpdateManualRoutineInteractor } from "../application/use-cases/update-manual-routine/update-manual-routine-interactor.js";
 import { GenerateRoutineInteractor } from "../application/use-cases/generate-routine/generate-routine-interactor.js";
 import { GetRoutineParametersInteractor } from "../application/use-cases/get-routine-parameters/get-routine-parameters-interactor.js";
@@ -41,6 +42,7 @@ import { ListClientRoutinesController } from "../interfaces/controllers/list-cli
 import { CompareRoutinesController } from "../interfaces/controllers/compare-routines-controller.js";
 import { AssignRoutineController } from "../interfaces/controllers/assign-routine-controller.js";
 import { CreateManualRoutineController } from "../interfaces/controllers/create-manual-routine-controller.js";
+import { DeleteRoutineController } from "../interfaces/controllers/delete-routine-controller.js";
 import { UpdateManualRoutineController } from "../interfaces/controllers/update-manual-routine-controller.js";
 import { GenerateRoutineController } from "../interfaces/controllers/generate-routine-controller.js";
 import { GetRoutineParametersController } from "../interfaces/controllers/get-routine-parameters-controller.js";
@@ -110,6 +112,11 @@ export function createRoutineControllers({
         routineStructures,
         exercises,
         manualPolicy,
+    );
+    const deleteRoutine = new DeleteRoutineInteractor(
+        routines,
+        routineStructures,
+        accessPolicy,
     );
     const regenerateRoutine = new RegenerateRoutineInteractor(
         routines,
@@ -187,6 +194,7 @@ export function createRoutineControllers({
             sessions,
             updateManualRoutine,
         ),
+        deleteRoutine: new DeleteRoutineController(sessions, deleteRoutine),
         regenerateRoutine: new RegenerateRoutineController(
             sessions,
             regenerateRoutine,

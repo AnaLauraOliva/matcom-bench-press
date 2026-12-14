@@ -40,16 +40,6 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
             output.presentFailure(new RoutineNotFoundError());
             return;
         }
-
-        switch (target.routine.validation.status) {
-            case "Aprobada":
-                output.presentFailure(new RoutineAlreadyAcceptedError());
-                return;
-            case "Rechazada":
-                output.presentFailure(new RoutineAlreadyRejectedError());
-                return;
-        }
-
         if (!target.facts.hasValidationPermissionInAllPrograms) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
@@ -57,6 +47,14 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
                 ),
             );
             return;
+        }
+        switch (target.routine.validation.status) {
+            case "Aprobada":
+                output.presentFailure(new RoutineAlreadyAcceptedError());
+                return;
+            case "Rechazada":
+                output.presentFailure(new RoutineAlreadyRejectedError());
+                return;
         }
 
         const result = await this.routines.registerRoutineValidation(

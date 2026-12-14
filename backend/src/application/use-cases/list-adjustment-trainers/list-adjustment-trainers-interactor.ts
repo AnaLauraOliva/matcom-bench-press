@@ -20,7 +20,11 @@ export class ListAdjustmentTrainersInteractor
         { actor, routineId }: IListAdjustmentTrainersRequest,
         output: IListAdjustmentTrainersOutputBoundary,
     ): Promise<void> {
-        const access = await this.routineAccessChecker.check(actor, routineId);
+        const access = await this.routineAccessChecker.checkUsable(
+            actor,
+            routineId,
+            "solicitar un ajuste",
+        );
         if (!access.granted) {
             output.presentFailure(access.failure);
             return;

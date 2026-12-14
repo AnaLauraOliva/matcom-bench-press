@@ -55,6 +55,8 @@ function clientRoutineSortValue(
             return routine.validation.validatorName;
         case "validationObservations":
             return routine.validation.observations;
+        case "is_deleted":
+            return routine.is_deleted;
         case "assignmentState":
             return routine.assignmentState;
         case "active":

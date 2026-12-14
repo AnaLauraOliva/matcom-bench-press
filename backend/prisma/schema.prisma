@@ -188,6 +188,10 @@ model Routine{
   cardio               Decimal                @map("proporcion_cardio")
   exercisesNumber      Int                    @map("cantidad_ejercicios")
   automaticGeneration  Boolean                @map("generada_automaticamente") @default(true)
+  // Una rutina aprobada no se elimina físicamente al pedir su eliminación:
+  // se marca con isDeleted para conservar el progreso de los clientes. Una
+  // rutina eliminada lógicamente no puede asignarse ni reactivarse.
+  isDeleted            Boolean                @default(false) @map("eliminada")
   // Como una rutina puede ser creada por solo un entrenador la relación entrenador genera rutina
   // se traduce como idCreator en esta tabla
   idCreator            Int                    @map("id_creador")

@@ -36,7 +36,9 @@ export class CompareRoutinesInteractor implements ICompareRoutinesInputBoundary 
         // 2.Todas las rutinas deben existir y ser visibles para el actor
         //   (misma matriz de acceso que GET /api/routines/:id). Si una falla, falla todo
         const checks = await Promise.all(
-            routineIds.map((id) => this.accessChecker.check(actor, id)),
+            routineIds.map((id) =>
+                this.accessChecker.checkUsable(actor, id, "comparar"),
+            ),
         );
         const summaries: IRoutineSummary[] = [];
         for (const check of checks) {

@@ -126,6 +126,7 @@ function sampleRoutine(
         programNames: ["Resistencia general"],
         assignedClientsCount: 1,
         automaticGeneration: true,
+        isDeleted: false,
         creatorSpecialty: "Resistencia",
         validation: {
             status,
@@ -372,6 +373,12 @@ class FakeRoutineGateway implements IRoutineGateway {
     }
     update(): Promise<IRoutineSummary> {
         throw new Error("No usado");
+    }
+    hasActiveAssignment(): Promise<boolean> {
+        return Promise.resolve(false);
+    }
+    deactivateById(): Promise<void> {
+        return Promise.resolve();
     }
     deleteById(): Promise<void> {
         return Promise.resolve();

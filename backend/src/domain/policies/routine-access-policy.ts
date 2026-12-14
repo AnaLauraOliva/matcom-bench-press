@@ -1,3 +1,4 @@
+import type { IRoutineSummary } from "../entities/routine-summary.js";
 import type { Role } from "../entities/role.js";
 import { IUserActor } from "../entities/user-actor.js";
 
@@ -46,6 +47,32 @@ export class RoutineAccessPolicy {
                 return facts.hasGenerationPermission;
             case "HEAD_TRAINER":
                 return facts.hasGenerationPermission || facts.hasValidationPermission;
+        }
+    }
+
+    // Eliminar una rutina es más restrictivo que consultarla:
+    // - ADMIN puede eliminar cualquiera.
+    // - TRAINER solo la que creó.
+    // - HEAD_TRAINER la que creó o aquella en cuyos programas puede validar
+    //   rutinas en todos ellos.
+    // - CLIENT nunca.
+    canDelete(
+        actor: IUserActor,
+        routine: IRoutineSummary,
+        facts: IRoutineAccessFacts,
+    ): boolean {
+        switch (actor.role) {
+            case "ADMIN":
+                return true;
+            case "TRAINER":
+                return routine.idCreator === actor.idUser;
+            case "HEAD_TRAINER":
+                return (
+                    routine.idCreator === actor.idUser ||
+                    facts.hasValidationPermissionInAllPrograms
+                );
+            case "CLIENT":
+                return false;
         }
     }
 }
