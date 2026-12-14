@@ -5,6 +5,7 @@ import ClientExercisesSection from '../components/client/ClientExercisesSection'
 import ClientLayout from '../components/client/ClientLayout'
 import ClientOverview from '../components/client/ClientOverview'
 import ClientProfileSection from '../components/client/ClientProfileSection'
+import ClientProgramsSection from '../components/client/ClientProgramsSection'
 import ClientRoutines from '../components/client/ClientRoutines'
 import ClientSessions from '../components/client/ClientSessions'
 import type { ClientSection } from '../components/client/clientNavigation'
@@ -17,6 +18,11 @@ const PAGE_TITLES: Record<
     title: 'Resumen',
     description:
       'Consulta tu rutina activa, tu progreso reciente y tus programas vigentes.',
+  },
+  programs: {
+    title: 'Programas de entrenamiento',
+    description:
+      'Consulta los programas disponibles en el gimnasio y filtra por tus inscripciones.',
   },
   routines: {
     title: 'Mis rutinas',
@@ -36,7 +42,7 @@ const PAGE_TITLES: Record<
   profile: {
     title: 'Mi perfil',
     description:
-      'Administra tus datos personales, sede y programas de entrenamiento inscritos.',
+      'Administra tus datos personales, sede, contraseña y programas inscritos.',
   },
 }
 
@@ -51,6 +57,7 @@ function ClientPage() {
   const {
     section,
     setSection,
+    gymPrograms,
     routines,
     activeRoutine,
     exercises,
@@ -128,6 +135,13 @@ function ClientPage() {
               progressReport={progressReport}
               pendingAdjustmentsCount={pendingAdjustmentsCount}
               onNavigate={setSection}
+            />
+          )}
+
+          {section === 'programs' && (
+            <ClientProgramsSection
+              gymPrograms={gymPrograms}
+              enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
             />
           )}
 

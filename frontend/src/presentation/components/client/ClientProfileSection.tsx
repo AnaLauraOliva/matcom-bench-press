@@ -4,6 +4,8 @@ import {
   Calendar,
   CheckCircle2,
   Edit3,
+  Eye,
+  EyeOff,
   Mail,
   MapPin,
   Phone,
@@ -43,8 +45,8 @@ const GENDER_LABELS: Record<ClientGender, string> = {
 
 /**
  * Sección de perfil personal del cliente.
- * Permite consultar y editar datos básicos, revisar inscripciones a
- * programas y desactivar lógicamente la cuenta con confirmación.
+ * Permite editar nombre, correo, teléfono, edad, género, sede y contraseña opcional,
+ * revisar inscripciones a programas y desactivar lógicamente la cuenta.
  */
 function ClientProfileSection({
   profile,
@@ -59,11 +61,15 @@ function ClientProfileSection({
 }: ClientProfileSectionProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [age, setAge] = useState('')
+  const [gender, setGender] = useState<ClientGender>('OTRO')
   const [idLocation, setIdLocation] = useState('')
+  const [password, setPassword] = useState('')
 
   if (!profile) {
     return (
@@ -76,14 +82,19 @@ function ClientProfileSection({
   const startEditing = () => {
     onClearFeedback()
     setName(profile.name)
+    setEmail(profile.email)
     setPhone(profile.phone)
     setAge(String(profile.age))
+    setGender(profile.gender)
     setIdLocation(String(profile.location.idLocation))
+    setPassword('')
+    setShowPassword(false)
     setIsEditing(true)
   }
 
   const cancelEditing = () => {
     onClearFeedback()
+    setPassword('')
     setIsEditing(false)
   }
 
@@ -93,10 +104,14 @@ function ClientProfileSection({
     try {
       await onUpdateProfile({
         name,
+        email,
         phone,
         age: Number(age),
+        gender,
         idLocation: Number(idLocation),
+        ...(password.trim() ? { password } : {}),
       })
+      setPassword('')
       setIsEditing(false)
     } catch {
       // El error queda reflejado en `profileError` desde el ViewModel.
@@ -160,7 +175,7 @@ function ClientProfileSection({
 
           {isEditing ? (
             <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-[#52716d] sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#52716d]">
                 Nombre completo
                 <input
                   type="text"
@@ -168,6 +183,17 @@ function ClientProfileSection({
                   maxLength={100}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
+                  className="mt-2 w-full rounded-xl border border-[#dce8e7] bg-[#fbfdfd] px-3 py-2.5 text-sm font-normal text-[#173f3d] outline-none focus:border-[#00a699]"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#52716d]">
+                Correo electrónico
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                   className="mt-2 w-full rounded-xl border border-[#dce8e7] bg-[#fbfdfd] px-3 py-2.5 text-sm font-normal text-[#173f3d] outline-none focus:border-[#00a699]"
                 />
               </label>
@@ -192,11 +218,27 @@ function ClientProfileSection({
                 <NumberField name="age" value={age} onChange={setAge} />
               </label>
 
-              <div className="text-xs font-semibold text-[#52716d] sm:col-span-2">
+              <div className="text-xs font-semibold text-[#52716d]">
+                <span className="mb-2 block">Género</span>
+                <CustomSelect
+                  value={gender}
+                  placeholder="Selecciona un género"
+                  ariaLabel="Género"
+                  options={[
+                    { value: 'FEMENINO', label: 'Femenino' },
+                    { value: 'MASCULINO', label: 'Masculino' },
+                    { value: 'OTRO', label: 'Otro' },
+                  ]}
+                  onChange={(value) => setGender(value as ClientGender)}
+                />
+              </div>
+
+              <div className="text-xs font-semibold text-[#52716d]">
                 <span className="mb-2 block">Sede del gimnasio</span>
                 <CustomSelect
                   value={idLocation}
                   placeholder="Selecciona una sede"
+                  ariaLabel="Sede del gimnasio"
                   options={locations.map((location) => ({
                     value: String(location.idLocation),
                     label: location.name,
@@ -204,6 +246,31 @@ function ClientProfileSection({
                   onChange={setIdLocation}
                 />
               </div>
+
+              <label className="block text-xs font-semibold text-[#52716d] sm:col-span-2">
+                Nueva contraseña (opcional)
+                <span className="relative mt-2 flex items-center">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    minLength={8}
+                    maxLength={72}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Déjalo vacío para mantener tu contraseña actual"
+                    className="w-full rounded-xl border border-[#dce8e7] bg-[#fbfdfd] py-2.5 pl-3 pr-11 text-sm font-normal text-[#173f3d] outline-none focus:border-[#00a699]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      showPassword ? 'Ocultar contraseña' : 'Ver contraseña'
+                    }
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-2 rounded-lg p-1.5 text-[#78908d] hover:bg-[#e8f4f2] hover:text-[#004c4c]"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </span>
+              </label>
 
               <div className="mt-2 flex flex-wrap gap-3 sm:col-span-2">
                 <button
