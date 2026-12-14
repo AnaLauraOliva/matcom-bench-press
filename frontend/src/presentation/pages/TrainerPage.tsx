@@ -88,6 +88,11 @@ function TrainerPage() {
   const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
   const [routines, setRoutines] = useState<RoutineSummary[]>([])
   const [routineSearchTerm, setRoutineSearchTerm] = useState('')
+  const [progressReportFilters, setProgressReportFilters] = useState<{
+    clientId: number
+    programId: number
+    routineId: number
+  } | null>(null)
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
@@ -200,6 +205,10 @@ function TrainerPage() {
     // La búsqueda predeterminada de rutinas solo dura la entrada desde un programa.
     if (section === 'routines' && nextSection !== 'routines') {
       setRoutineSearchTerm('')
+    }
+    // El filtro de progreso solo dura la entrada desde la lista de clientes.
+    if (section === 'reports' && nextSection !== 'reports') {
+      setProgressReportFilters(null)
     }
     setSection(nextSection)
     setMobileMenuOpen(false)
@@ -458,6 +467,10 @@ function TrainerPage() {
                     requests={routineRequests}
                     onAssign={assignRoutineToClient}
                     onReject={rejectRoutineRequest}
+                    onViewProgress={(clientId, programId, routineId) => {
+                      setProgressReportFilters({ clientId, programId, routineId })
+                      selectSection('reports')
+                    }}
                   />
                 )}
 
@@ -479,6 +492,7 @@ function TrainerPage() {
                     enrollments={enrollments}
                     programs={programs}
                     routines={routines}
+                    initialFilters={progressReportFilters ?? undefined}
                   />
                 )}
 

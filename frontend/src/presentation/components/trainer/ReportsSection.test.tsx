@@ -181,12 +181,17 @@ const REPORT: ClientProgressReport = {
   ],
 }
 
-function renderSection() {
+function renderSection(initialFilters?: {
+  clientId: number
+  programId: number
+  routineId: number
+}) {
   render(
     <ReportsSection
       enrollments={ENROLLMENTS}
       programs={[PROGRAM, OTHER_PROGRAM, UNATTENDED_PROGRAM]}
       routines={ROUTINES}
+      initialFilters={initialFilters}
     />,
   )
 }
@@ -295,6 +300,14 @@ describe('ReportsSection', () => {
       screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
     )
     fireEvent.click(screen.getByRole('option', { name: 'Circuito metabólico' }))
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8),
+    )
+  })
+
+  it('abre el reporte con el cliente, programa y rutina recibidos', async () => {
+    renderSection({ clientId: 15, programId: 2, routineId: 8 })
 
     await waitFor(() =>
       expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8),
