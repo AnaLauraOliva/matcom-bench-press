@@ -28,7 +28,7 @@ export class DeleteExerciseInteractor implements DeleteExerciseInputBoundary {
 
     const current = await this.exercises.findById(exerciseId);
     if (!current) {
-      output.presentFailure(new ExerciseNotFoundError(exerciseId));
+      output.presentFailure(new ExerciseNotFoundError());
       return;
     }
 
@@ -39,11 +39,11 @@ export class DeleteExerciseInteractor implements DeleteExerciseInputBoundary {
 
     const result = await this.exercises.delete(exerciseId);
     if (result === 'not-found') {
-      output.presentFailure(new ExerciseNotFoundError(exerciseId));
+      output.presentFailure(new ExerciseNotFoundError());
       return;
     }
     if (result === 'in-use') {
-      output.presentFailure(new ExerciseInUseError(exerciseId));
+      output.presentFailure(new ExerciseInUseError());
       return;
     }
 

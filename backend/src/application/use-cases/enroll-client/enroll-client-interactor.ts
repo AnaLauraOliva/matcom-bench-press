@@ -23,7 +23,7 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
     async execute(request: IEnrollClientRequest, output: IEnrollClientOutputBoundary): Promise<void> {
         const { actor, programId, clientId, state } = request;
         if (!this.policy.canManage(actor.role)) {
-            output.presentFailure(new ProgramAccessDeniedError(programId));
+            output.presentFailure(new ProgramAccessDeniedError());
             return;
         }
         const access = await this.checker.check(actor, programId);
@@ -35,11 +35,11 @@ export class EnrollClientInteractor implements IEnrollClientInputBoundary {
         // debe estar activo.
         const finalState = state ?? "Activo";
         if (finalState === "Activo" && !access.program.active) {
-            output.presentFailure(new InactiveProgramError(programId));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
         if (!(await this.management.isActiveClient(clientId))) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
         const enrollment = await this.management.acceptEnrollmentRequest(

@@ -113,7 +113,7 @@ function toRoutineValidationHistoryEntry(
 ): IRoutineValidationHistoryEntry {
     if (!isRoutineValidationStatus(record.state)) {
         throw new Error(
-            `Estado de validación desconocido "${record.state}" (rutina ${record.idRoutine}).`,
+            `Estado de validación desconocido "${record.state}".`,
         );
     }
     return {

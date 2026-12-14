@@ -25,14 +25,14 @@ export class RoutineAccessChecker {
         if (!found) {
             return {
                 granted: false,
-                failure: new RoutineNotFoundError(routineId),
+                failure: new RoutineNotFoundError(),
             };
         }
 
         if (!this.policy.canAccess(actor, found.facts)) {
             return {
                 granted: false,
-                failure: new RoutineAccessDeniedError(routineId),
+                failure: new RoutineAccessDeniedError(),
             };
         }
 

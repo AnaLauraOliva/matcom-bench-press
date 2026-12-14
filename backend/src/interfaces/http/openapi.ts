@@ -43,15 +43,22 @@ function makeResponses(route: ApiRouteDoc): Record<string, unknown> {
     const success: Record<string, unknown> = {
         description: route.success.description,
     };
+    const content: Record<string, unknown> = {};
     if (route.success.schema !== undefined) {
-        success.content = {
-            "application/json": {
-                schema: route.success.schema,
-                ...(route.success.example === undefined
-                    ? {}
-                    : { example: route.success.example }),
-            },
+        content["application/json"] = {
+            schema: route.success.schema,
+            ...(route.success.example === undefined
+                ? {}
+                : { example: route.success.example }),
         };
+    }
+    if (route.supportsPdfExport) {
+        content["application/pdf"] = {
+            schema: { type: "string", format: "binary" },
+        };
+    }
+    if (Object.keys(content).length > 0) {
+        success.content = content;
     }
 
     const responses: Record<string, unknown> = {
@@ -143,6 +150,21 @@ function makeOperation(route: ApiRouteDoc): Record<string, unknown> {
 
     if (route.querySchema !== undefined) {
         parameters.push(...makeQueryParameters(route.querySchema));
+    }
+
+    if (route.supportsPdfExport) {
+        parameters.push({
+            name: "format",
+            in: "query",
+            required: false,
+            description:
+                "Formato de salida del reporte: `json` (por defecto) o `pdf` para descargar un documento PDF.",
+            schema: {
+                type: "string",
+                enum: ["json", "pdf"],
+                default: "json",
+            },
+        });
     }
 
     if (route.auth === "optional") {

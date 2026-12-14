@@ -36,7 +36,7 @@ export class UpdateExerciseInteractor implements UpdateExerciseInputBoundary {
 
     const current = await this.exercises.findById(exerciseId);
     if (!current) {
-      output.presentFailure(new ExerciseNotFoundError(exerciseId));
+      output.presentFailure(new ExerciseNotFoundError());
       return;
     }
 
@@ -63,7 +63,7 @@ export class UpdateExerciseInteractor implements UpdateExerciseInputBoundary {
     if (changes.muscleGroupIds !== undefined) {
       const missingGroups = await this.groupChecker.findMissing(updated.muscleGroupIds);
       if (missingGroups.length > 0) {
-        output.presentFailure(new MuscleGroupNotFoundError(missingGroups));
+        output.presentFailure(new MuscleGroupNotFoundError());
         return;
       }
     }
@@ -77,7 +77,7 @@ export class UpdateExerciseInteractor implements UpdateExerciseInputBoundary {
 
     const result = await this.exercises.update(exerciseId, updated);
     if (result.status === 'not-found') {
-      output.presentFailure(new ExerciseNotFoundError(exerciseId));
+      output.presentFailure(new ExerciseNotFoundError());
       return;
     }
     if (result.status === 'duplicate') {

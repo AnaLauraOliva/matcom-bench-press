@@ -1,11 +1,16 @@
 import type { ClientRepository } from '../../application/ports/ClientRepository'
 import type {
   ClientProfile,
+  GymProgram,
+  ProgramEnrollmentRequest,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
@@ -19,6 +24,63 @@ const MOCK_LOCATIONS: Location[] = [
   { idLocation: 1, name: 'Sede Centro' },
   { idLocation: 2, name: 'Sede Este' },
 ]
+
+const MOCK_GYM_PROGRAMS: GymProgram[] = [
+  {
+    programId: 1,
+    name: 'Hipertrofia inicial',
+    objective: 'Aumentar fuerza y masa muscular con progresión gradual',
+    description:
+      'Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y progresión controlada.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 1,
+  },
+  {
+    programId: 2,
+    name: 'Resistencia general',
+    objective: 'Mejorar capacidad cardiovascular y resistencia muscular',
+    description:
+      'Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 2,
+  },
+  {
+    programId: 3,
+    name: 'Movilidad y Bienestar',
+    objective: 'Mejorar movilidad articular y flexibilidad',
+    description:
+      'Programa basado en estiramientos y movilidad articular para prevenir lesiones y mejorar la postura.',
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 1,
+  },
+]
+
+const MOCK_AVAILABLE_ROUTINES_BY_PROGRAM: Record<
+  number,
+  AvailableProgramRoutine[]
+> = {
+  1: [
+    {
+      id: 4,
+      name: 'Hipertrofia · Tren inferior',
+      date: '2026-12-09',
+      creatorName: 'Satoru Gojo',
+      programNames: ['Hipertrofia inicial'],
+    },
+  ],
+  2: [
+    {
+      id: 5,
+      name: 'Resistencia intervalo medio',
+      date: '2026-12-07',
+      creatorName: 'Anthony Stark',
+      programNames: ['Resistencia general'],
+    },
+  ],
+}
 
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
   1: [
@@ -82,6 +144,9 @@ export class MockClientRepository implements ClientRepository {
     ],
   }
 
+  private enrollmentRequests: ProgramEnrollmentRequest[] = []
+  private routineAssignmentRequests: ClientRoutineAssignmentRequest[] = []
+
   private routines: ClientRoutine[] = [
     {
       id: 1,
@@ -95,6 +160,7 @@ export class MockClientRepository implements ClientRepository {
       hasStructure: true,
       assignmentState: 'Activo',
       isActive: true,
+      assignmentState: 'Activo',
       blocks: [
         {
           type: 'Calentamiento',
@@ -204,6 +270,7 @@ export class MockClientRepository implements ClientRepository {
       hasStructure: true,
       assignmentState: 'Inactivo',
       isActive: false,
+      assignmentState: 'Completado',
       blocks: [
         {
           type: 'Calentamiento',
@@ -308,6 +375,79 @@ export class MockClientRepository implements ClientRepository {
     },
   ]
 
+  /**
+   * Sesiones de demostración de otros clientes, para que el reporte del
+   * entrenador no devuelva siempre las del cliente con sesión mock.
+   */
+  private static readonly SESSIONS_BY_CLIENT: Record<number, WorkoutSession[]> = {
+    15: [
+      {
+        id: 4,
+        routineId: 7,
+        routineName: 'Empuje y tracción',
+        programName: 'Hipertrofia inicial',
+        executedAt: '2026-12-10',
+        durationMinutes: 55,
+        completionRate: 100,
+        overallNotes: 'Control estable en todos los ejercicios.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Alto', completed: true },
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Medio', completed: true },
+        ],
+      },
+      {
+        id: 5,
+        routineId: 1,
+        routineName: 'Fuerza · Tren superior',
+        programName: 'Hipertrofia inicial',
+        executedAt: '2026-12-03',
+        durationMinutes: 60,
+        completionRate: 67,
+        overallNotes: 'Faltó completar la última serie de flexiones.',
+        exerciseResults: [
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Bajo', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Alto', completed: false },
+          { exerciseId: 1, exerciseName: 'Sentadilla', intensity: 'Medio', completed: true },
+        ],
+      },
+    ],
+    16: [
+      {
+        id: 6,
+        routineId: 8,
+        routineName: 'Circuito metabólico',
+        programName: 'Resistencia general',
+        executedAt: '2026-12-08',
+        durationMinutes: 45,
+        completionRate: 100,
+        overallNotes: 'Buen ritmo durante todo el circuito.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 1, exerciseName: 'Sentadilla', intensity: 'Medio', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Medio', completed: true },
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Bajo', completed: true },
+        ],
+      },
+    ],
+    17: [
+      {
+        id: 7,
+        routineId: 9,
+        routineName: 'Movilidad de cadera',
+        programName: 'Movilidad y Bienestar',
+        executedAt: '2026-12-06',
+        durationMinutes: 30,
+        completionRate: 50,
+        overallNotes: 'Solo completó el calentamiento.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 5, exerciseName: 'Estiramiento de isquiotibiales', intensity: 'Bajo', completed: false },
+        ],
+      },
+    ],
+  }
+
   private adjustmentRequests: RoutineAdjustmentRequest[] = [
     {
       id: 1,
@@ -334,6 +474,77 @@ export class MockClientRepository implements ClientRepository {
     }
   }
 
+  async getGymPrograms(): Promise<GymProgram[]> {
+    return MOCK_GYM_PROGRAMS.map((program) => ({ ...program }))
+  }
+
+  async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
+    return [...this.enrollmentRequests]
+  }
+
+  async requestProgramEnrollment(
+    clientId: number,
+    programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    if (this.enrollmentRequests.some((item) => item.programId === programId)) {
+      throw new Error(
+        `Ya tienes una solicitud pendiente para el programa ${programId}.`,
+      )
+    }
+    const program = MOCK_GYM_PROGRAMS.find(
+      (item) => item.programId === programId,
+    )
+    if (!program) throw new Error('El programa indicado no existe.')
+
+    const created: ProgramEnrollmentRequest = {
+      id: Math.max(0, ...this.enrollmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      programId,
+      programName: program.name,
+      date: new Date().toISOString().slice(0, 10),
+      type: 'ASIGNAR',
+    }
+    this.enrollmentRequests = [created, ...this.enrollmentRequests]
+    return created
+  }
+
+  async requestProgramStateChange(
+    clientId: number,
+    programId: number,
+    state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    if (this.enrollmentRequests.some((item) => item.programId === programId)) {
+      throw new Error(
+        `Ya tienes una solicitud pendiente para el programa ${programId}.`,
+      )
+    }
+    const enrolled = this.profile.enrolledPrograms.find(
+      (item) => item.programId === programId,
+    )
+    if (!enrolled) {
+      throw new Error('No estás inscrito en ese programa.')
+    }
+
+    const created: ProgramEnrollmentRequest = {
+      id: Math.max(0, ...this.enrollmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      programId,
+      programName: enrolled.programName,
+      date: new Date().toISOString().slice(0, 10),
+      type: state === 'Activo' ? 'REASIGNAR' : 'DESASIGNAR',
+    }
+    this.enrollmentRequests = [created, ...this.enrollmentRequests]
+    return created
+  }
+
+  async cancelEnrollmentRequest(requestId: number): Promise<void> {
+    this.enrollmentRequests = this.enrollmentRequests.filter(
+      (item) => item.id !== requestId,
+    )
+  }
+
   async updateProfile(
     _idUser: number,
     input: UpdateClientProfileInput,
@@ -345,8 +556,10 @@ export class MockClientRepository implements ClientRepository {
     this.profile = {
       ...this.profile,
       name: input.name,
+      email: input.email,
       phone: input.phone,
       age: input.age,
+      gender: input.gender,
       location,
     }
 
@@ -359,6 +572,62 @@ export class MockClientRepository implements ClientRepository {
 
   async getRoutines(): Promise<ClientRoutine[]> {
     return this.routines.map((routine) => ({ ...routine }))
+  }
+
+  async getAvailableRoutinesForProgram(
+    programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    return (MOCK_AVAILABLE_ROUTINES_BY_PROGRAM[programId] ?? []).map(
+      (item) => ({ ...item }),
+    )
+  }
+
+  async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
+    return [...this.routineAssignmentRequests]
+  }
+
+  async requestRoutineAssignment(
+    clientId: number,
+    routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    if (
+      this.routineAssignmentRequests.some(
+        (item) => item.routineId === routineId,
+      )
+    ) {
+      throw new Error(
+        `Ya existe una solicitud pendiente para la rutina ${routineId}.`,
+      )
+    }
+
+    const available = Object.values(MOCK_AVAILABLE_ROUTINES_BY_PROGRAM)
+      .flat()
+      .find((item) => item.id === routineId)
+    if (!available) {
+      throw new Error('La rutina indicada no está disponible para solicitar.')
+    }
+
+    const created: ClientRoutineAssignmentRequest = {
+      id:
+        Math.max(
+          0,
+          ...this.routineAssignmentRequests.map((item) => item.id),
+        ) + 1,
+      clientId,
+      clientName: this.profile.name,
+      routineId,
+      routineName: available.name,
+      date: new Date().toISOString().slice(0, 10),
+      type: 'ASIGNAR',
+    }
+    this.routineAssignmentRequests = [created, ...this.routineAssignmentRequests]
+    return created
+  }
+
+  async cancelRoutineAssignmentRequest(requestId: number): Promise<void> {
+    this.routineAssignmentRequests = this.routineAssignmentRequests.filter(
+      (item) => item.id !== requestId,
+    )
   }
 
   async getEligibleTrainersForRoutine(
@@ -477,7 +746,7 @@ export class MockClientRepository implements ClientRepository {
       routineId: routine.id,
       routineName: routine.name,
       programName: routine.programNames[0] ?? 'Programa asignado',
-      executedAt: new Date().toISOString().slice(0, 10),
+      executedAt: input.date ?? new Date().toISOString().slice(0, 10),
       durationMinutes: input.durationMinutes,
       completionRate,
       overallNotes: input.overallNotes,
@@ -489,20 +758,73 @@ export class MockClientRepository implements ClientRepository {
   }
 
   async getProgressReport(
-    _idUser: number,
+    idUser: number,
     programId?: number,
     routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
   ): Promise<ClientProgressReport> {
+    const sessions =
+      idUser === this.profile.idUser
+        ? this.sessions
+        : (MockClientRepository.SESSIONS_BY_CLIENT[idUser] ?? [])
     const programName = programId
-      ? this.profile.enrolledPrograms.find(
-          (item) => item.programId === programId,
-        )?.programName
+      ? this.profile.enrolledPrograms.find((item) => item.programId === programId)
+          ?.programName ?? MOCK_PROGRAM_NAMES[programId]
       : undefined
 
     return buildProgressReportFromSessions(
       this.sessions,
       programName,
       routineId,
+      dateFrom,
+      dateTo,
     )
+  }
+
+  async getExerciseAbandonmentReport(
+    programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    const allItems = [
+      {
+        rank: 1,
+        exerciseId: 2,
+        name: 'Sentadilla',
+        creator: { id: 6, name: 'Satoru Gojo' },
+        programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+        assignedClients: 1,
+        abandonedClients: 1,
+        abandonmentRate: 100,
+      },
+      {
+        rank: 2,
+        exerciseId: 4,
+        name: 'Curl de bíceps',
+        creator: { id: 6, name: 'Satoru Gojo' },
+        programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+        assignedClients: 1,
+        abandonedClients: 0,
+        abandonmentRate: 0,
+      },
+    ]
+
+    const filtered = programId
+      ? allItems.filter((item) =>
+          item.programs.some((program) => program.id === programId),
+        )
+      : allItems
+
+    return {
+      generatedAt: '2026-12-14',
+      period: { months: 1, cutoffDate: '2026-11-14' },
+      summary: {
+        exercisesAnalyzed: filtered.length,
+        assignments: filtered.length,
+        abandonedAssignments: filtered.filter((i) => i.abandonedClients > 0)
+          .length,
+        abandonmentRate: filtered.length > 0 ? 50 : 0,
+      },
+      exercises: filtered.map((item, idx) => ({ ...item, rank: idx + 1 })),
+    }
   }
 }

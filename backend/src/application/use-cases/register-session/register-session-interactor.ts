@@ -56,11 +56,11 @@ export class RegisterSessionInteractor implements IRegisterSessionInputBoundary 
 
         const client = await this.clients.findById(actor.idUser);
         if (!client) {
-            output.presentFailure(new AssignmentClientNotFoundError(actor.idUser));
+            output.presentFailure(new AssignmentClientNotFoundError());
             return;
         }
         if (!client.isActive) {
-            output.presentFailure(new ClientNotActiveError(actor.idUser));
+            output.presentFailure(new ClientNotActiveError());
             return;
         }
 
@@ -71,13 +71,13 @@ export class RegisterSessionInteractor implements IRegisterSessionInputBoundary 
         }
 
         if (access.routine.validation.status !== "Aprobada") {
-            output.presentFailure(new RoutineNotApprovedError(routineId));
+            output.presentFailure(new RoutineNotApprovedError());
             return;
         }
 
         const assignment = await this.assignments.findOne(routineId, actor.idUser);
         if (!assignment || !this.policy.isAssignmentActive(assignment.state)) {
-            output.presentFailure(new SessionRoutineNotActiveError(routineId));
+            output.presentFailure(new SessionRoutineNotActiveError());
             return;
         }
 

@@ -26,7 +26,7 @@ export class GetAdjustmentRequestInteractor
     ): Promise<void> {
         const found = await this.requests.findByIdWithAccess(actor, requestId);
         if (!found) {
-            output.presentFailure(new AdjustmentRequestNotFoundError(requestId));
+            output.presentFailure(new AdjustmentRequestNotFoundError());
             return;
         }
 

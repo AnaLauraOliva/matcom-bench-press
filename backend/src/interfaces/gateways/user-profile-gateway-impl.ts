@@ -41,7 +41,7 @@ function toUserProfile(record: IUserProfileRecord): UserProfile {
         };
     }
     throw new Error(
-        `El usuario ${record.idUser} no tiene ningún rol asociado (datos inconsistentes).`,
+        `El usuario no tiene ningún rol asociado (datos inconsistentes).`,
     );
 }
 export class UserProfileGatewayImpl implements IUserProfileGateway {

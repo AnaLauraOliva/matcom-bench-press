@@ -26,7 +26,7 @@ export class ListTrainerProgramsInteractor implements IListTrainerProgramsInputB
             return;
         }
         if (!(await this.trainers.exists(trainerId))) {
-            output.presentFailure(new TrainerNotFoundError(trainerId));
+            output.presentFailure(new TrainerNotFoundError());
             return;
         }
         const programs = await this.trainers.findPrograms(trainerId, filters);

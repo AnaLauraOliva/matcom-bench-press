@@ -10,38 +10,38 @@ export class RoutineAssignmentNotAllowedError extends ApplicationError {
 
 export class RoutineNotApprovedError extends ApplicationError {
     readonly code = "ROUTINE_NOT_APPROVED";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `La rutina ${routineId} no está aprobada, solo se pueden asignar rutinas aprobadas.`,
+            "La rutina no está aprobada; solo se pueden asignar rutinas aprobadas.",
         );
     }
 }
 
 export class AssignmentClientNotFoundError extends ApplicationError {
     readonly code = "CLIENT_NOT_FOUND";
-    constructor(clientId: number) {
-        super(`No existe el cliente con id ${clientId}.`);
+    constructor() {
+        super("No existe el cliente solicitado.");
     }
 }
 
 export class ClientNotActiveError extends ApplicationError {
     readonly code = "CLIENT_INACTIVE";
-    constructor(clientId: number) {
-        super(`El cliente ${clientId} no tiene la cuenta activa.`);
+    constructor() {
+        super("El cliente no tiene la cuenta activa.");
     }
 }
 
 export class RoutineAlreadyAssignedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_ASSIGNED";
-    constructor(routineId: number, clientId: number) {
-        super(`La rutina ${routineId} ya está asignada al cliente ${clientId}.`);
+    constructor() {
+        super("La rutina ya está asignada al cliente.");
     }
 }
 
 export class RoutineAssignmentNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_NOT_FOUND";
-    constructor(routineId: number, clientId: number) {
-        super(`La rutina ${routineId} no está asignada al cliente ${clientId}.`);
+    constructor() {
+        super("La rutina no está asignada al cliente.");
     }
 }
 

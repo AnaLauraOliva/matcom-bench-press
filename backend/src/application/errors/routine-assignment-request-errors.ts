@@ -15,9 +15,9 @@ export class RoutineAssignmentRequestAccessDeniedError extends ApplicationError 
 export class RoutineAssignmentRequestAlreadyExistsError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_REQUEST_ALREADY_EXISTS";
 
-    constructor(clientId: number, routineId: number) {
+    constructor() {
         super(
-            `El cliente ${clientId} ya tiene una solicitud pendiente para la rutina ${routineId}.`,
+            "El cliente ya tiene una solicitud pendiente para la rutina.",
         );
     }
 }
@@ -26,14 +26,8 @@ export class RoutineAssignmentRequestAlreadyExistsError extends ApplicationError
 export class RoutineAssignmentRequestNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND";
 
-    constructor(id: number);
-    constructor(clientId: number, routineId: number);
-    constructor(id: number, routineId?: number) {
-        super(
-            routineId === undefined
-                ? `No existe la solicitud de asignación con id ${id}.`
-                : `No existe una solicitud pendiente del cliente ${id} para la rutina ${routineId}.`,
-        );
+    constructor() {
+        super("No existe la solicitud de asignación solicitada.");
     }
 }
 
@@ -41,9 +35,9 @@ export class RoutineAssignmentRequestNotFoundError extends ApplicationError {
 export class RoutineNotSharedWithClientError extends ApplicationError {
     readonly code = "ROUTINE_NOT_SHARED_WITH_CLIENT";
 
-    constructor(routineId: number, clientId: number) {
+    constructor() {
         super(
-            `La rutina ${routineId} no comparte ningún programa activo con una inscripción activa del cliente ${clientId}.`,
+            "La rutina no comparte ningún programa activo con una inscripción activa del cliente.",
         );
     }
 }
@@ -52,9 +46,9 @@ export class RoutineNotSharedWithClientError extends ApplicationError {
 export class RoutineAssignmentPermissionDeniedError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_PERMISSION_DENIED";
 
-    constructor(routineId: number, clientId: number) {
+    constructor() {
         super(
-            `No tienes permiso en todos los programas que comparten el cliente ${clientId} y la rutina ${routineId}.`,
+            "No tienes permiso en todos los programas que comparten el cliente y la rutina.",
         );
     }
 }

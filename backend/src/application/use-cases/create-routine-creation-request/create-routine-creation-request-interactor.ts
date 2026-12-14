@@ -46,13 +46,13 @@ export class CreateRoutineCreationRequestInteractor
         const found = new Set(programs.map((program) => program.id));
         const missing = uniquePrograms.find((id) => !found.has(id));
         if (missing !== undefined) {
-            output.presentFailure(new ProgramNotFoundError(missing));
+            output.presentFailure(new ProgramNotFoundError());
             return;
         }
 
         const inactive = programs.find((program) => !program.active);
         if (inactive !== undefined) {
-            output.presentFailure(new InactiveProgramError(inactive.id));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
 

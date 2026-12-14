@@ -55,7 +55,7 @@ export class ChangeAssignmentStateInteractor
         const current = await this.assignments.findOne(routineId, clientId);
         if (!current) {
             output.presentFailure(
-                new RoutineAssignmentNotFoundError(routineId, clientId),
+                new RoutineAssignmentNotFoundError(),
             );
             return;
         }
@@ -71,11 +71,11 @@ export class ChangeAssignmentStateInteractor
         if (state === "Activo") {
             const client = await this.clients.findById(clientId);
             if (!client) {
-                output.presentFailure(new AssignmentClientNotFoundError(clientId));
+                output.presentFailure(new AssignmentClientNotFoundError());
                 return;
             }
             if (!client.isActive) {
-                output.presentFailure(new ClientNotActiveError(clientId));
+                output.presentFailure(new ClientNotActiveError());
                 return;
             }
 
@@ -89,7 +89,7 @@ export class ChangeAssignmentStateInteractor
             );
             if (sharedPrograms.length === 0) {
                 output.presentFailure(
-                    new RoutineNotSharedWithClientError(routineId, clientId),
+                    new RoutineNotSharedWithClientError(),
                 );
                 return;
             }
@@ -101,10 +101,7 @@ export class ChangeAssignmentStateInteractor
                 ))
             ) {
                 output.presentFailure(
-                    new RoutineAssignmentPermissionDeniedError(
-                        routineId,
-                        clientId,
-                    ),
+                    new RoutineAssignmentPermissionDeniedError(),
                 );
                 return;
             }
@@ -117,7 +114,7 @@ export class ChangeAssignmentStateInteractor
         );
         if (result === "not-found") {
             output.presentFailure(
-                new RoutineAssignmentNotFoundError(routineId, clientId),
+                new RoutineAssignmentNotFoundError(),
             );
             return;
         }

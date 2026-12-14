@@ -50,25 +50,25 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
 
         // 3.Solo rutinas aprobadas
         if (!this.assignmentPolicy.isAssignable(access.routine.validation.status)) {
-            output.presentFailure(new RoutineNotApprovedError(routineId));
+            output.presentFailure(new RoutineNotApprovedError());
             return;
         }
 
         // 4.El destino debe ser un cliente con la cuenta activa
         const client = await this.clients.findById(clientId);
         if (!client) {
-            output.presentFailure(new AssignmentClientNotFoundError(clientId));
+            output.presentFailure(new AssignmentClientNotFoundError());
             return;
         }
         if (!client.isActive) {
-            output.presentFailure(new ClientNotActiveError(clientId));
+            output.presentFailure(new ClientNotActiveError());
             return;
         }
 
         // 5.Sin duplicados: primero se consulta...
         if (await this.assignments.exists(routineId, clientId)) {
             output.presentFailure(
-                new RoutineAlreadyAssignedError(routineId, clientId),
+                new RoutineAlreadyAssignedError(),
             );
             return;
         }
@@ -83,7 +83,7 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
         );
         if (sharedPrograms.length === 0) {
             output.presentFailure(
-                new RoutineNotSharedWithClientError(routineId, clientId),
+                new RoutineNotSharedWithClientError(),
             );
             return;
         }
@@ -100,10 +100,7 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
             ))
         ) {
             output.presentFailure(
-                new RoutineAssignmentPermissionDeniedError(
-                    routineId,
-                    clientId,
-                ),
+                new RoutineAssignmentPermissionDeniedError(),
             );
             return;
         }
@@ -113,7 +110,7 @@ export class AssignRoutineInteractor implements IAssignRoutineInputBoundary {
         const result = await this.assignments.assign(routineId, clientId);
         if (result === "already-assigned") {
             output.presentFailure(
-                new RoutineAlreadyAssignedError(routineId, clientId),
+                new RoutineAlreadyAssignedError(),
             );
             return;
         }
