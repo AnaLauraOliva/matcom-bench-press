@@ -12,6 +12,11 @@ import DescriptionDialog from '../common/DescriptionDialog'
 import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
 import RoutineStructureDialog from './RoutineStructureDialog'
+import RoutineEditor from './RoutineEditor'
+import type { Exercise } from '../../../domain/entities/Exercise'
+import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
+
+const routineRepository = createRoutineRepository()
 
 /** Solicitud de ajuste con la sede, el programa y la rutina ya resueltos. */
 type AdjustmentRequestRow = RoutineAdjustmentRequest & {
@@ -29,14 +34,39 @@ function AdjustmentRequestsSection({
   enrollments,
   programs,
   routines,
+  exercises,
+  onAdjusted,
 }: {
   requests: RoutineAdjustmentRequest[]
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
   routines: RoutineSummary[]
+  exercises: Exercise[]
+  onAdjusted?: () => void
 }) {
   const { selected, open, close } = useRoutineStructure()
   const [reasonRow, setReasonRow] = useState<AdjustmentRequestRow | null>(null)
+  const [editingRow, setEditingRow] = useState<AdjustmentRequestRow | null>(null)
+  const [editingStructure, setEditingStructure] = useState<import('../../../domain/entities/Routine').RoutineStructure | null>(null)
+  const [loadingEditor, setLoadingEditor] = useState(false)
+  const [editorError, setEditorError] = useState<string | null>(null)
+
+  const openEditor = async (row: AdjustmentRequestRow) => {
+    if (!row.routine) return
+    setEditingRow(row)
+    setEditingStructure(null)
+    setEditorError(null)
+    setLoadingEditor(true)
+    try {
+      const structure = await routineRepository.getStructure(row.routine.id)
+      setEditingStructure(structure)
+    } catch {
+      setEditorError('No se pudo cargar la estructura de la rutina. No se abrirá el editor para evitar crear un ajuste incompleto.')
+      setEditingRow(null)
+    } finally {
+      setLoadingEditor(false)
+    }
+  }
 
   const rows = useMemo<AdjustmentRequestRow[]>(
     () =>
@@ -140,12 +170,13 @@ function AdjustmentRequestsSection({
                     <td className="px-3 py-4">
                       <button
                         type="button"
-                        disabled
-                        title="Disponible próximamente"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#b3c1bf] disabled:cursor-not-allowed"
+                        disabled={!routine || loadingEditor}
+                        onClick={() => void openEditor(row)}
+                        title={!routine ? 'No se encontró la rutina original' : 'Crear una nueva rutina ajustada'}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
                       >
                         <SlidersHorizontal size={15} />
-                        Ajustar
+                        {loadingEditor && editingRow?.id === row.id ? 'Cargando…' : 'Ajustar'}
                       </button>
                     </td>
                   </tr>
@@ -163,6 +194,34 @@ function AdjustmentRequestsSection({
           isLoading={selected.structure === null && !selected.error}
           error={selected.error}
           onClose={close}
+        />
+      )}
+
+      {editorError && <p role="alert" className="mt-3 text-sm text-rose-700">{editorError}</p>}
+
+      {editingRow?.routine && editingStructure && (
+        <RoutineEditor
+          open={true}
+          mode="adjust"
+          routine={{
+            id: editingRow.routine.id,
+            name: editingRow.routine.name,
+            programNames: editingRow.routine.programNames,
+          }}
+          adjustmentRequestId={editingRow.id}
+          adjustmentRequestState={editingRow.state}
+          structure={editingStructure}
+          exercises={exercises}
+          programs={programs}
+          onClose={() => {
+            setEditingRow(null)
+            setEditingStructure(null)
+          }}
+          onSave={() => {
+            setEditingRow(null)
+            setEditingStructure(null)
+            onAdjusted?.()
+          }}
         />
       )}
 

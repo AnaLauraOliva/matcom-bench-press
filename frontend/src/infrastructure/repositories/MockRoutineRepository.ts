@@ -1,5 +1,5 @@
-import type { RoutineRepository } from '../../application/ports/RoutineRepository'
-import type { RoutineStructure, RoutineSummary } from '../../domain/entities/Routine'
+import type { ManualRoutineBlock, ManualRoutineInput, RoutineRepository } from '../../application/ports/RoutineRepository'
+import type { RoutineStructure, RoutineStructureBlock, RoutineSummary } from '../../domain/entities/Routine'
 import { AUTH_SESSION_KEY } from './LocalStorageSessionRepository'
 
 /**
@@ -469,6 +469,66 @@ const STRUCTURES: Record<number, RoutineStructure> = {
   },
 }
 
+const MOCK_PROGRAM_NAMES: Record<number, string> = {
+  1: 'Hipertrofia inicial',
+  2: 'Resistencia general',
+  3: 'Movilidad y Bienestar',
+  4: 'Preparación deportiva',
+}
+
+function toMockStructureBlock(block: ManualRoutineBlock): RoutineStructureBlock {
+  return {
+    type: block.type,
+    order: block.order,
+    duration: block.duration,
+    repetitions: block.repetitions,
+    rest: block.rest,
+    exercises: block.exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      exerciseName: null,
+      order: exercise.order,
+      sets: exercise.sets,
+      repetitions: exercise.repetitions,
+      time: exercise.time,
+      intensity: 'Medio',
+    })),
+    blocks: block.blocks.map(toMockStructureBlock),
+  }
+}
+
+function saveMockRoutineStructure(routineId: number, input: ManualRoutineInput): void {
+  STRUCTURES[routineId] = {
+    hasStructure: true,
+    blocks: input.structure.blocks.map(toMockStructureBlock),
+  }
+}
+
+/**
+ * Persiste una rutina generada en el mock y devuelve su id.
+ *
+ * Se guarda con su estructura completa para que el listado y el editor
+ * manual funcionen igual que con una rutina generada por el backend.
+ */
+export function saveGeneratedMockRoutine(
+  name: string,
+  programNames: string[],
+  blocks: RoutineStructureBlock[],
+): number {
+  const newId = Math.max(...ROUTINES.map((routine) => routine.id), 0) + 1
+  ROUTINES.unshift({
+    id: newId,
+    name,
+    date: new Date().toISOString(),
+    idCreator: OWN_CREATOR,
+    creatorName: '',
+    programNames,
+    assignedClientsCount: 0,
+    validationStatus: 'Pendiente',
+  })
+  STRUCTURES[newId] = { hasStructure: true, blocks }
+  return newId
+}
+
 /** Proporciona rutinas y estructuras de demostración sin backend. */
 export class MockRoutineRepository implements RoutineRepository {
   async getAll(): Promise<RoutineSummary[]> {
@@ -496,5 +556,40 @@ export class MockRoutineRepository implements RoutineRepository {
 
   async getStructure(routineId: number): Promise<RoutineStructure> {
     return STRUCTURES[routineId] ?? { blocks: [], hasStructure: false }
+  }
+
+  async createManualRoutine(input: ManualRoutineInput): Promise<number> {
+    const sessionUser = this.currentUser()
+    const newId = Math.max(...ROUTINES.map((r) => r.id), 0) + 1
+    const newRoutine: RoutineSummary = {
+      id: newId,
+      name: input.name,
+      date: new Date().toISOString(),
+      idCreator: sessionUser?.idUser ?? 1,
+      creatorName: sessionUser?.name ?? 'Entrenador',
+      programNames: input.programIds
+        .map((id) => MOCK_PROGRAM_NAMES[id])
+        .filter((name): name is string => Boolean(name)),
+      assignedClientsCount: 0,
+      validationStatus: 'Pendiente',
+    }
+    ROUTINES.unshift(newRoutine)
+    saveMockRoutineStructure(newId, input)
+    return newId
+  }
+
+  async updateManualRoutine(
+    routineId: number,
+    input: ManualRoutineInput,
+  ): Promise<void> {
+    const routine = ROUTINES.find((r) => r.id === routineId)
+    if (routine) {
+      routine.name = input.name
+      routine.programNames = input.programIds
+        .map((id) => MOCK_PROGRAM_NAMES[id])
+        .filter((name): name is string => Boolean(name))
+      routine.validationStatus = 'Pendiente'
+      saveMockRoutineStructure(routineId, input)
+    }
   }
 }

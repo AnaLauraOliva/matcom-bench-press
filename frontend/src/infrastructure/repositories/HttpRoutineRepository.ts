@@ -1,5 +1,5 @@
 import apiClient from '../http/apiClient'
-import type { RoutineRepository } from '../../application/ports/RoutineRepository'
+import type { ManualRoutineInput, RoutineRepository } from '../../application/ports/RoutineRepository'
 import type { RoutineStructure, RoutineSummary } from '../../domain/entities/Routine'
 import {
   mapRoutine,
@@ -39,6 +39,21 @@ export class HttpRoutineRepository implements RoutineRepository {
     )
 
     return mapRoutineStructure(response.data.routine)
+  }
+
+  async createManualRoutine(input: ManualRoutineInput): Promise<number> {
+    const response = await apiClient.post<{ routine: { id: number } }>(
+      '/routines/manual',
+      input,
+    )
+    return response.data.routine.id
+  }
+
+  async updateManualRoutine(
+    routineId: number,
+    input: ManualRoutineInput,
+  ): Promise<void> {
+    await apiClient.put(`/routines/${routineId}`, input)
   }
 
   private fetchPage(page: number): Promise<ApiRoutinePage> {

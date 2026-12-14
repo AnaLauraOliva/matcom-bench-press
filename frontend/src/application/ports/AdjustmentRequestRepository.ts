@@ -9,4 +9,5 @@ export interface AdjustmentRequestRepository {
    * solicitudes dirigidas a otros entrenadores de sus programas.
    */
   getRequests(trainerId: number): Promise<RoutineAdjustmentRequest[]>
+  updateState(requestId: number, state: 'En revisión'): Promise<void>
 }

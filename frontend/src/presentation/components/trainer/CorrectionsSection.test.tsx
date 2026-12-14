@@ -80,6 +80,7 @@ const props = {
   requests: REQUESTS,
   enrollments: ENROLLMENTS,
   programs: PROGRAMS,
+  exercises: [],
 }
 
 afterEach(cleanup)
@@ -96,7 +97,7 @@ describe('CorrectionsSection', () => {
     expect(
       screen.queryByText('Añade ejercicios de movilidad de cadera.'),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Corregir' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Corregir' })).toBeEnabled()
     expect(document.getElementById('corrections-panel-adjustments')).not.toBeVisible()
   })
 
@@ -126,7 +127,7 @@ describe('CorrectionsSection', () => {
     expect(screen.getByText('Sede Norte')).toBeInTheDocument()
     expect(screen.getByText('Hipertrofia inicial')).toBeInTheDocument()
     expect(screen.getByText('Empuje y tracción')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ajustar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Ajustar' })).toBeEnabled()
   })
 
   it('muestra el motivo de la solicitud en un diálogo', () => {

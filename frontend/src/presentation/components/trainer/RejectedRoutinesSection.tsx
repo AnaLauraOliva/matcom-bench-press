@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react'
 import { BookOpen, Eye, Wrench } from 'lucide-react'
 
+import type { Exercise } from '../../../domain/entities/Exercise'
+import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
 import { rejectedRoutinesToCorrect, type RoutineSummary } from '../../../domain/entities/Routine'
+import type { RoutineStructure } from '../../../domain/entities/Routine'
 import { useRoutineStructure } from '../../hooks/useRoutineStructure'
+import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
 
 import DescriptionDialog from '../common/DescriptionDialog'
 import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
+import RoutineEditor from './RoutineEditor'
 import RoutineStructureDialog from './RoutineStructureDialog'
+
+const routineRepository = createRoutineRepository()
 
 /**
  * Lista las rutinas creadas por el entrenador rechazadas por un jefe de sala,
@@ -16,17 +23,35 @@ import RoutineStructureDialog from './RoutineStructureDialog'
 function RejectedRoutinesSection({
   routines,
   creatorId,
+  exercises,
+  programs,
+  onCorrect,
 }: {
   routines: RoutineSummary[]
   creatorId: number
+  exercises: Exercise[]
+  programs: TrainingProgramSummary[]
+  /** Se invoca cuando el entrenador termina de corregir una rutina rechazada. */
+  onCorrect?: () => void
 }) {
   const { selected, open, close } = useRoutineStructure()
   const [observationsRoutine, setObservationsRoutine] = useState<RoutineSummary | null>(null)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editingRoutine, setEditingRoutine] = useState<RoutineSummary | null>(null)
+  const [editingStructure, setEditingStructure] = useState<RoutineStructure | null>(null)
+  const [editorLoadError, setEditorLoadError] = useState<string | null>(null)
 
   const rejected = useMemo(
     () => rejectedRoutinesToCorrect(routines, creatorId),
     [routines, creatorId],
   )
+
+  const handleSaveEditor = () => {
+    setEditorOpen(false)
+    setEditingRoutine(null)
+    setEditingStructure(null)
+    onCorrect?.()
+  }
 
   return (
     <SectionCard>
@@ -89,9 +114,22 @@ function RejectedRoutinesSection({
                   <td className="px-3 py-4">
                     <button
                       type="button"
-                      disabled
-                      title="Disponible próximamente"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#b3c1bf] disabled:cursor-not-allowed"
+                      onClick={async () => {
+                        setEditingRoutine(routine)
+                        setEditingStructure(null)
+                        setEditorLoadError(null)
+                        try {
+                          const structure =
+                            await routineRepository.getStructure(routine.id)
+                          setEditingStructure(structure)
+                          setEditorOpen(true)
+                        } catch {
+                          setEditingRoutine(null)
+                          setEditingStructure(null)
+                          setEditorLoadError('No se pudo cargar la estructura de la rutina. No se abrirá el editor para evitar sobrescribirla vacía.')
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c]"
                     >
                       <Wrench size={15} />
                       Corregir
@@ -103,6 +141,8 @@ function RejectedRoutinesSection({
           </table>
         </ScrollArea>
       )}
+
+      {editorLoadError && <p role="alert" className="mt-3 text-sm text-rose-700">{editorLoadError}</p>}
 
       {selected && (
         <RoutineStructureDialog
@@ -120,6 +160,23 @@ function RejectedRoutinesSection({
           subtitle="Observaciones de la validación"
           description={observationsRoutine.validationObservations ?? ''}
           onClose={() => setObservationsRoutine(null)}
+        />
+      )}
+
+      {editorOpen && editingRoutine && (
+        <RoutineEditor
+          open={editorOpen}
+          mode="edit"
+          routine={{
+            id: editingRoutine.id,
+            name: editingRoutine.name,
+            programNames: editingRoutine.programNames,
+          }}
+          structure={editingStructure}
+          exercises={exercises}
+          programs={programs}
+          onClose={() => setEditorOpen(false)}
+          onSave={handleSaveEditor}
         />
       )}
     </SectionCard>

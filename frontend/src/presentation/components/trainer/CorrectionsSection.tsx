@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import type { ClientProgramEnrollment } from '../../../domain/entities/ClientAssignment'
+import type { Exercise } from '../../../domain/entities/Exercise'
 import type { RoutineAdjustmentRequest } from '../../../domain/entities/RoutineAdjustmentRequest'
 import type { RoutineSummary } from '../../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
@@ -26,12 +27,17 @@ function CorrectionsSection({
   requests,
   enrollments,
   programs,
+  exercises,
+  onCorrect,
 }: {
   routines: RoutineSummary[]
   creatorId: number
   requests: RoutineAdjustmentRequest[]
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
+  exercises: Exercise[]
+  /** Se invoca cuando el entrenador termina de corregir una rutina rechazada. */
+  onCorrect?: () => void
 }) {
   const [activeTab, setActiveTab] = useState<CorrectionTab>('rejected')
 
@@ -51,7 +57,13 @@ function CorrectionsSection({
         aria-labelledby="corrections-tab-rejected"
         hidden={activeTab !== 'rejected'}
       >
-        <RejectedRoutinesSection routines={routines} creatorId={creatorId} />
+        <RejectedRoutinesSection
+          routines={routines}
+          creatorId={creatorId}
+          exercises={exercises}
+          programs={programs}
+          onCorrect={onCorrect}
+        />
       </div>
 
       <div
@@ -65,6 +77,8 @@ function CorrectionsSection({
           enrollments={enrollments}
           programs={programs}
           routines={routines}
+          exercises={exercises}
+          onAdjusted={onCorrect}
         />
       </div>
     </div>

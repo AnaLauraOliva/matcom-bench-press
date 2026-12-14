@@ -30,6 +30,8 @@ class StubRepository implements AdjustmentRequestRepository {
   async getRequests(): Promise<RoutineAdjustmentRequest[]> {
     return this.requests
   }
+
+  async updateState(): Promise<void> {}
 }
 
 const TRAINER_ID = 13

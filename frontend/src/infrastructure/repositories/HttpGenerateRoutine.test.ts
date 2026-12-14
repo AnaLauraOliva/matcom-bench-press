@@ -101,8 +101,10 @@ describe('HttpGenerateRoutine', () => {
       name: 'Rutina de prueba',
     })
     expect(routine).toEqual({
+      id: 12,
       name: 'Rutina de prueba',
       program: 'Hipertrofia inicial, Resistencia general',
+      programNames: ['Hipertrofia inicial', 'Resistencia general'],
       blocks: [
         {
           type: 'Calentamiento',

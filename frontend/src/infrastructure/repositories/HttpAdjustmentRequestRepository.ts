@@ -12,6 +12,10 @@ const REQUESTS_PAGE_SIZE = 100
  * GET /adjustment-requests devuelve las dirigidas al entrenador autenticado.
  */
 export class HttpAdjustmentRequestRepository implements AdjustmentRequestRepository {
+  async updateState(requestId: number, state: 'En revisión'): Promise<void> {
+    await apiClient.patch(`/adjustment-requests/${requestId}`, { state })
+  }
+
   async getRequests(trainerId: number): Promise<RoutineAdjustmentRequest[]> {
     // shortcut: se lee una sola página; paginar si un entrenador acumula más de 100 solicitudes.
     const response = await apiClient.get<ApiAdjustmentRequestPage>('/adjustment-requests', {

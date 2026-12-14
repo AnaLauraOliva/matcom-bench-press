@@ -50,8 +50,6 @@ import CorrectionsSection from '../components/trainer/CorrectionsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
-import WorkInProgressNotice from '../components/development/WorkInProgressNotice'
-
 const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
 const getMuscleGroups = new GetMuscleGroups(exerciseRepository)
@@ -222,12 +220,18 @@ function TrainerPage() {
   /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
    *  sin recargar la página en Programas, Rutinas y Validación. */
   const refreshAfterGenerate = async () => {
-    const [programList, routineList] = await Promise.all([
+    const [programList, routineList, adjustmentRequestList] = await Promise.all([
       getPrograms.execute(session?.user.idUser),
       getRoutines.execute(),
+      getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
     ])
     setPrograms(programList)
     setRoutines(routineList)
+    setAdjustmentRequests(adjustmentRequestList)
+  }
+
+  const handleCorrectionSaved = async () => {
+    await refreshAfterGenerate()
   }
 
   /** Asigna la rutina, retira la solicitud y actualiza su inscripción. */
@@ -328,8 +332,6 @@ function TrainerPage() {
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-            {(section == "reports") && <WorkInProgressNotice />}
-
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
             </p>
@@ -420,6 +422,8 @@ function TrainerPage() {
                     requests={adjustmentRequests}
                     enrollments={enrollments}
                     programs={programs}
+                    exercises={exercises ?? []}
+                    onCorrect={handleCorrectionSaved}
                   />
                 )}
 

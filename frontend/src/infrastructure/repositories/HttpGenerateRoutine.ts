@@ -12,6 +12,7 @@ import {
 
 /** Rutina generada como la devuelve el API de backend. */
 type ApiGeneratedRoutine = {
+  id: number
   name: string
   programNames: string[]
   blocks: ApiStructureBlock[]
@@ -48,8 +49,10 @@ export class HttpGenerateRoutine implements GenerateRoutinePort {
     const { routine } = response.data
 
     return {
+      id: routine.id,
       name: routine.name,
       program: routine.programNames.join(', '),
+      programNames: routine.programNames,
       blocks: mapStructureBlocks(routine.blocks),
     }
   }

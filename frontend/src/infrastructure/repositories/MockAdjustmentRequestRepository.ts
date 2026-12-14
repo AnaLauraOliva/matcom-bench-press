@@ -40,6 +40,11 @@ const REQUESTS: RoutineAdjustmentRequest[] = [
 
 /** Proporciona solicitudes de ajuste de demostración sin backend. */
 export class MockAdjustmentRequestRepository implements AdjustmentRequestRepository {
+  async updateState(requestId: number, state: 'En revisión'): Promise<void> {
+    const request = REQUESTS.find((item) => item.id === requestId)
+    if (request) request.state = state
+  }
+
   // shortcut: el mock no distingue destinatario; devuelve las mismas solicitudes demo a cualquier entrenador.
   async getRequests(): Promise<RoutineAdjustmentRequest[]> {
     return REQUESTS

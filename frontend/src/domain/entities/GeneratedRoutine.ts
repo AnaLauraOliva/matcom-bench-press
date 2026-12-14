@@ -7,8 +7,11 @@ export type GeneratedRoutineBlock = RoutineStructureBlock
 
 /** Rutina generada, lista para mostrar o conectar al backend. */
 export type GeneratedRoutine = {
+  /** Identificador con el que la rutina quedó persistida. */
+  id?: number
   name: string
   program: string
+  programNames?: string[]
   blocks: GeneratedRoutineBlock[]
 }
 
