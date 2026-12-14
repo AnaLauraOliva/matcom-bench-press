@@ -90,6 +90,10 @@ describe('Casos de uso del módulo Cliente', () => {
       }),
     ).rejects.toThrow('500 caracteres')
 
+    await expect(
+      requestUseCase.execute({ routineId: 2, trainerId: 7 }),
+    ).rejects.toThrow('estado Activo')
+
     const created = await requestUseCase.execute({
       routineId: 1,
       trainerId: 7,
@@ -125,6 +129,16 @@ describe('Casos de uso del módulo Cliente', () => {
         exerciseResults: [],
       }),
     ).rejects.toThrow('al menos un ejercicio')
+
+    await expect(
+      logSession.execute(9, {
+        routineId: 2,
+        durationMinutes: 30,
+        exerciseResults: [
+          { exerciseId: 5, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+        ],
+      }),
+    ).rejects.toThrow('estado Activo')
 
     const before = await getReport.execute(9)
     const created = await logSession.execute(9, {

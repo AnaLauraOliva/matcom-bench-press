@@ -24,6 +24,7 @@ const ROUTINES: ClientRoutine[] = [
     programNames: ['Hipertrofia inicial'],
     validationStatus: 'Aprobada',
     hasStructure: true,
+    assignmentState: 'Activo',
     isActive: true,
     blocks: [
       {
@@ -67,6 +68,7 @@ const ROUTINES: ClientRoutine[] = [
     programNames: ['Resistencia general'],
     validationStatus: 'Aprobada',
     hasStructure: true,
+    assignmentState: 'Completado',
     isActive: false,
     blocks: [],
   },
@@ -202,5 +204,29 @@ describe('ClientRoutines', () => {
     await waitFor(() => {
       expect(onCancelAdjustment).toHaveBeenCalledWith(5)
     })
+  })
+
+  it('muestra el estado real y deshabilita ajuste y ejecución si la rutina no está activa', () => {
+    render(
+      <ClientRoutines
+        routines={[ROUTINES[1]]}
+        trainersByRoutine={TRAINERS}
+        adjustmentRequests={[]}
+        isSubmittingAdjustment={false}
+        onLoadTrainersForRoutine={vi.fn()}
+        onRequestAdjustment={vi.fn()}
+        onCancelAdjustment={vi.fn()}
+        onGoToSessions={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Completado')).toBeInTheDocument()
+    expect(screen.getByText(/Esta rutina no está activa/i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Registrar ejecución/i }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /Enviar solicitud/i }),
+    ).toBeDisabled()
   })
 })
