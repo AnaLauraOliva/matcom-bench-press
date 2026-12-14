@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { TRAINER_SORT_FIELDS } from "../../application/gateways/trainer-gateway.js";
+import {
+    TRAINER_PROGRAM_SORT_FIELDS,
+    TRAINER_SORT_FIELDS,
+} from "../../application/gateways/trainer-gateway.js";
 import { booleanQuery } from "./program-schemas.js";
 
 export const trainerIdParamsSchema = z.object({
@@ -23,4 +26,14 @@ export const listTrainersQuerySchema = z.object({
 export const trainerProgramsQuerySchema = z.object({
     canGenerate: booleanQuery.optional(),
     canValidate: booleanQuery.optional(),
+    sortBy: z
+        .enum(TRAINER_PROGRAM_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: programId, name, objective, active, canGenerate o canValidate.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
 });

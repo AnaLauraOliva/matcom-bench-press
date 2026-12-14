@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+    PENDING_ROUTINE_SORT_FIELDS,
+    ROUTINE_SORT_FIELDS,
     ROUTINE_VALIDATION_HISTORY_SORT_FIELDS,
 } from "../../application/gateways/routine-gateway.js";
 import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
@@ -42,6 +44,16 @@ export const routineBlocksQuerySchema = z.object({
         .optional(),
 });
 export const routineListQuerySchema = z.object({
+    sortBy: z
+        .enum(ROUTINE_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, assignmentState o active.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
     page: z.coerce
         .number()
         .int()
@@ -53,6 +65,22 @@ export const routineListQuerySchema = z.object({
         .min(1)
         .max(100)
         .default(20),
+});
+
+// Query de GET /api/validation/routines
+export const pendingRoutinesQuerySchema = z.object({
+    sortBy: z
+        .enum(PENDING_ROUTINE_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: id, name, date, creatorName o programName.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 export const routineValidationHistoryQuerySchema = z

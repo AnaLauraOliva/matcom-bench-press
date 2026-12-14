@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXERCISE_SORT_FIELDS } from '../../application/gateways/exercise-gateway.js';
 import {
   EXERCISE_DESCRIPTION_MAX_LENGTH,
   EXERCISE_INTENSITIES,
@@ -45,6 +46,14 @@ export const listExercisesQuerySchema = z.object({
   type: z.enum(EXERCISE_TYPES).optional(),
   intensity: z.enum(EXERCISE_INTENSITIES).optional(),
   search: z.string().trim().min(1).max(100).optional(),
+  sortBy: z
+    .enum(EXERCISE_SORT_FIELDS)
+    .optional()
+    .describe('Campo de orden: id, name, description, intensity o date.'),
+  sortOrder: z
+    .enum(['asc', 'desc'])
+    .optional()
+    .describe('Dirección del orden: asc o desc.'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

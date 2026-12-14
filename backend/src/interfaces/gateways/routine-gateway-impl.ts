@@ -2,6 +2,7 @@ import {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IPendingRoutineSort,
     IRoutineEditState,
     IRoutineFilters,
     IRoutineGateway,
@@ -171,10 +172,12 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     async findPendingByValidationPermission(
         idTrainer: number,
         pagination: IRoutinePagination,
+        order?: IPendingRoutineSort,
     ): Promise<IListPendingRoutinesPage> {
         const page = await this.dataSource.findPendingByValidationPermission(
             idTrainer,
             pagination,
+            order,
         );
         return {
             routines: page.routines.map(toPendingRoutine),

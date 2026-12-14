@@ -22,7 +22,15 @@ export class ListClientProgramsController extends AuthenticatedController {
         if (!query.success) return validationError(query.error);
         const presenter = new ListClientProgramsPresenter();
         await this.listClientPrograms.execute(
-            { actor, clientId: params.data.id, state: query.data.state },
+            {
+                actor,
+                clientId: params.data.id,
+                state: query.data.state,
+                order: {
+                    sortBy: query.data.sortBy,
+                    sortOrder: query.data.sortOrder,
+                },
+            },
             presenter,
         );
         return presenter.getViewModel();

@@ -136,7 +136,7 @@ export class PrismaTrainerDataSource implements ITrainerDataSource {
             },
             orderBy: { name: "asc" },
         });
-        return rows.map((r) => ({
+        const records = rows.map((r) => ({
             idProgram: r.idProgram,
             name: r.name,
             objective: r.objective,
@@ -144,5 +144,40 @@ export class PrismaTrainerDataSource implements ITrainerDataSource {
             canGenerate: r.generateRoutinePermission.length > 0,
             canValidate: r.validateRoutinePermission.length > 0,
         }));
+
+        const sortBy = f.sortBy ?? "name";
+        const direction = f.sortOrder === "desc" ? -1 : 1;
+        const value = (
+            record: (typeof records)[number],
+        ): string | number | boolean => {
+            switch (sortBy) {
+                case "programId":
+                    return record.idProgram;
+                case "objective":
+                    return record.objective;
+                case "active":
+                    return record.active;
+                case "canGenerate":
+                    return record.canGenerate;
+                case "canValidate":
+                    return record.canValidate;
+                case "name":
+                    return record.name;
+            }
+        };
+        records.sort((a, b) => {
+            const aValue = value(a);
+            const bValue = value(b);
+            const comparison =
+                typeof aValue === "number" && typeof bValue === "number"
+                    ? aValue - bValue
+                    : typeof aValue === "boolean" && typeof bValue === "boolean"
+                      ? Number(aValue) - Number(bValue)
+                      : String(aValue).localeCompare(String(bValue), "es", {
+                            sensitivity: "base",
+                        });
+            return comparison * direction || a.idProgram - b.idProgram;
+        });
+        return records;
     }
 }

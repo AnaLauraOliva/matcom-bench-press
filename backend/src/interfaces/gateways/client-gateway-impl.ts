@@ -1,4 +1,9 @@
-import type { IClientFilters, IClientGateway, IClientPage } from "../../application/gateways/client-gateway.js";
+import type {
+    IClientEnrollmentSort,
+    IClientFilters,
+    IClientGateway,
+    IClientPage,
+} from "../../application/gateways/client-gateway.js";
 import type { IClientProgramEnrollment, IClientSummary } from "../../domain/entities/client-summary.js";
 import type { EnrollmentState } from "../../domain/entities/enrollment-state.js";
 import type { MemberAccessScope } from "../../domain/policies/member-access-scope.js";
@@ -53,8 +58,16 @@ export class ClientGatewayImpl implements IClientGateway {
         clientId: number,
         scope: MemberAccessScope,
         state?: EnrollmentState,
+        order?: IClientEnrollmentSort,
     ): Promise<IClientProgramEnrollment[]> {
-        return (await this.dataSource.findEnrollments(clientId, scope, state)).map(toProgramEnrollment);
+        return (
+            await this.dataSource.findEnrollments(
+                clientId,
+                scope,
+                state,
+                order,
+            )
+        ).map(toProgramEnrollment);
     }
     async findEnrollment(clientId: number, programId: number): Promise<IClientProgramEnrollment | null> {
         const record = await this.dataSource.findEnrollment(clientId, programId);

@@ -124,6 +124,40 @@ function programWhere(
     return conditions.length === 0 ? {} : { AND: conditions };
 }
 
+function programOrderBy(
+    filters: IProgramFilters,
+): Prisma.TrainingProgramOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "asc";
+    switch (filters.sortBy) {
+        case "programId":
+            return [{ idProgram: dir }];
+        case "description":
+            return [{ description: dir }, { idProgram: "asc" }];
+        case "objective":
+            return [{ objective: dir }, { idProgram: "asc" }];
+        case "active":
+            return [{ active: dir }, { name: "asc" }, { idProgram: "asc" }];
+        case "routineCount":
+            return [
+                { routineBelongPrograms: { _count: dir } },
+                { name: "asc" },
+                { idProgram: "asc" },
+            ];
+        case "enrolledClientsCount":
+            return [
+                { programEnrollments: { _count: dir } },
+                { name: "asc" },
+                { idProgram: "asc" },
+            ];
+        case "name":
+        case undefined:
+            return [{ name: dir }, { idProgram: "asc" }];
+        // "attends" se resuelve en memoria porque combina dos permisos.
+        case "attends":
+            return [{ name: "asc" }, { idProgram: "asc" }];
+    }
+}
+
 function toProgramRecord(
     row: Prisma.TrainingProgramGetPayload<{
         select: ReturnType<typeof programListSelectBase>;
@@ -150,11 +184,46 @@ export class PrismaProgramDataSource implements IProgramDataSource {
         { page, limit }: IProgramPagination,
     ): Promise<IProgramRecordPage> {
         const where = programWhere(actor, filters);
+
+        // "attends" depende de dos tablas de permisos; se ordena en memoria
+        // sobre todo el conjunto filtrado para que la paginación sea correcta.
+        if (filters.sortBy === "attends") {
+            const rows = await this.prisma.trainingProgram.findMany({
+                where,
+                select: programListSelectBase(actorTrainerId(actor)),
+                orderBy: [{ name: "asc" }, { idProgram: "asc" }],
+            });
+            const records = rows.map(toProgramRecord);
+            const direction = filters.sortOrder === "desc" ? -1 : 1;
+            // Para ADMIN y CLIENT `attends` siempre es false; el orden queda
+            // empatado y se desempata por nombre, igual que en el resto.
+            const attendsValue = (record: IProgramRecord): boolean =>
+                actor.role === "TRAINER" || actor.role === "HEAD_TRAINER"
+                    ? record.hasGenerationPermission ||
+                      record.hasValidationPermission
+                    : false;
+            records.sort((a, b) => {
+                const aAttends = attendsValue(a);
+                const bAttends = attendsValue(b);
+                return (
+                    (Number(aAttends) - Number(bAttends)) * direction ||
+                    a.name.localeCompare(b.name) ||
+                    a.idProgram - b.idProgram
+                );
+            });
+            return {
+                records: records.slice((page - 1) * limit, page * limit),
+                total: records.length,
+            };
+        }
+
         const [rows, total] = await Promise.all([
             this.prisma.trainingProgram.findMany({
                 where,
                 select: programListSelectBase(actorTrainerId(actor)),
-                orderBy: [{ active: "desc" }, { name: "asc" }],
+                orderBy: filters.sortBy
+                    ? programOrderBy(filters)
+                    : [{ active: "desc" }, { name: "asc" }],
                 skip: (page - 1) * limit,
                 take: limit,
             }),

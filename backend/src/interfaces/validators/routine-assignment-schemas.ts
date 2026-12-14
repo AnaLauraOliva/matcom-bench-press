@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLIENT_ROUTINE_SORT_FIELDS } from "../../application/gateways/routine-assignment-gateway.js";
 import { ASSIGNMENT_STATES } from "../../domain/entities/assignment-state.js";
 
 const positiveId = z.coerce.number().int().positive();
@@ -25,4 +26,14 @@ export const clientRoutinesParamsSchema = z.object({ id: positiveId });
 // Query de GET /api/clients/:id/routines
 export const clientRoutinesQuerySchema = z.object({
     state: z.enum(ASSIGNMENT_STATES).optional(),
+    sortBy: z
+        .enum(CLIENT_ROUTINE_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, assignmentState o active.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
 });

@@ -28,6 +28,7 @@ export interface IValidatedRoutineQuery {
 }
 
 export interface IValidatedRoutinePageQuery extends IValidatedRoutineQuery {
+    readonly sortBy?: "validationId" | "routineName" | "state" | "date" | "observations" | undefined;
     readonly sortOrder: "asc" | "desc";
     readonly skip: number;
     readonly take: number;

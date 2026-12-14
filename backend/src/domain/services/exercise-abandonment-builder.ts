@@ -3,13 +3,29 @@ import {
     type IExerciseAbandonmentData,
     type IExerciseAbandonmentReport,
     type IExerciseAbandonmentRow,
+    type IExerciseAbandonmentSort,
     type IExerciseAbandonmentSummary,
 } from "../entities/exercise-abandonment-report.js";
+import type { SortDirection } from "../entities/sort.js";
+import {
+    compareNumbers,
+    compareStrings,
+    resolveDirection,
+} from "./sorting.js";
 
 export interface IExerciseAbandonmentOptions {
     // Si es true, solo se devuelven ejercicios con clientes que los abandonaron.
     readonly onlyAbandoned?: boolean;
+    // Orden visual del top ya seleccionado.
+    readonly sort?: IExerciseAbandonmentSort | undefined;
 }
+
+const ASCENDING_BY_DEFAULT = new Set<string>([
+    "exerciseId",
+    "name",
+    "creatorId",
+    "creatorName",
+]);
 
 /**
  * Servicio puro: calcula el top de ejercicios con mayor tasa de abandono.
@@ -28,29 +44,94 @@ export function buildExerciseAbandonmentReport(
     data: readonly IExerciseAbandonmentData[],
     referenceDate: Date,
     limit: number,
-    { onlyAbandoned = false }: IExerciseAbandonmentOptions = {},
+    { onlyAbandoned = false, sort = {} }: IExerciseAbandonmentOptions = {},
 ): IExerciseAbandonmentReport {
     const generatedAt = referenceDate;
     const cutoffDate = startOfUtcDay(
         monthsBefore(startOfUtcDay(referenceDate), ABANDONMENT_PERIOD_MONTHS),
     );
 
-    const rows = data
+    const analyzed = data
         .map((exercise) => analyzeExercise(exercise, cutoffDate))
         .filter(
             (row) =>
                 row.assignedClients > 0 &&
                 (!onlyAbandoned || row.abandonedClients > 0),
         )
-        .sort(compareRows)
-        .map((row, index) => ({ ...row, rank: index + 1 }));
+        .sort(compareRows);
+
+    // Primero se elige el top por la métrica del ranking (tasa de abandono) y
+    // después se ordena esa selección para mostrarla. `rank` refleja la
+    // posición visual, no la del ranking original.
+    const top = analyzed.slice(0, limit);
+    const rows = sortExerciseRows(top, sort).map((row, index) => ({
+        ...row,
+        rank: index + 1,
+    }));
 
     return {
         generatedAt,
         period: { months: ABANDONMENT_PERIOD_MONTHS, cutoffDate },
-        summary: buildSummary(rows),
-        exercises: rows.slice(0, limit),
+        summary: buildSummary(analyzed),
+        exercises: rows,
     };
+}
+
+function sortExerciseRows(
+    rows: readonly Omit<IExerciseAbandonmentRow, "rank">[],
+    sort: IExerciseAbandonmentSort,
+): readonly Omit<IExerciseAbandonmentRow, "rank">[] {
+    const field = sort.sortBy;
+    if (field === undefined) return rows;
+    const direction = resolveDirection(
+        sort.sortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...rows].sort(
+        (a, b) =>
+            compareExerciseField(field, a, b, direction) ||
+            a.name.localeCompare(b.name, "es", { sensitivity: "base" }) ||
+            a.exerciseId - b.exerciseId,
+    );
+}
+
+function compareExerciseField(
+    field: NonNullable<IExerciseAbandonmentSort["sortBy"]>,
+    a: Omit<IExerciseAbandonmentRow, "rank">,
+    b: Omit<IExerciseAbandonmentRow, "rank">,
+    direction: SortDirection,
+): number {
+    switch (field) {
+        case "exerciseId":
+            return compareNumbers(a.exerciseId, b.exerciseId, direction);
+        case "name":
+            return compareStrings(a.name, b.name, direction);
+        case "creatorId":
+            return compareNumbers(a.creator.id, b.creator.id, direction);
+        case "creatorName":
+            return compareStrings(a.creator.name, b.creator.name, direction);
+        case "assignedClients":
+            return compareNumbers(
+                a.assignedClients,
+                b.assignedClients,
+                direction,
+            );
+        case "abandonedClients":
+            return compareNumbers(
+                a.abandonedClients,
+                b.abandonedClients,
+                direction,
+            );
+        case "abandonmentRate":
+            return compareNumbers(
+                a.abandonmentRate,
+                b.abandonmentRate,
+                direction,
+            );
+        default:
+            return 0;
+    }
 }
 
 // Fecha normalizada al inicio del día UTC: las sesiones se guardan como DATE.
@@ -136,7 +217,7 @@ function compareRows(
 }
 
 function buildSummary(
-    rows: readonly IExerciseAbandonmentRow[],
+    rows: readonly Omit<IExerciseAbandonmentRow, "rank">[],
 ): IExerciseAbandonmentSummary {
     const assignments = rows.reduce(
         (total, row) => total + row.assignedClients,

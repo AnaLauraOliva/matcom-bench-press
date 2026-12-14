@@ -1,4 +1,5 @@
 import type { ExerciseIntensity } from "./exercise.js";
+import type { SortDirection } from "./sort.js";
 
 export interface IPerformanceProgram {
     readonly id: number;
@@ -65,4 +66,35 @@ export interface IProgramIntensityPerformance {
     readonly correlation: ICorrelation;
     readonly byIntensity: readonly IIntensityRow[];
     readonly points: readonly IPerformancePoint[];
+}
+
+// Campos ordenables de la tabla comparativa por programa.
+export const INTENSITY_COMPARISON_SORT_FIELDS = [
+    "programId",
+    "programName",
+    "coefficient",
+    "strength",
+    "clients",
+    "sessions",
+] as const;
+export type IntensityComparisonSortField =
+    (typeof INTENSITY_COMPARISON_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla por intensidad de cada programa.
+export const INTENSITY_LEVEL_SORT_FIELDS = [
+    "intensity",
+    "level",
+    "clients",
+    "plannedExercises",
+    "completedExercises",
+    "averagePerformance",
+] as const;
+export type IntensityLevelSortField =
+    (typeof INTENSITY_LEVEL_SORT_FIELDS)[number];
+
+export interface IIntensityPerformanceSort {
+    readonly comparisonSortBy?: IntensityComparisonSortField | undefined;
+    readonly comparisonSortOrder?: SortDirection | undefined;
+    readonly intensitySortBy?: IntensityLevelSortField | undefined;
+    readonly intensitySortOrder?: SortDirection | undefined;
 }

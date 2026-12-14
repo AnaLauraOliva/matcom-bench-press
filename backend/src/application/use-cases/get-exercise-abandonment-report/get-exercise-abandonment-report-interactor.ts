@@ -27,7 +27,7 @@ export class GetExerciseAbandonmentReportInteractor
     ) {}
 
     async execute(
-        { actor, programId, limit }: IGetExerciseAbandonmentReportRequest,
+        { actor, programId, limit, sort }: IGetExerciseAbandonmentReportRequest,
         output: IGetExerciseAbandonmentReportOutputBoundary,
     ): Promise<void> {
         const scope = this.policy.scopeFor(actor);
@@ -47,7 +47,7 @@ export class GetExerciseAbandonmentReportInteractor
                     exercises,
                     this.now(),
                     effectiveLimit,
-                    { onlyAbandoned: actor.role === "CLIENT" },
+                    { onlyAbandoned: actor.role === "CLIENT", sort: sort ?? {} },
                 ),
             ),
         );

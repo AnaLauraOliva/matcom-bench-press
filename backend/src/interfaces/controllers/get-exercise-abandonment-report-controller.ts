@@ -31,6 +31,10 @@ export class GetExerciseAbandonmentReportController extends AuthenticatedControl
                 actor,
                 programId: query.data.programId,
                 limit: query.data.limit,
+                sort: {
+                    sortBy: query.data.sortBy,
+                    sortOrder: query.data.sortOrder,
+                },
             },
             presenter,
         );

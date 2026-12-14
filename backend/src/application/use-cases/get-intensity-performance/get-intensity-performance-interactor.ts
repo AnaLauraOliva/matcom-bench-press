@@ -19,7 +19,7 @@ export class GetIntensityPerformanceInteractor implements IGetIntensityPerforman
     ) {}
 
     async execute(
-        { actor, filters }: IGetIntensityPerformanceRequest,
+        { actor, filters, sort }: IGetIntensityPerformanceRequest,
         output: IGetIntensityPerformanceOutputBoundary,
     ): Promise<void> {
         if (!this.policy.canView(actor.role)) {
@@ -47,7 +47,7 @@ export class GetIntensityPerformanceInteractor implements IGetIntensityPerforman
         );
 
         output.presentSuccess(
-            toIntensityPerformanceResponse(this.analyzer.analyze(programs, sessions)),
+            toIntensityPerformanceResponse(this.analyzer.analyze(programs, sessions, sort ?? {})),
         );
     }
 }

@@ -307,6 +307,17 @@ describe("API de ejercicios", () => {
                 (group: any) => group.name === "Pantorrillas",
             );
             assert.deepEqual(pantorrillas, { id: 10, name: "Pantorrillas" });
+
+            const names = response.body.muscleGroups.map(
+                (group: any) => group.name,
+            );
+            assert.deepEqual(
+                names,
+                [...names].sort((a: string, b: string) =>
+                    a.localeCompare(b, "es", { sensitivity: "base" }),
+                ),
+                "los grupos musculares no vienen ordenados alfabéticamente.",
+            );
         });
 
         test("un cliente puede consultarlos", async () => {
