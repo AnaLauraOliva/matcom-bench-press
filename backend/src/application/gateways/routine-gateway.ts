@@ -73,6 +73,8 @@ export interface IRoutineWithAccess {
 export interface IRoutinePagination {
     readonly page: number;
     readonly limit: number;
+    readonly sortBy?: RoutineSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 
 export interface IListRoutinesPage {
@@ -133,14 +135,41 @@ export interface IRoutineFilters {
     readonly sortOrder?: "asc" | "desc";
 }
 
-export type RoutineSortField =
-    | "date"
-    | "name"
-    | "strength"
-    | "cardio"
-    | "flexibility"
-    | "exercisesNumber"
-    | "validationDate";
+export const ROUTINE_SORT_FIELDS = [
+    "id",
+    "date",
+    "name",
+    "strength",
+    "cardio",
+    "flexibility",
+    "exercisesNumber",
+    "validationDate",
+    "validationStatus",
+    "validatorName",
+    "validationObservations",
+    "creatorName",
+    "creatorSpecialty",
+    "assignedClientsCount",
+    "automaticGeneration",
+    "assignmentState",
+    "active",
+] as const;
+
+export type RoutineSortField = (typeof ROUTINE_SORT_FIELDS)[number];
+
+export const PENDING_ROUTINE_SORT_FIELDS = [
+    "id",
+    "name",
+    "date",
+    "creatorName",
+    "programName",
+] as const;
+export type PendingRoutineSortField =
+    (typeof PENDING_ROUTINE_SORT_FIELDS)[number];
+export interface IPendingRoutineSort {
+    readonly sortBy?: PendingRoutineSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
+}
 export interface IRoutineGateway {
     findByIdWithAccess(
         actor: IUserActor,
@@ -158,6 +187,7 @@ export interface IRoutineGateway {
     findPendingByValidationPermission(
         idTrainer: number,
         pagination: IRoutinePagination,
+        order?: IPendingRoutineSort,
     ): Promise<IListPendingRoutinesPage>;
     registerRoutineValidation(
         idRoutine: number,
@@ -183,7 +213,7 @@ export interface IRoutineGateway {
         programIds: readonly number[],
     ): Promise<readonly IProgramGenerationTarget[]>;
     findByIdForEdit(routineId: number): Promise<IRoutineEditState | null>;
-    create(data: INewRoutineData): Promise<IRoutineSummary>;
+    create(data: INewRoutineData, automatic: boolean): Promise<IRoutineSummary>;
     update(routineId: number, data: IUpdateRoutineData): Promise<IRoutineSummary>;
     deleteById(routineId: number): Promise<void>;
     // Identificadores de todas las rutinas. Permite comparar PostgreSQL con

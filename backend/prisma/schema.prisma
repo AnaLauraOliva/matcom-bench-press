@@ -123,6 +123,7 @@ model HeadTrainer{
   trainer                   Trainer                     @relation(fields: [idHeadTrainer],references: [idTrainer])
 
   validations               ValidateRoutine[]
+  routineCreationRequests   RoutineCreationRequest[]
 
   @@map("Jefe_de_sala")
 }
@@ -140,6 +141,7 @@ model TrainingProgram{
   programEnrollments        ProgramEnrollment[]
   programCoversGroups       ProgramCoversGroup[]
   enrollmentRequest         EnrollmentRequest[]
+  routineCreationRequests   RoutineCreationRequestProgram[]
 
   @@map("Programa_de_Entrenamiento")
 }
@@ -185,6 +187,7 @@ model Routine{
   flexibility          Decimal                @map("proporcion_fexibilidad")
   cardio               Decimal                @map("proporcion_cardio")
   exercisesNumber      Int                    @map("cantidad_ejercicios")
+  automaticGeneration  Boolean                @map("generada_automaticamente") @default(true)
   // Como una rutina puede ser creada por solo un entrenador la relación entrenador genera rutina
   // se traduce como idCreator en esta tabla
   idCreator            Int                    @map("id_creador")
@@ -440,4 +443,34 @@ model AssignmentRequest{
   routine          Routine         @relation(fields: [routineId], references: [idRoutine])
   @@unique([clientId,routineId])
   @@map("Peticion_Asignacion")
+}
+
+// Solicitud que crea un jefe de sala para pedir que se elabore una rutina
+// nueva para uno o varios programas en los que puede validar rutinas.
+// La aceptación no crea la rutina: solo marca la solicitud como atendida para
+// que un entrenador con permiso de generación la elabore con el flujo normal.
+model RoutineCreationRequest{
+  idRequest     Int      @id @default(autoincrement()) @map("id_solicitud")
+  idHeadTrainer Int      @map("id_jefe_sala")
+  message       String   @map("mensaje")
+  state         String   @map("estado")
+  date          DateTime @default(now()) @map("fecha") @db.Date
+
+  headTrainer   HeadTrainer                   @relation(fields: [idHeadTrainer], references: [idHeadTrainer])
+  programs      RoutineCreationRequestProgram[]
+
+  @@index([idHeadTrainer])
+  @@index([state])
+  @@map("Solicitud_Creacion_Rutina")
+}
+
+model RoutineCreationRequestProgram{
+  idRequest Int @map("id_solicitud")
+  idProgram Int @map("id_programa")
+
+  request   RoutineCreationRequest @relation(fields: [idRequest], references: [idRequest], onDelete: Cascade)
+  program   TrainingProgram        @relation(fields: [idProgram], references: [idProgram])
+
+  @@id([idRequest, idProgram])
+  @@map("Solicitud_Creacion_Rutina_Programa")
 }

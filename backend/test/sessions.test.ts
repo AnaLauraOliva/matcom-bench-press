@@ -18,6 +18,7 @@ import { assertError, login, request, SEED_USERS } from "./support/api.js";
 
 const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
 const tokens: Record<string, string> = {};
+const createdSessionIds: number[] = [];
 
 // La prueba de asignación inactiva modifica esta fila. Se guarda su estado
 // original para restaurarlo al terminar y no contaminar otras suites.
@@ -60,18 +61,29 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
     });
 
     after(async () => {
-        if (originalAssignmentState === null) {
-            await prisma.assignedRoutine.deleteMany({
-                where: { idClient: 11, idRoutine: 1 },
-            });
-        } else {
-            await prisma.assignedRoutine.upsert({
-                where: { idClient_idRoutine: ASSIGNMENT },
-                create: { ...ASSIGNMENT, state: originalAssignmentState },
-                update: { state: originalAssignmentState },
-            });
+        try {
+            if (originalAssignmentState === null) {
+                await prisma.assignedRoutine.deleteMany({
+                    where: { idClient: 11, idRoutine: 1 },
+                });
+            } else {
+                await prisma.assignedRoutine.upsert({
+                    where: { idClient_idRoutine: ASSIGNMENT },
+                    create: { ...ASSIGNMENT, state: originalAssignmentState },
+                    update: { state: originalAssignmentState },
+                });
+            }
+        } finally {
+            try {
+                if (createdSessionIds.length > 0) {
+                    await prisma.session.deleteMany({
+                        where: { idSession: { in: createdSessionIds } },
+                    });
+                }
+            } finally {
+                await prisma.$disconnect();
+            }
         }
-        await prisma.$disconnect();
     });
 
     describe("Autenticación y control de acceso", () => {
@@ -280,6 +292,7 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             );
             const created = createRes.body.session;
             assert.equal(typeof created.id, "number");
+            createdSessionIds.push(created.id);
             assert.equal(created.clientId, 9);
             assert.equal(created.routineId, 1);
             assert.equal(created.durationMinutes, 65);
@@ -344,6 +357,8 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             });
             assert.equal(createRes.status, 201);
             const session = createRes.body.session;
+            assert.equal(typeof session.id, "number");
+            createdSessionIds.push(session.id);
             assert.equal(session.clientId, 10);
             assert.equal(session.routineId, 2);
             assert.equal(session.observations, null);
@@ -445,4 +460,5 @@ describe("Sesiones de entrenamiento (POST / GET /api/sessions)", () => {
             );
         });
     });
+
 });

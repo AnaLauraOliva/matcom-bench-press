@@ -469,6 +469,7 @@ const routine: IRoutineSummary = {
     },
     programNames: ["Resistencia general"],
     assignedClientsCount: 0,
+    automaticGeneration: true,
     creatorSpecialty: "Acondicionamiento físico",
     validation: {
         status: "Aprobada",
@@ -592,6 +593,20 @@ describe("AssignRoutineInteractor (solicitud opcional)", () => {
         );
         assert.equal(output.failure, undefined);
         assert.equal(assignments.lastOptions, undefined);
+    });
+
+    test("el admin tampoco asigna si la rutina no comparte programas con el cliente", async () => {
+        const requests = new FakeRoutineAssignmentRequests();
+        requests.sharedPrograms = [];
+        const { interactor, output } = setupAssignment(admin, requests);
+        await interactor.execute(
+            { actor: admin, routineId: 2, clientId: 9 },
+            output,
+        );
+        assert.equal(
+            output.failure?.code,
+            "ROUTINE_NOT_SHARED_WITH_CLIENT",
+        );
     });
 });
 

@@ -108,6 +108,7 @@ async function seedUsers(){
                 {idUser:8 , name: "Escanor Lion"      , email: "escanor.trainer@gym.test", phone: "55501018", active:true, password, registerDate:new Date('2026-02-10')},
                 {idUser:12, name: "Marta Sánchez"     , email: "marta.trainer@gym.test"  , phone: "55501022", active:true, password, registerDate:new Date('2026-02-15')},
                 {idUser:13, name: "Rafael Duarte"     , email: "rafael.trainer@gym.test" , phone: "55501023", active:true, password, registerDate:new Date('2026-02-20')},
+                {idUser:23, name: "Carlos Ruiz"       , email: "carlos.trainer@gym.test" , phone: "55501033", active:true, password, registerDate:new Date('2026-02-25')},
 
                 // ==Clientes==
                 {idUser:9 , name: "Light Yagami"      , email: "light.client@gym.test"   , phone: "55501019", active:true, password, registerDate:new Date('2026-03-01')},
@@ -155,6 +156,7 @@ async function seedTrainers(){
             {idTrainer:8, specialty:"Movilidad y flexibilidad"},
             {idTrainer:12, specialty:"Rehabilitación y movilidad"},
             {idTrainer:13, specialty:"Fuerza avanzada y potencia"},
+            {idTrainer:23, specialty:"Fuerza y resistencia"},
         ],
         skipDuplicates:true,
     });
@@ -443,6 +445,9 @@ async function seedGenerateRoutinePermissions(){
             // Rafael es jefe de sala y genera rutinas en dos programas.
             {idTrainer:13, idProgram:4},
             {idTrainer:13, idProgram:5},
+            // Carlos genera rutinas en dos programas activos.
+            {idTrainer:23, idProgram:1},
+            {idTrainer:23, idProgram:2},
         ],
         skipDuplicates:true,
     });
@@ -517,15 +522,15 @@ async function seedRoutines(){
     if (await prisma.routine.count() === 0) {
         await prisma.routine.createMany({
             data:[
-                {idRoutine:1, name:"Fuerza cuerpo completo"        , strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:6 , date:new Date('2026-10-01')},
-                {idRoutine:2, name:"Resistencia básica"            , strength:0.50, cardio:0.50, flexibility:0.00, exercisesNumber:4, idCreator:7 , date:new Date('2026-10-02')},
-                {idRoutine:3, name:"Movilidad general"             , strength:0.00, cardio:0.00, flexibility:1.00, exercisesNumber:3, idCreator:8 , date:new Date('2026-10-03')},
-                {idRoutine:4, name:"Fuerza avanzada — bloque A"    , strength:0.80, cardio:0.20, flexibility:0.00, exercisesNumber:6, idCreator:12, date:new Date('2026-09-01')},
-                {idRoutine:5, name:"Fuerza avanzada — bloque B"    , strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:12, date:new Date('2026-09-12')},
-                {idRoutine:6, name:"Fuerza y acondicionamiento"    , strength:0.60, cardio:0.40, flexibility:0.00, exercisesNumber:5, idCreator:13, date:new Date('2026-09-20')},
-                {idRoutine:7, name:"Potencia y movilidad"          , strength:0.60, cardio:0.20, flexibility:0.20, exercisesNumber:5, idCreator:13, date:new Date('2026-10-01')},
-                {idRoutine:8, name:"Fuerza avanzada — progresión"  , strength:0.80, cardio:0.20, flexibility:0.00, exercisesNumber:5, idCreator:13, date:new Date('2026-11-15')},
-                {idRoutine:9, name:"Fuerza avanzada — ajuste rodilla", strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:12, date:new Date('2026-10-17')},
+                {idRoutine:1, name:"Fuerza cuerpo completo"        , strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:6 , date:new Date('2026-10-01'), automaticGeneration:true},
+                {idRoutine:2, name:"Resistencia básica"            , strength:0.50, cardio:0.50, flexibility:0.00, exercisesNumber:4, idCreator:7 , date:new Date('2026-10-02'), automaticGeneration:true},
+                {idRoutine:3, name:"Movilidad general"             , strength:0.00, cardio:0.00, flexibility:1.00, exercisesNumber:3, idCreator:8 , date:new Date('2026-10-03'), automaticGeneration:true},
+                {idRoutine:4, name:"Fuerza avanzada — bloque A"    , strength:0.80, cardio:0.20, flexibility:0.00, exercisesNumber:6, idCreator:12, date:new Date('2026-09-01'), automaticGeneration:false},
+                {idRoutine:5, name:"Fuerza avanzada — bloque B"    , strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:12, date:new Date('2026-09-12'), automaticGeneration:true},
+                {idRoutine:6, name:"Fuerza y acondicionamiento"    , strength:0.60, cardio:0.40, flexibility:0.00, exercisesNumber:5, idCreator:13, date:new Date('2026-09-20'), automaticGeneration:true},
+                {idRoutine:7, name:"Potencia y movilidad"          , strength:0.60, cardio:0.20, flexibility:0.20, exercisesNumber:5, idCreator:13, date:new Date('2026-10-01'), automaticGeneration:true},
+                {idRoutine:8, name:"Fuerza avanzada — progresión"  , strength:0.80, cardio:0.20, flexibility:0.00, exercisesNumber:5, idCreator:13, date:new Date('2026-11-15'), automaticGeneration:true},
+                {idRoutine:9, name:"Fuerza avanzada — ajuste rodilla", strength:1.00, cardio:0.00, flexibility:0.00, exercisesNumber:5, idCreator:12, date:new Date('2026-10-17'), automaticGeneration:false},
             ],
             skipDuplicates:true,
         });

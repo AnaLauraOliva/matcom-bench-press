@@ -125,6 +125,7 @@ function sampleRoutine(
         },
         programNames: ["Resistencia general"],
         assignedClientsCount: 1,
+        automaticGeneration: true,
         creatorSpecialty: "Resistencia",
         validation: {
             status,
@@ -163,7 +164,6 @@ class FakeAdjustmentRequestGateway implements IAdjustmentRequestGateway {
         hasValidationPermission: false,
     };
     requests: IAdjustmentRequest[] = [];
-    attendsRoutineProgram = false;
     clientIsActive = true;
     lastFilters: IAdjustmentRequestFilters | undefined;
     appliedCalls: {
@@ -224,7 +224,6 @@ class FakeAdjustmentRequestGateway implements IAdjustmentRequestGateway {
         if (!found) return Promise.resolve(null);
         return Promise.resolve({
             request: found,
-            attendsRoutineProgram: this.attendsRoutineProgram,
             clientIsActive: this.clientIsActive,
         });
     }
@@ -396,7 +395,6 @@ describe("AdjustmentRequestPolicy", () => {
         const target = {
             clientId: 9,
             trainerId: 7,
-            attendsRoutineProgram: false,
         };
         assert.equal(policy.canView(client9, target), true);
         assert.equal(policy.canView(client10, target), false);
@@ -405,12 +403,56 @@ describe("AdjustmentRequestPolicy", () => {
         assert.equal(policy.canView(headTrainer6, target), false);
         assert.equal(
             policy.canView(headTrainer6, {
-                ...target,
-                attendsRoutineProgram: true,
+                clientId: 9,
+                trainerId: 6,
             }),
             true,
         );
         assert.equal(policy.canView(admin1, target), true);
+    });
+
+    test("reglas de resolución canModifyState por rol", () => {
+        const targetForTrainer7 = {
+            clientId: 9,
+            trainerId: 7,
+        };
+        const targetForHeadTrainer6 = {
+            clientId: 9,
+            trainerId: 6,
+        };
+
+        assert.equal(
+            policy.canModifyState(client9, "Cancelada", targetForTrainer7),
+            true,
+        );
+        assert.equal(
+            policy.canModifyState(client9, "Rechazado", targetForTrainer7),
+            false,
+        );
+        assert.equal(
+            policy.canModifyState(trainer7, "En revisión", targetForTrainer7),
+            true,
+        );
+        assert.equal(
+            policy.canModifyState(trainer8, "Aplicado", targetForTrainer7),
+            false,
+        );
+        assert.equal(
+            policy.canModifyState(headTrainer6, "Rechazado", targetForTrainer7),
+            false,
+        );
+        assert.equal(
+            policy.canModifyState(
+                headTrainer6,
+                "Rechazado",
+                targetForHeadTrainer6,
+            ),
+            true,
+        );
+        assert.equal(
+            policy.canModifyState(admin1, "Aplicado", targetForTrainer7),
+            true,
+        );
     });
 
     test("transiciones válidas e inválidas de estado", () => {
@@ -613,10 +655,37 @@ describe("Casos de uso de solicitudes de ajuste", () => {
         assert.equal(output.failure?.code, "ADJUSTMENT_REQUEST_ACCESS_DENIED");
     });
 
-    test("HEAD_TRAINER del programa puede rechazar sin alterar asignaciones", async () => {
-        const { requests, updateState } = setup();
-        requests.requests = [sampleRequest({ state: "En revisión" })];
-        requests.attendsRoutineProgram = true;
+    test("HEAD_TRAINER no puede resolver solicitudes dirigidas a otro entrenador", async () => {
+        const { requests, get, updateState } = setup();
+        requests.requests = [sampleRequest({ state: "En revisión", trainerId: 7 })];
+
+        const deniedGet = new OutputSpy<IGetAdjustmentRequestResponse>();
+        await get.execute({ actor: headTrainer6, requestId: 1 }, deniedGet);
+        assert.equal(deniedGet.failure?.code, "ADJUSTMENT_REQUEST_ACCESS_DENIED");
+
+        const deniedPatch = new OutputSpy<IUpdateAdjustmentRequestStateResponse>();
+        await updateState.execute(
+            {
+                actor: headTrainer6,
+                requestId: 1,
+                state: "Rechazado",
+                result: "No corresponde ajuste todavía",
+            },
+            deniedPatch,
+        );
+        assert.equal(deniedPatch.failure?.code, "ADJUSTMENT_REQUEST_ACCESS_DENIED");
+        assert.equal(requests.requests[0]?.state, "En revisión");
+    });
+
+    test("HEAD_TRAINER sí puede leer y resolver solicitudes asignadas a él", async () => {
+        const { requests, get, updateState } = setup();
+        requests.requests = [sampleRequest({ state: "En revisión", trainerId: 6 })];
+
+        const allowedGet = new OutputSpy<IGetAdjustmentRequestResponse>();
+        await get.execute({ actor: headTrainer6, requestId: 1 }, allowedGet);
+        assert.equal(allowedGet.failure, undefined);
+        assert.equal(allowedGet.success?.request.id, 1);
+
         const output = new OutputSpy<IUpdateAdjustmentRequestStateResponse>();
         await updateState.execute(
             {

@@ -1,3 +1,4 @@
+import type { ExerciseSortField } from '../../application/gateways/exercise-gateway.js';
 import type {
   ExerciseData,
   ExerciseIntensity,
@@ -20,6 +21,8 @@ export interface ExerciseQuery {
   readonly type?: ExerciseTypeName | undefined;
   readonly intensity?: ExerciseIntensity | undefined;
   readonly search?: string | undefined;
+  readonly sortBy?: ExerciseSortField | undefined;
+  readonly sortOrder?: 'asc' | 'desc' | undefined;
   readonly skip: number;
   readonly take: number;
 }

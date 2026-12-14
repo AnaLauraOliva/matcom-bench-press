@@ -1,6 +1,29 @@
 import type { AssignmentState } from "../../domain/entities/assignment-state.js";
 import type { IRoutineAssignment } from "../../domain/entities/routine-assignment.js";
 
+// Campos por los que se puede ordenar el listado de rutinas de un cliente.
+export const CLIENT_ROUTINE_SORT_FIELDS = [
+    "id",
+    "name",
+    "date",
+    "creatorName",
+    "creatorSpecialty",
+    "assignedClientsCount",
+    "automaticGeneration",
+    "strength",
+    "cardio",
+    "flexibility",
+    "exercisesNumber",
+    "validationDate",
+    "validationStatus",
+    "validatorName",
+    "validationObservations",
+    "assignmentState",
+    "active",
+] as const;
+export type ClientRoutineSortField =
+    (typeof CLIENT_ROUTINE_SORT_FIELDS)[number];
+
 // Resultados explícitos: los casos esperables no se lanzan
 export type AssignRoutineResult = "assigned" | "already-assigned";
 export type ChangeAssignmentStateResult = "updated" | "not-found";

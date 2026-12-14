@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { VALIDATED_STATES } from "../../domain/entities/validated-routine.js";
+import {
+    VALIDATED_ROUTINE_SORT_FIELDS,
+    VALIDATED_STATES,
+} from "../../domain/entities/validated-routine.js";
 
 const isoDateStart = z.iso
     .date()
@@ -26,10 +29,16 @@ export const validatorRoutinesQuerySchema = z
         dateTo: isoDateEnd
             .optional()
             .describe("Último día del rango, inclusive (YYYY-MM-DD)."),
+        sortBy: z
+            .enum(VALIDATED_ROUTINE_SORT_FIELDS)
+            .optional()
+            .describe(
+                "Campo de orden: validationId, routineName, state, date u observations.",
+            ),
         sortOrder: z
             .enum(["asc", "desc"])
             .default("desc")
-            .describe("Orden por fecha de validación: asc o desc."),
+            .describe("Dirección del orden: asc o desc."),
         page: z.coerce.number().int().min(1).default(1),
         limit: z.coerce.number().int().min(1).max(100).default(20),
     })

@@ -50,6 +50,7 @@ function summary(
         parameters: { strength: 1, cardio: 0, flexibility: 0, exercisesNumber: 1 },
         programNames: ["Programa"],
         assignedClientsCount: 0,
+        automaticGeneration: true,
         validation: {
             status,
             validatorId,

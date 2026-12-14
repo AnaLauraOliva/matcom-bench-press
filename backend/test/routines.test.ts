@@ -130,6 +130,14 @@ before(async () => {
         "derek.client@gym.test",
         "WeWillRockYou2026!",
     );
+    sessions.client15 = await login(
+        "carlos.rivas@gym.test",
+        "WeWillRockYou2026!",
+    );
+    sessions.client19 = await login(
+        "hector.salas@gym.test",
+        "WeWillRockYou2026!",
+    );
 });
 
 describe("GET /api/routines", () => {
@@ -153,6 +161,8 @@ describe("GET /api/routines", () => {
             ["Hipertrofia inicial", "Resistencia general"],
         );
         assert.equal(routine.assignedClientsCount, 1);
+        assert.equal(routine.assignmentState, undefined);
+        assert.equal(routine.active, undefined);
         assert.equal(
             routine.blocks,
             undefined,
@@ -196,6 +206,39 @@ describe("GET /api/routines", () => {
 
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.deepEqual(ids(response.body.routines), [1]);
+        assert.equal(response.body.routines[0].assignmentState, "Activo");
+        assert.equal(response.body.routines[0].active, true);
+    });
+
+    test("el cliente 15 distingue la rutina activa de la inactiva", async () => {
+        const response = await request("GET", "/api/routines", {
+            token: sessions.client15,
+        });
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.deepEqual(ids(response.body.routines), [4, 9]);
+
+        const inactive = response.body.routines.find(
+            (routine: any) => routine.id === 4,
+        );
+        const active = response.body.routines.find(
+            (routine: any) => routine.id === 9,
+        );
+        assert.equal(inactive.assignmentState, "Inactivo");
+        assert.equal(inactive.active, false);
+        assert.equal(active.assignmentState, "Activo");
+        assert.equal(active.active, true);
+    });
+
+    test("el cliente 19 ve su rutina completada como no activa", async () => {
+        const response = await request("GET", "/api/routines", {
+            token: sessions.client19,
+        });
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.deepEqual(ids(response.body.routines), [4]);
+        assert.equal(response.body.routines[0].assignmentState, "Completado");
+        assert.equal(response.body.routines[0].active, false);
     });
 
     test("el cliente 10 ve solo su rutina asignada (2)", async () => {
@@ -388,6 +431,26 @@ describe("GET /api/routines/:id", () => {
             token: sessions.client9,
         });
         assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.routine.assignmentState, "Activo");
+        assert.equal(response.body.routine.active, true);
+    });
+
+    test("el detalle de una rutina inactiva para el cliente lo indica", async () => {
+        const response = await request("GET", "/api/routines/4", {
+            token: sessions.client15,
+        });
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.routine.assignmentState, "Inactivo");
+        assert.equal(response.body.routine.active, false);
+    });
+
+    test("el detalle de una rutina para un entrenador no incluye estado de asignación", async () => {
+        const response = await request("GET", "/api/routines/1", {
+            token: sessions.trainer7,
+        });
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.equal(response.body.routine.assignmentState, undefined);
+        assert.equal(response.body.routine.active, undefined);
     });
 
     test("el cliente 10 no puede ver la rutina 1", async () => {

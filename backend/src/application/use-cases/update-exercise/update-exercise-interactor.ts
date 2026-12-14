@@ -40,6 +40,11 @@ export class UpdateExerciseInteractor implements UpdateExerciseInputBoundary {
       return;
     }
 
+    if (!this.access.canModify(actor, current.creatorId)) {
+      output.presentFailure(new ExerciseForbiddenError());
+      return;
+    }
+
     // Lo que no se envía se conserva.
     const merged: ExerciseData = {
       name: changes.name ?? current.name,

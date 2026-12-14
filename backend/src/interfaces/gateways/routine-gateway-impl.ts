@@ -2,6 +2,7 @@ import {
     IListPendingRoutinesPage,
     IListRoutinesPage,
     INewRoutineData,
+    IPendingRoutineSort,
     IRoutineEditState,
     IRoutineFilters,
     IRoutineGateway,
@@ -11,18 +12,17 @@ import {
     IRoutineWithAccess,
     IUpdateRoutineData,
 } from "../../application/gateways/routine-gateway.js";
-import {
-    IPendingRoutine,
-} from "../../domain/entities/pending-routine.js";
+import { IPendingRoutine } from "../../domain/entities/pending-routine.js";
 import {
     IRegisterRoutineValidationResult,
     IRoutineValidationResult,
 } from "../../domain/entities/routine-validation-result.js";
-import {
-    IRoutineValidationHistoryEntry,
-} from "../../domain/entities/routine-validation-history.js";
+import { IRoutineValidationHistoryEntry } from "../../domain/entities/routine-validation-history.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
-import { IRoutineSummary, isRoutineValidationStatus } from "../../domain/entities/routine-summary.js";
+import {
+    IRoutineSummary,
+    isRoutineValidationStatus,
+} from "../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../domain/entities/user-actor.js";
 import {
     IRoutineAccessFacts,
@@ -48,7 +48,11 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         parameters: record.parameters,
         name: record.name,
         assignedClientsCount: record.assignedClientsCount,
+        automaticGeneration: record.automaticGeneration,
         validation: record.validation,
+        ...(record.assignmentState !== undefined
+            ? { assignmentState: record.assignmentState }
+            : {}),
     };
 }
 
@@ -90,7 +94,7 @@ export function toRoutineValidationResult(
         routine:
             record.routine === null
                 ? null
-                : {
+                : ({
                       id: record.routine.idRoutine,
                       name: record.routine.name,
                       validationDate: record.routine.validationDate,
@@ -100,7 +104,7 @@ export function toRoutineValidationResult(
                       },
                       approved: record.routine.approved,
                       observations: record.routine.observations,
-                  } satisfies IRoutineValidationResult,
+                  } satisfies IRoutineValidationResult),
     };
 }
 
@@ -168,10 +172,12 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     async findPendingByValidationPermission(
         idTrainer: number,
         pagination: IRoutinePagination,
+        order?: IPendingRoutineSort,
     ): Promise<IListPendingRoutinesPage> {
         const page = await this.dataSource.findPendingByValidationPermission(
             idTrainer,
             pagination,
+            order,
         );
         return {
             routines: page.routines.map(toPendingRoutine),
@@ -231,8 +237,11 @@ export class RoutineGatewayImpl implements IRoutineGateway {
             exerciseIds: record.exerciseIds,
         };
     }
-    async create(data: INewRoutineData): Promise<IRoutineSummary> {
-        const record = await this.dataSource.create(data);
+    async create(
+        data: INewRoutineData,
+        automatic: boolean = true,
+    ): Promise<IRoutineSummary> {
+        const record = await this.dataSource.create(data, automatic);
         return toRoutineSummary(record);
     }
     async update(

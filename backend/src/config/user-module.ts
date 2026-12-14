@@ -3,7 +3,6 @@ import { DeactivateUserInteractor } from "../application/use-cases/deactivate-us
 import { DeleteUserInteractor } from "../application/use-cases/delete-user/delete-user-interactor.js";
 import { GetUserInteractor } from "../application/use-cases/get-user/get-user-interactor.js";
 import { UpdateUserInteractor } from "../application/use-cases/update-user/update-user-interactor.js";
-import { RegistrationPolicy } from "../domain/policies/registration-policy.js";
 import { UserAccessPolicy } from "../domain/policies/user-access-policy.js";
 import type { ILocationGateway } from "../application/gateways/location-gateway.js";
 import type { IPasswordHashGateway } from "../application/gateways/password-hash-gateway.js";
@@ -32,8 +31,7 @@ export function createUserControllers({
     sessions,
 }: UserModuleDependencies) {
     // Círculo 1: las reglas de negocio.
-    const registrationPolicy = new RegistrationPolicy();
-    const accessPolicy = new UserAccessPolicy(registrationPolicy);
+    const accessPolicy = new UserAccessPolicy();
 
     // Círculo 2: el servicio compartido y los casos de uso.
     const accessChecker = new UserAccessChecker(userProfileGateway, accessPolicy);

@@ -3,9 +3,22 @@ import {
     ILocationData,
     ILocationWithClients,
 } from "../../domain/entities/location.js";
+
+// Campos por los que se puede ordenar la gestión de sedes.
+export const LOCATION_MANAGE_SORT_FIELDS = [
+    "idLocation",
+    "name",
+    "address",
+    "clientsCount",
+] as const;
+export type LocationManageSortField =
+    (typeof LOCATION_MANAGE_SORT_FIELDS)[number];
+
 // Contrato de acceso a las sedes
 export interface ILocationFilters {
     readonly search?: string | undefined; // Parte del nombre, sin distinguir mayúsculas
+    readonly sortBy?: LocationManageSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 export interface ILocationPagination {
     readonly page: number;

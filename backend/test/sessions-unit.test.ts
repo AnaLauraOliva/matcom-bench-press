@@ -97,6 +97,7 @@ function sampleRoutine(
         },
         programNames: ["Hipertrofia inicial"],
         assignedClientsCount: 1,
+        automaticGeneration: true,
         creatorSpecialty: "Fuerza",
         validation: {
             status,

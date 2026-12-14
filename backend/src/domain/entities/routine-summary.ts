@@ -1,5 +1,7 @@
 // Representación de la rutina de la bd relacional
 
+import type { AssignmentState } from "./assignment-state.js";
+
 export const ROUTINE_VALIDATION_STATUSES = [
     "Pendiente",
     "Aprobada",
@@ -36,5 +38,11 @@ export interface IRoutineSummary {
     readonly programNames: string[];
     readonly assignedClientsCount: number;
     readonly creatorSpecialty: string;
+    // true si la rutina se creó con el generador automático, false si se
+    // creó manualmente (o se editó manualmente desde su creación).
+    readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidation;
+    // Estado de la asignación de esta rutina al actor cuando es un cliente
+    // (Activo, Inactivo o Completado). Para los demás roles queda ausente.
+    readonly assignmentState?: AssignmentState;
 }

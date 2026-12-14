@@ -143,6 +143,10 @@ export const SEED_USERS = {
         email: "satoru.trainer@gym.test",
         password: "WeWillRockYou2026!",
     },
+    headTrainer13: {
+        email: "rafael.trainer@gym.test",
+        password: "WeWillRockYou2026!",
+    },
     trainer7: {
         email: "ironman.trainer@gym.test",
         password: "WeWillRockYou2026!",
@@ -151,10 +155,18 @@ export const SEED_USERS = {
         email: "escanor.trainer@gym.test",
         password: "WeWillRockYou2026!",
     },
+    trainer12: {
+        email: "marta.trainer@gym.test",
+        password: "WeWillRockYou2026!",
+    },
     client9: { email: "light.client@gym.test", password: "WeWillRockYou2026!" },
     client10: { email: "derek.client@gym.test", password: "WeWillRockYou2026!" },
     client11: {
         email: "firefist.client@gym.test",
+        password: "WeWillRockYou2026!",
+    },
+    client14: {
+        email: "laura.mendez@gym.test",
         password: "WeWillRockYou2026!",
     },
 } as const;
