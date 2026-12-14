@@ -38,7 +38,7 @@ export class ListValidatorRoutinesInteractor
         // 2.El revisor debe existir (ser jefe de sala)
         const validator = await this.validatorRoutines.findValidator(validatorId);
         if (!validator) {
-            output.presentFailure(new ValidatorNotFoundError(validatorId));
+            output.presentFailure(new ValidatorNotFoundError());
             return;
         }
 

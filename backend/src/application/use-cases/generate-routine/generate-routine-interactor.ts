@@ -57,7 +57,7 @@ export class GenerateRoutineInteractor implements IGenerateRoutineInputBoundary 
                 normalized.muscleGroupIds,
             );
             if (missingGroups.length > 0) {
-                output.presentFailure(new MuscleGroupNotFoundError(missingGroups));
+                output.presentFailure(new MuscleGroupNotFoundError());
                 return;
             }
         }
@@ -71,13 +71,13 @@ export class GenerateRoutineInteractor implements IGenerateRoutineInputBoundary 
             (id) => !foundProgramIds.has(id),
         );
         if (missingProgramId !== undefined) {
-            output.presentFailure(new ProgramNotFoundError(missingProgramId));
+            output.presentFailure(new ProgramNotFoundError());
             return;
         }
 
         const inactiveProgram = programs.find((program) => !program.active);
         if (inactiveProgram) {
-            output.presentFailure(new InactiveProgramError(inactiveProgram.id));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
 
@@ -93,7 +93,7 @@ export class GenerateRoutineInteractor implements IGenerateRoutineInputBoundary 
                 (id) => !bankIds.has(id),
             );
             if (missingExerciseId !== undefined) {
-                output.presentFailure(new ExerciseNotFoundError(missingExerciseId));
+                output.presentFailure(new ExerciseNotFoundError());
                 return;
             }
         }

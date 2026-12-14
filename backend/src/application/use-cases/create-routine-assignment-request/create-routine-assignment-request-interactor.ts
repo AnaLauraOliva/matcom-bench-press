@@ -51,23 +51,23 @@ export class CreateRoutineAssignmentRequestInteractor
         }
 
         if (!(await this.requests.isActiveClient(clientId))) {
-            output.presentFailure(new AssignmentClientNotFoundError(clientId));
+            output.presentFailure(new AssignmentClientNotFoundError());
             return;
         }
 
         const routine = await this.requests.findRoutine(routineId);
         if (routine === null) {
-            output.presentFailure(new RoutineNotFoundError(routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
         if (!routine.approved) {
-            output.presentFailure(new RoutineNotApprovedError(routineId));
+            output.presentFailure(new RoutineNotApprovedError());
             return;
         }
 
         if (await this.requests.isRoutineAssigned(clientId, routineId)) {
             output.presentFailure(
-                new RoutineAlreadyAssignedError(routineId, clientId),
+                new RoutineAlreadyAssignedError(),
             );
             return;
         }
@@ -78,17 +78,14 @@ export class CreateRoutineAssignmentRequestInteractor
         );
         if (sharedPrograms.length === 0) {
             output.presentFailure(
-                new RoutineNotSharedWithClientError(routineId, clientId),
+                new RoutineNotSharedWithClientError(),
             );
             return;
         }
 
         if (await this.requests.exists(clientId, routineId)) {
             output.presentFailure(
-                new RoutineAssignmentRequestAlreadyExistsError(
-                    clientId,
-                    routineId,
-                ),
+                new RoutineAssignmentRequestAlreadyExistsError(),
             );
             return;
         }
@@ -101,10 +98,7 @@ export class CreateRoutineAssignmentRequestInteractor
         );
         if (created === null) {
             output.presentFailure(
-                new RoutineAssignmentRequestAlreadyExistsError(
-                    clientId,
-                    routineId,
-                ),
+                new RoutineAssignmentRequestAlreadyExistsError(),
             );
             return;
         }

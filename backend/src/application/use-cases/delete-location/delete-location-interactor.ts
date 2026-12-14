@@ -24,11 +24,11 @@ export class DeleteLocationInteractor implements IDeleteLocationInputBoundary {
 
         const result = await this.locations.delete(locationId);
         if(result === 'not-found'){
-            output.presentFailure(new LocationNotFoundError(locationId));
+            output.presentFailure(new LocationNotFoundError());
             return;
         }
         if( result === 'in-use') {
-            output.presentFailure(new LocationInUseError(locationId));
+            output.presentFailure(new LocationInUseError());
             return;
         }
         output.presentSuccess();

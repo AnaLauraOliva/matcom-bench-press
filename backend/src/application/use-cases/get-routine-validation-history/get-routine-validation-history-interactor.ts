@@ -28,7 +28,7 @@ export class GetRoutineValidationHistoryInteractor
     ): Promise<void> {
         const current = await this.routines.findByIdForEdit(request.routineId);
         if (current === null) {
-            output.presentFailure(new RoutineNotFoundError(request.routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
 
@@ -41,7 +41,7 @@ export class GetRoutineValidationHistoryInteractor
             ))
         ) {
             output.presentFailure(
-                new RoutineAccessDeniedError(request.routineId),
+                new RoutineAccessDeniedError(),
             );
             return;
         }

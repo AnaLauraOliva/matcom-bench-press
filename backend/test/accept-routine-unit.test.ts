@@ -131,7 +131,7 @@ describe("AcceptRoutineInteractor", () => {
         );
         assert.equal(
             presenter.failure?.message,
-            `La rutina con id ${ROUTINE_ID} no tiene estructura registrada y no puede aprobarse.`,
+            "La rutina no tiene estructura registrada y no puede aprobarse.",
         );
         assert.equal(presenter.response, undefined);
         assert.deepEqual(validationCalls, []);

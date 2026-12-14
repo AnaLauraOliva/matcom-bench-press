@@ -9,15 +9,15 @@ export class ExerciseForbiddenError extends ApplicationError {
 
 export class ExerciseNotFoundError extends ApplicationError {
   readonly code = 'EXERCISE_NOT_FOUND';
-  constructor(exerciseId: number) {
-    super(`No existe el ejercicio con id ${exerciseId}.`);
+  constructor() {
+    super('No existe el ejercicio solicitado.');
   }
 }
 
 export class MuscleGroupNotFoundError extends ApplicationError {
   readonly code = 'MUSCLE_GROUP_NOT_FOUND';
-  constructor(missingIds: readonly number[]) {
-    super(`No existen los grupos musculares con id: ${missingIds.join(', ')}.`);
+  constructor() {
+    super('Uno o más grupos musculares no existen.');
   }
 }
 
@@ -34,8 +34,8 @@ export class ExerciseAlreadyExistsError extends ApplicationError {
 
 export class ExerciseInUseError extends ApplicationError {
   readonly code = 'EXERCISE_IN_USE';
-  constructor(exerciseId: number) {
-    super(`El ejercicio con id ${exerciseId} forma parte de alguna rutina y no se puede eliminar.`);
+  constructor() {
+    super('El ejercicio forma parte de alguna rutina y no se puede eliminar.');
   }
 }
 

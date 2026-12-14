@@ -17,7 +17,7 @@ export class ClientAccessDeniedError extends ApplicationError {
 // El cliente no está inscrito en el programa
 export class EnrollmentNotFoundError extends ApplicationError {
     readonly code = "ENROLLMENT_NOT_FOUND";
-    constructor(clientId: number, programId: number) {
-        super(`El cliente con id ${clientId} no está inscrito en el programa con id ${programId}.`);
+    constructor() {
+        super("El cliente no está inscrito en el programa.");
     }
 }

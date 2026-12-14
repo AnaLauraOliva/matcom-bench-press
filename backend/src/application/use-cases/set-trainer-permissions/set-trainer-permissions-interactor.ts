@@ -21,7 +21,7 @@ export class SetTrainerPermissionsInteractor implements ISetTrainerPermissionsIn
     async execute(request: ISetTrainerPermissionsRequest, output: ISetTrainerPermissionsOutputBoundary): Promise<void> {
         const { actor, programId, trainerId, permissions } = request;
         if (!this.policy.canManage(actor.role)) {
-            output.presentFailure(new ProgramAccessDeniedError(programId));
+            output.presentFailure(new ProgramAccessDeniedError());
             return;
         }
         const access = await this.checker.check(actor, programId);
@@ -31,7 +31,7 @@ export class SetTrainerPermissionsInteractor implements ISetTrainerPermissionsIn
         }
         const trainer = await this.management.findTrainer(trainerId);
         if (!trainer) {
-            output.presentFailure(new TrainerNotFoundError(trainerId));
+            output.presentFailure(new TrainerNotFoundError());
             return;
         }
         const grants = permissions.canGenerate || permissions.canValidate;

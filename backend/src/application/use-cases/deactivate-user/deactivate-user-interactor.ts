@@ -34,7 +34,7 @@ export class DeactivateUserInteractor implements IDeactivateUserInputBoundary {
             req.targetUserId,
         );
         if (outcome === "not-found") {
-            output.presentFailure(new UserNotFoundError(req.targetUserId));
+            output.presentFailure(new UserNotFoundError());
             return;
         }
         if (outcome === "last-admin") {

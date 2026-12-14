@@ -37,23 +37,23 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
 
         const target = await this.routines.findByIdWithAccess(actor, routineId);
         if (target === null) {
-            output.presentFailure(new RoutineNotFoundError(routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
 
         switch (target.routine.validation.status) {
             case "Aprobada":
-                output.presentFailure(new RoutineAlreadyAcceptedError(routineId));
+                output.presentFailure(new RoutineAlreadyAcceptedError());
                 return;
             case "Rechazada":
-                output.presentFailure(new RoutineAlreadyRejectedError(routineId));
+                output.presentFailure(new RoutineAlreadyRejectedError());
                 return;
         }
 
         if (!target.facts.hasValidationPermissionInAllPrograms) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
-                    `No tienes permiso para validar la rutina ${routineId}.`,
+                    "No tienes permiso para validar la rutina.",
                 ),
             );
             return;
@@ -66,11 +66,11 @@ export class RejectRoutineInteractor implements IRejectRoutineInputBoundary {
             observations,
         );
         if (result.outcome === "not_found") {
-            output.presentFailure(new RoutineNotFoundError(routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
         if (result.outcome === "already_validated" || result.routine === null) {
-            output.presentFailure(new RoutineAlreadyValidatedError(routineId));
+            output.presentFailure(new RoutineAlreadyValidatedError());
             return;
         }
 

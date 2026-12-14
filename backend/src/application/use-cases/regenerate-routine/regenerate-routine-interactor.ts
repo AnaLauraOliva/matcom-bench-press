@@ -63,7 +63,7 @@ export class RegenerateRoutineInteractor
 
         const current = await this.routines.findByIdForEdit(request.routineId);
         if (current === null) {
-            output.presentFailure(new RoutineNotFoundError(request.routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
 
@@ -71,7 +71,7 @@ export class RegenerateRoutineInteractor
         // tenga permiso de generación en todos los programas.
         if (current.routine.idCreator !== request.actor.idUser) {
             output.presentFailure(
-                new RoutineAccessDeniedError(request.routineId),
+                new RoutineAccessDeniedError(),
             );
             return;
         }
@@ -93,7 +93,7 @@ export class RegenerateRoutineInteractor
             !this.policy.hasPermissionForAllPrograms(currentPrograms)
         ) {
             output.presentFailure(
-                new RoutineAccessDeniedError(request.routineId),
+                new RoutineAccessDeniedError(),
             );
             return;
         }
@@ -102,7 +102,7 @@ export class RegenerateRoutineInteractor
         // terminar vuelven a quedar pendientes.
         if (current.routine.validation.status === "Aprobada") {
             output.presentFailure(
-                new RoutineAlreadyAcceptedError(request.routineId),
+                new RoutineAlreadyAcceptedError(),
             );
             return;
         }
@@ -113,7 +113,7 @@ export class RegenerateRoutineInteractor
             );
             if (missingGroups.length > 0) {
                 output.presentFailure(
-                    new MuscleGroupNotFoundError(missingGroups),
+                    new MuscleGroupNotFoundError(),
                 );
                 return;
             }
@@ -128,13 +128,13 @@ export class RegenerateRoutineInteractor
             (id) => !foundProgramIds.has(id),
         );
         if (missingProgramId !== undefined) {
-            output.presentFailure(new ProgramNotFoundError(missingProgramId));
+            output.presentFailure(new ProgramNotFoundError());
             return;
         }
 
         const inactiveProgram = programs.find((program) => !program.active);
         if (inactiveProgram) {
-            output.presentFailure(new InactiveProgramError(inactiveProgram.id));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
 
@@ -151,7 +151,7 @@ export class RegenerateRoutineInteractor
             );
             if (missingExerciseId !== undefined) {
                 output.presentFailure(
-                    new ExerciseNotFoundError(missingExerciseId),
+                    new ExerciseNotFoundError(),
                 );
                 return;
             }

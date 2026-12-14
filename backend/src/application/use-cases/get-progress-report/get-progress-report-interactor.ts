@@ -52,7 +52,7 @@ export class GetProgressReportInteractor
                 ? null
                 : await this.report.findClient(scope, clientId);
         if (clientId !== undefined && client === null) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
 

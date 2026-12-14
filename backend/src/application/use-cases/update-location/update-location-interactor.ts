@@ -29,7 +29,7 @@ export class UpdateLocationInteractor implements IUpdateLocationInputBoundary {
 
         const current = await this.location.findById(locationId);
         if (!current) {
-            output.presentFailure(new LocationNotFoundError(locationId));
+            output.presentFailure(new LocationNotFoundError());
             return;
         }
 
@@ -49,7 +49,7 @@ export class UpdateLocationInteractor implements IUpdateLocationInputBoundary {
 
         const result = await this.location.update(locationId, updated);
         if(result.status === 'not-found'){
-            output.presentFailure(new LocationNotFoundError(locationId));
+            output.presentFailure(new LocationNotFoundError());
             return;
         }
         if(result.status === 'duplicate'){

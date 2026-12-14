@@ -62,7 +62,7 @@ export class RoutineAssignmentGatewayImpl implements IRoutineAssignmentGateway {
 function toAssignment(record: IRoutineAssignmentRecord): IRoutineAssignment {
     if (!isAssignmentState(record.state)) {
         throw new Error(
-            `Estado de asignación desconocido "${record.state}" (rutina ${record.idRoutine}, cliente ${record.idClient}).`,
+            `Estado de asignación desconocido "${record.state}".`,
         );
     }
     return {
