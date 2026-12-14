@@ -113,12 +113,16 @@ export function useClientDashboard(idUser: number) {
       if (trainersByRoutine[routineId]) {
         return trainersByRoutine[routineId]
       }
-      const trainers = await getEligibleTrainersUseCase.execute(routineId)
-      setTrainersByRoutine((current) => ({
-        ...current,
-        [routineId]: trainers,
-      }))
-      return trainers
+      try {
+        const trainers = await getEligibleTrainersUseCase.execute(routineId)
+        setTrainersByRoutine((current) => ({
+          ...current,
+          [routineId]: trainers,
+        }))
+        return trainers
+      } catch {
+        return []
+      }
     },
     [getEligibleTrainersUseCase, trainersByRoutine],
   )
@@ -154,14 +158,15 @@ export function useClientDashboard(idUser: number) {
           setMuscleGroups(loadedGroups)
           setLoadError(null)
 
-          const firstRoutine =
-            loadedRoutines.find((item) => item.isActive) ?? loadedRoutines[0]
-          if (firstRoutine) {
+          const firstActiveRoutine = loadedRoutines.find(
+            (item) => item.isActive,
+          )
+          if (firstActiveRoutine) {
             const trainers = await getEligibleTrainersUseCase
-              .execute(firstRoutine.id)
+              .execute(firstActiveRoutine.id)
               .catch(() => [])
             if (isMounted) {
-              setTrainersByRoutine({ [firstRoutine.id]: trainers })
+              setTrainersByRoutine({ [firstActiveRoutine.id]: trainers })
             }
           }
 
@@ -193,9 +198,9 @@ export function useClientDashboard(idUser: number) {
     loadProfile,
   ])
 
-  /** Rutina activa prioritaria para consulta inmediata en sesión. */
+  /** Rutina activa del cliente (`assignmentState === 'Activo'`), o null si no tiene ninguna. */
   const activeRoutine = useMemo(
-    () => routines.find((routine) => routine.isActive) ?? routines[0] ?? null,
+    () => routines.find((routine) => routine.isActive) ?? null,
     [routines],
   )
 
@@ -204,12 +209,21 @@ export function useClientDashboard(idUser: number) {
     async (filters: ProgressFilters) => {
       setSelectedProgramId(filters.programId)
       setSelectedRoutineId(filters.routineId)
-      const report = await getProgressUseCase.execute(
-        idUser,
-        filters.programId,
-        filters.routineId,
-      )
-      setProgressReport(report)
+      try {
+        const report = await getProgressUseCase.execute(
+          idUser,
+          filters.programId,
+          filters.routineId,
+        )
+        setProgressReport(report)
+        setLoadError(null)
+      } catch (error) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudo filtrar el reporte de progreso.',
+        )
+      }
     },
     [getProgressUseCase, idUser],
   )

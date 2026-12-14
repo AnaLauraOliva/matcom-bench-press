@@ -93,6 +93,7 @@ export class MockClientRepository implements ClientRepository {
       programNames: ['Hipertrofia inicial', 'Resistencia general'],
       validationStatus: 'Aprobada',
       hasStructure: true,
+      assignmentState: 'Activo',
       isActive: true,
       blocks: [
         {
@@ -201,6 +202,7 @@ export class MockClientRepository implements ClientRepository {
       programNames: ['Resistencia general'],
       validationStatus: 'Aprobada',
       hasStructure: true,
+      assignmentState: 'Inactivo',
       isActive: false,
       blocks: [
         {
@@ -386,6 +388,12 @@ export class MockClientRepository implements ClientRepository {
     }
 
     const routine = this.routines.find((item) => item.id === input.routineId)
+    if (routine && !routine.isActive) {
+      throw new Error(
+        `La rutina ${routine.id} no está asignada en estado Activo para solicitar un ajuste.`,
+      )
+    }
+
     const eligible = await this.getEligibleTrainersForRoutine(input.routineId)
     const trainer = eligible.find((item) => item.trainerId === input.trainerId)
 
@@ -450,6 +458,11 @@ export class MockClientRepository implements ClientRepository {
     const routine = this.routines.find((item) => item.id === input.routineId)
     if (!routine) {
       throw new Error('La rutina seleccionada no existe.')
+    }
+    if (!routine.isActive) {
+      throw new Error(
+        `La rutina ${routine.id} no está asignada en estado Activo para registrar una sesión.`,
+      )
     }
 
     const completedCount = input.exerciseResults.filter(
