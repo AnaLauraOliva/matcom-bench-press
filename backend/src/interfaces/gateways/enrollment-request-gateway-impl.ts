@@ -8,6 +8,7 @@ import type {
     IEnrollmentRequest,
 } from "../../domain/entities/enrollment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
+import type { IRequestOption } from "../../application/models/request-option-response.js";
 import type {
     IEnrollmentRequestDataSource,
     IEnrollmentRequestRecord,
@@ -31,6 +32,10 @@ export class EnrollmentRequestGatewayImpl implements IEnrollmentRequestGateway {
 
     isActiveClient(clientId: number): Promise<boolean> {
         return this.dataSource.isActiveClient(clientId);
+    }
+
+    findActivePrograms(): Promise<readonly IRequestOption[]> {
+        return this.dataSource.findActivePrograms();
     }
 
     findProgram(

@@ -3,6 +3,7 @@ import type {
     RoutineAssignmentRequestType,
 } from "../../domain/entities/routine-assignment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
+import type { IRequestOption } from "../models/request-option-response.js";
 
 export const ROUTINE_ASSIGNMENT_REQUEST_SORT_FIELDS = [
     "id",
@@ -47,6 +48,11 @@ export interface IRoutineAssignmentRequestStatus {
 // Operaciones de persistencia de las solicitudes de asignación de rutinas.
 export interface IRoutineAssignmentRequestGateway {
     isActiveClient(clientId: number): Promise<boolean>;
+    // Rutinas que comparten al menos un programa activo con una inscripción
+    // activa del cliente, para que este pueda solicitar su asignación.
+    findRoutinesSharingActiveProgram(
+        clientId: number,
+    ): Promise<readonly IRequestOption[]>;
     findRoutine(
         routineId: number,
     ): Promise<IRoutineAssignmentRequestStatus | null>;

@@ -136,6 +136,28 @@ export class PrismaRoutineAssignmentRequestDataSource
         return row?.user.active === true;
     }
 
+    async findRoutinesSharingActiveProgram(idClient: number) {
+        const rows = await this.prisma.routine.findMany({
+            where: {
+                routineBelongProgram: {
+                    some: {
+                        trainingProgram: {
+                            active: true,
+                            programEnrollments: {
+                                some: { idClient, state: "Activo" },
+                            },
+                        },
+                    },
+                },
+            },
+            select: { idRoutine: true, name: true },
+            // No es un listado ordenable, pero el orden alfabético hace que la
+            // respuesta sea estable entre llamadas.
+            orderBy: [{ name: "asc" }, { idRoutine: "asc" }],
+        });
+        return rows.map((row) => ({ id: row.idRoutine, name: row.name }));
+    }
+
     async findRoutine(
         idRoutine: number,
     ): Promise<IRoutineAssignmentRequestStatus | null> {
