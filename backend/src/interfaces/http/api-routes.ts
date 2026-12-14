@@ -76,6 +76,7 @@ import {
 import { programTopExercisesQuerySchema } from "../validators/program-exercise-usage-schemas.js";
 import { intensityPerformanceQuerySchema } from "../validators/intensity-performance-schemas.js";
 import { adjustmentPerformanceQuerySchema } from "../validators/adjustment-performance-schemas.js";
+import { routinePerformanceQuerySchema } from "../validators/routine-performance-schemas.js";
 
 export type ControllerName =
     | "login"
@@ -144,7 +145,8 @@ export type ControllerName =
     | "getSession"
     | "getProgramTopExercises"
     | "getIntensityPerformance"
-    | "getAdjustmentPerformance";
+    | "getAdjustmentPerformance"
+    | "getRoutinePerformance";
 
 export type ApiControllers = Readonly<Record<ControllerName, IHttpController>>;
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -4738,6 +4740,117 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             programAccessDenied,
             programNotFound,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/report/routine-performance",
+        controller: "getRoutinePerformance",
+        summary: "Desempeño de clientes en una rutina por intensidad y tasas de finalización",
+        description:
+            "Analiza el desempeño de los clientes en las rutinas ejecutadas, clasificando los ejercicios de cada rutina por intensidad (`BAJA`, `MEDIA`, `ALTA`) y comparando las tasas de finalización por nivel de intensidad, por cliente (incluyendo su diferencia en puntos porcentuales frente al promedio de la rutina) y entre rutinas (`comparison`). Los ejercicios de la rutina no reportados en `SessionExercise` durante una sesión cuentan como no completados. Acceso: CLIENT ve solo su propio desempeño en sus rutinas; TRAINER ve los programas donde puede generar; HEAD_TRAINER los que puede generar o validar; ADMIN ve todo. Filtros opcionales: `routineId`, `programId`, `clientId`, `dateFrom` y `dateTo` (YYYY-MM-DD, ambos inclusive). Ordenamiento opcional por cualquier columna: `sortBy`/`sortOrder` (rutinas y `comparison`), `clientSortBy`/`clientSortOrder` (`clients[]`), `intensitySortBy`/`intensitySortOrder` (`byIntensity[]`) y `exerciseSortBy`/`exerciseSortOrder` (`byIntensity[].exercises[]`).",
+        tag: "Reportes",
+        auth: "required",
+        querySchema: routinePerformanceQuerySchema,
+        success: {
+            status: 200,
+            description: "Reporte de desempeño por rutina, intensidad y comparación de tasas de finalización.",
+            schema: {
+                type: "object",
+                required: ["summary", "routines", "comparison"],
+                properties: {
+                    summary: { type: "object" },
+                    routines: { type: "array", items: { type: "object" } },
+                    comparison: { type: "array", items: { type: "object" } },
+                },
+            },
+            example: {
+                summary: {
+                    totalRoutines: 1,
+                    totalSessions: 8,
+                    totalClients: 4,
+                    averageCompletionRate: 83.33,
+                    byIntensity: [
+                        { intensity: "BAJA", level: 1, plannedExecutions: 16, completedExecutions: 13, completionRate: 81.25 },
+                        { intensity: "MEDIA", level: 2, plannedExecutions: 0, completedExecutions: 0, completionRate: null },
+                        { intensity: "ALTA", level: 3, plannedExecutions: 32, completedExecutions: 27, completionRate: 84.38 },
+                    ],
+                },
+                routines: [
+                    {
+                        routineId: 4,
+                        routineName: "Fuerza avanzada — bloque A",
+                        programs: [{ id: 4, name: "Fuerza avanzada" }],
+                        sessions: 8,
+                        clientCount: 4,
+                        exerciseCount: 6,
+                        plannedExercises: 48,
+                        completedExercises: 40,
+                        averageCompletionRate: 83.33,
+                        byIntensity: [
+                            {
+                                intensity: "BAJA",
+                                level: 1,
+                                routineExercises: 2,
+                                plannedExecutions: 16,
+                                completedExecutions: 13,
+                                completionRate: 81.25,
+                                exercises: [
+                                    { exerciseId: 15, exerciseName: "Curl martillo", plannedExecutions: 8, completedExecutions: 5, completionRate: 62.5 },
+                                    { exerciseId: 22, exerciseName: "Movilidad de hombros", plannedExecutions: 8, completedExecutions: 8, completionRate: 100 },
+                                ],
+                            },
+                        ],
+                        clients: [
+                            {
+                                clientId: 15,
+                                clientName: "Carlos Rivas",
+                                sessions: 2,
+                                plannedExercises: 12,
+                                completedExercises: 11,
+                                averageCompletionRate: 91.67,
+                                differenceFromRoutineAverage: 8.34,
+                                status: "POR_ENCIMA",
+                                byIntensity: [
+                                    { intensity: "BAJA", level: 1, plannedExecutions: 4, completedExecutions: 3, completionRate: 75 },
+                                    { intensity: "MEDIA", level: 2, plannedExecutions: 0, completedExecutions: 0, completionRate: null },
+                                    { intensity: "ALTA", level: 3, plannedExecutions: 8, completedExecutions: 8, completionRate: 100 },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+                comparison: [
+                    {
+                        routineId: 4,
+                        routineName: "Fuerza avanzada — bloque A",
+                        programs: [{ id: 4, name: "Fuerza avanzada" }],
+                        sessions: 8,
+                        clientCount: 4,
+                        exerciseCount: 6,
+                        averageCompletionRate: 83.33,
+                        byIntensity: [
+                            { intensity: "BAJA", level: 1, completionRate: 81.25 },
+                            { intensity: "MEDIA", level: 2, completionRate: null },
+                            { intensity: "ALTA", level: 3, completionRate: 84.38 },
+                        ],
+                    },
+                ],
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            sessionAccessDenied,
+            programAccessDenied,
+            programNotFound,
+            routineAccessDenied,
+            routineNotFound,
+            clientNotFound,
             ...commonErrors,
         ],
     },
