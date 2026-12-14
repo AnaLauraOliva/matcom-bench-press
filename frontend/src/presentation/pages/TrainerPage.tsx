@@ -36,6 +36,7 @@ import {
 } from '../../domain/entities/Routine'
 import type { CreateExerciseInput, Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
+import { useTrainerProfile } from '../hooks/useTrainerProfile'
 
 import PageLayout from '../components/layout/PageLayout'
 import TrainerSidebar from '../components/trainer/TrainerSidebar'
@@ -49,6 +50,7 @@ import ClientsSection from '../components/trainer/ClientsSection'
 import CorrectionsSection from '../components/trainer/CorrectionsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
+import TrainerProfileSection from '../components/trainer/TrainerProfileSection'
 
 const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
@@ -79,6 +81,8 @@ const getOpenAdjustmentRequests = new GetOpenAdjustmentRequests(
  */
 function TrainerPage() {
   const { session, logout } = useAuthSession()
+  const trainerProfile = useTrainerProfile(session?.user.idUser ?? 0)
+  const { loadProfile: loadTrainerProfile } = trainerProfile
   const isHeadTrainer = session?.user.role === 'HEAD_TRAINER'
 
   const [section, setSection] = useState<TrainerSection>('overview')
@@ -136,6 +140,7 @@ function TrainerPage() {
       getClientEnrollments.execute(),
       getRoutineAssignmentRequests.execute(),
       getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
+      loadTrainerProfile().catch(() => null),
     ])
       .then(([exerciseList, groups, programList, routineList, enrollmentList, requestList, adjustmentRequestList]) => {
         if (!isMounted) return
@@ -158,9 +163,13 @@ function TrainerPage() {
     return () => {
       isMounted = false
     }
-  }, [session?.user.idUser])
+  }, [loadTrainerProfile, session?.user.idUser])
 
   const pageTitles: Record<TrainerSection, { title: string; description: string }> = {
+    profile: {
+      title: 'Mi perfil',
+      description: 'Consulta tus datos personales, tu especialidad y los programas que atiendes.',
+    },
     overview: {
       title: 'Resumen',
       description: 'Aquí tienes un vistazo general de tu actividad.',
@@ -336,6 +345,12 @@ function TrainerPage() {
     setExercises((current) => (current ? [...current, exercise] : current))
   }
 
+  /** Desactiva la cuenta del entrenador y cierra su sesión. */
+  const handleDeactivateTrainerAccount = async () => {
+    await trainerProfile.deactivateAccount()
+    logout()
+  }
+
   return (
     <PageLayout
       header={
@@ -411,6 +426,20 @@ function TrainerPage() {
               </div>
             ) : (
               <>
+                {section === 'profile' && (
+                  <TrainerProfileSection
+                    profile={trainerProfile.profile}
+                    programs={programs.filter(attendsProgram)}
+                    isUpdating={trainerProfile.isUpdating}
+                    isDeactivating={trainerProfile.isDeactivating}
+                    profileError={trainerProfile.profileError}
+                    profileSuccess={trainerProfile.profileSuccess}
+                    onUpdateProfile={trainerProfile.updateProfile}
+                    onDeactivateAccount={handleDeactivateTrainerAccount}
+                    onClearFeedback={trainerProfile.clearFeedback}
+                  />
+                )}
+
                 {section === 'overview' && (
                   <OverviewSection
                     summary={clientSummary}
