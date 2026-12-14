@@ -4,6 +4,9 @@ import type {
   RoutineValidationStatus,
 } from './Routine'
 
+/** Estado de asignación de una rutina para el cliente. */
+export type ClientRoutineAssignmentState = 'Activo' | 'Inactivo' | 'Completado'
+
 /** Rutina asignada al cliente junto con su estructura de bloques opcional. */
 export type ClientRoutine = {
   id: number
@@ -17,6 +20,30 @@ export type ClientRoutine = {
   blocks: RoutineStructureBlock[]
   hasStructure: boolean
   isActive: boolean
+  assignmentState?: ClientRoutineAssignmentState
+}
+
+/** Rutina aprobada disponible en un programa que aún no está asignada al cliente. */
+export type AvailableProgramRoutine = {
+  id: number
+  name: string
+  date: string
+  creatorName: string
+  programNames: string[]
+}
+
+/** Tipos de solicitud de asignación de rutina. */
+export type RoutineAssignmentRequestType = 'ASIGNAR' | 'REASIGNAR' | 'DESASIGNAR'
+
+/** Solicitud pendiente de asignación de rutina creada por el cliente. */
+export type ClientRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
 }
 
 /** Resultado individual de un ejercicio dentro de una sesión ejecutada. */
@@ -45,6 +72,7 @@ export type WorkoutSession = {
 /** Datos de entrada para registrar una sesión ejecutada. */
 export type LogWorkoutSessionInput = {
   routineId: number
+  date?: string
   durationMinutes: number
   overallNotes?: string
   exerciseResults: {
@@ -123,4 +151,32 @@ export type ClientProgressReport = {
   totalMinutes: number
   byIntensity: IntensityProgressMetric[]
   history: SessionProgressRow[]
+}
+
+/** Fila del reporte de ejercicios con mayor tasa de abandono (`RF-28`). */
+export type AbandonedExerciseMetric = {
+  rank: number
+  exerciseId: number
+  name: string
+  creator: { id: number; name: string }
+  programs: { id: number; name: string }[]
+  assignedClients: number
+  abandonedClients: number
+  abandonmentRate: number
+}
+
+/** Reporte de abandono de ejercicios (`GET /api/report/exercise-abandonment`). */
+export type ExerciseAbandonmentReport = {
+  generatedAt: string
+  period: {
+    months: number
+    cutoffDate: string
+  }
+  summary: {
+    exercisesAnalyzed: number
+    assignments: number
+    abandonedAssignments: number
+    abandonmentRate: number
+  }
+  exercises: AbandonedExerciseMetric[]
 }

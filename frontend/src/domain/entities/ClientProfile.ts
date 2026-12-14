@@ -6,6 +6,9 @@ export type ClientGender = 'FEMENINO' | 'MASCULINO' | 'OTRO'
 /** Estados posibles de la inscripción de un cliente en un programa. */
 export type ProgramEnrollmentState = 'Activo' | 'Inactivo' | 'Completado'
 
+/** Tipos de solicitud de inscripción de un cliente en un programa. */
+export type EnrollmentRequestType = 'ASIGNAR' | 'REASIGNAR' | 'DESASIGNAR'
+
 /** Inscripción del cliente en un programa de entrenamiento. */
 export type ClientProgram = {
   programId: number
@@ -25,6 +28,17 @@ export type GymProgram = {
   active: boolean
   routineCount: number
   enrolledClientsCount: number
+}
+
+/** Solicitud pendiente de inscripción, reasignación o baja en un programa. */
+export type ProgramEnrollmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  programId: number
+  programName: string
+  date: string
+  type: EnrollmentRequestType
 }
 
 /** Perfil completo del cliente obtenido desde `GET /api/users/:id`. */
