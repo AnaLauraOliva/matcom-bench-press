@@ -141,7 +141,7 @@ export class SessionPolicy {
         const duplicateIds = findDuplicateIds(exerciseIds);
         if (duplicateIds.length > 0) {
             problems.push(
-                `exercises contiene identificadores de ejercicio repetidos: ${duplicateIds.join(", ")}.`,
+                `exercises contiene identificadores de ejercicio repetidos.`,
             );
         }
 
@@ -169,7 +169,7 @@ export class SessionPolicy {
         );
         if (foreignExercises.length > 0) {
             problems.push(
-                `Los siguientes ejercicios no pertenecen a la rutina asignada: ${[...new Set(foreignExercises)].join(", ")}.`,
+                `Algunos ejercicios no pertenecen a la rutina asignada.`,
             );
         }
 

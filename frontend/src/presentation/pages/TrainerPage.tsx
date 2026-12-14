@@ -185,8 +185,8 @@ function TrainerPage() {
       description: 'Consulta los clientes inscritos en tus programas, asigna rutinas aprobadas y atiende las solicitudes de rutina.',
     },
     reports: {
-      title: 'Reportes de progreso',
-      description: 'Da seguimiento al rendimiento y evolución de los clientes.',
+      title: 'Reportes',
+      description: 'Consulta el progreso de tus clientes y los reportes de tus programas.',
     },
     review: {
       title: 'Validación de rutinas',
@@ -474,7 +474,13 @@ function TrainerPage() {
                   />
                 )}
 
-                {section === 'reports' && <ReportsSection />}
+                {section === 'reports' && (
+                  <ReportsSection
+                    enrollments={enrollments}
+                    programs={programs}
+                    routines={routines}
+                  />
+                )}
 
                 {section === 'review' && isHeadTrainer && (
                   <ReviewSection

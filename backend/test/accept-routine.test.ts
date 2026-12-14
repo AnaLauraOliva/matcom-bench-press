@@ -227,7 +227,7 @@ describe("POST /api/validation/routines/:id/accept", () => {
             response,
             403,
             "VALIDATION_ACCESS_DENIED",
-            `No tienes permiso para validar la rutina ${noPermissionRoutineId}.`,
+            `No tienes permiso para validar la rutina.`,
         );
     });
 
@@ -241,7 +241,7 @@ describe("POST /api/validation/routines/:id/accept", () => {
             response,
             403,
             "VALIDATION_ACCESS_DENIED",
-            `No tienes permiso para validar la rutina ${partialPermissionRoutineId}.`,
+            `No tienes permiso para validar la rutina.`,
         );
     });
 
@@ -255,7 +255,7 @@ describe("POST /api/validation/routines/:id/accept", () => {
             response,
             409,
             "ROUTINE_STRUCTURE_NOT_FOUND",
-            `La rutina con id ${missingStructureId} no tiene estructura registrada y no puede aprobarse.`,
+            "La rutina no tiene estructura registrada y no puede aprobarse.",
         );
 
         const validation = await prisma.validateRoutine.findUnique({

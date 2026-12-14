@@ -36,7 +36,7 @@ export class UpdateRoutineCreationRequestStateInteractor
         const request = await this.requests.findById(requestId);
         if (request === null) {
             output.presentFailure(
-                new RoutineCreationRequestNotFoundError(requestId),
+                new RoutineCreationRequestNotFoundError(),
             );
             return;
         }
@@ -44,7 +44,7 @@ export class UpdateRoutineCreationRequestStateInteractor
         // Solo las solicitudes pendientes admiten aceptación o cancelación.
         if (request.state !== INITIAL_ROUTINE_CREATION_REQUEST_STATE) {
             output.presentFailure(
-                new RoutineCreationRequestInvalidTransitionError(requestId),
+                new RoutineCreationRequestInvalidTransitionError(),
             );
             return;
         }
@@ -87,7 +87,7 @@ export class UpdateRoutineCreationRequestStateInteractor
         );
         if (updated === null) {
             output.presentFailure(
-                new RoutineCreationRequestInvalidTransitionError(requestId),
+                new RoutineCreationRequestInvalidTransitionError(),
             );
             return;
         }

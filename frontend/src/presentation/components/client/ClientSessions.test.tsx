@@ -27,6 +27,7 @@ const ROUTINE: ClientRoutine = {
   programNames: ['Hipertrofia inicial'],
   validationStatus: 'Aprobada',
   hasStructure: true,
+  assignmentState: 'Activo',
   isActive: true,
   assignmentState: 'Activo',
   blocks: [
@@ -237,5 +238,40 @@ describe('ClientSessions', () => {
       dateFrom: '2026-10-01',
       dateTo: undefined,
     })
+  })
+
+  it('impide registrar sesión si no hay rutinas activas pero permite filtrar rutinas históricas en reportes', () => {
+    const inactiveRoutine: ClientRoutine = {
+      ...ROUTINE,
+      id: 4,
+      name: 'Rutina histórica',
+      assignmentState: 'Completado',
+      isActive: false,
+    }
+
+    render(
+      <ClientSessions
+        clientName="Light Yagami"
+        routines={[inactiveRoutine]}
+        sessions={[]}
+        enrolledPrograms={PROGRAMS}
+        progressReport={REPORT}
+        isLoggingSession={false}
+        onLogSession={vi.fn()}
+        onFilterProgress={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByText(/No tienes rutinas en estado Activo para registrar sesiones/i),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
+    )
+    expect(
+      screen.getByRole('option', { name: 'Rutina histórica' }),
+    ).toBeInTheDocument()
   })
 })

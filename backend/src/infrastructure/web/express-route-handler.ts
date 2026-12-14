@@ -12,7 +12,14 @@ import type {
 // Escribe un ViewModel (HttpResponse) como respuesta real de Express.
 export function sendHttpResponse(res: Response, response: IHttpResponse): void {
     res.status(response.status);
-    if (response.body === undefined) {
+    if (response.headers) {
+        for (const [key, value] of Object.entries(response.headers)) {
+            res.setHeader(key, value);
+        }
+    }
+    if (response.binary !== undefined) {
+        res.send(Buffer.from(response.binary));
+    } else if (response.body === undefined) {
         res.end();
     } else {
         res.json(response.body);

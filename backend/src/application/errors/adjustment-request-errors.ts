@@ -11,16 +11,16 @@ export class AdjustmentRequestAccessDeniedError extends ApplicationError {
 
 export class AdjustmentRequestNotFoundError extends ApplicationError {
     readonly code = "ADJUSTMENT_REQUEST_NOT_FOUND";
-    constructor(requestId: number) {
-        super(`No existe la solicitud de ajuste con id ${requestId}.`);
+    constructor() {
+        super("No existe la solicitud de ajuste solicitada.");
     }
 }
 
 export class AdjustmentRequestAlreadyExistsError extends ApplicationError {
     readonly code = "ADJUSTMENT_REQUEST_ALREADY_EXISTS";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `Ya existe una solicitud de ajuste abierta para la rutina ${routineId}.`,
+            "Ya existe una solicitud de ajuste abierta para la rutina.",
         );
     }
 }
@@ -36,34 +36,34 @@ export class AdjustmentRequestInvalidTransitionError extends ApplicationError {
 
 export class RoutineAssignmentNotActiveError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_NOT_ACTIVE";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `La rutina ${routineId} no está asignada en estado Activo para solicitar un ajuste.`,
+            "La rutina no está asignada en estado Activo para solicitar un ajuste.",
         );
     }
 }
 
 export class TrainerInactiveError extends ApplicationError {
     readonly code = "TRAINER_INACTIVE";
-    constructor(trainerId: number) {
-        super(`El entrenador ${trainerId} no tiene la cuenta activa.`);
+    constructor() {
+        super("El entrenador no tiene la cuenta activa.");
     }
 }
 
 export class TrainerNotEligibleForRoutineError extends ApplicationError {
     readonly code = "TRAINER_NOT_ELIGIBLE_FOR_ROUTINE";
-    constructor(trainerId: number, routineId: number) {
+    constructor() {
         super(
-            `El entrenador ${trainerId} no tiene permisos en ninguno de los programas de la rutina ${routineId}.`,
+            "El entrenador no tiene permisos en ninguno de los programas de la rutina.",
         );
     }
 }
 
 export class SameRoutineAdjustmentError extends ApplicationError {
     readonly code = "SAME_ROUTINE_ADJUSTMENT";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `La nueva rutina no puede ser la misma rutina original (${routineId}).`,
+            "La nueva rutina no puede ser la misma rutina original.",
         );
     }
 }

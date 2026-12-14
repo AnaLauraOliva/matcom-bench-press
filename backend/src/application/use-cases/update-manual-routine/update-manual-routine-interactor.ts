@@ -51,7 +51,7 @@ export class UpdateManualRoutineInteractor
 
         const current = await this.routines.findByIdForEdit(request.routineId);
         if (current === null) {
-            output.presentFailure(new RoutineNotFoundError(request.routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
 
@@ -59,7 +59,7 @@ export class UpdateManualRoutineInteractor
         // tenga permiso de generación en todos los programas.
         if (current.routine.idCreator !== request.actor.idUser) {
             output.presentFailure(
-                new RoutineAccessDeniedError(request.routineId),
+                new RoutineAccessDeniedError(),
             );
             return;
         }
@@ -81,7 +81,7 @@ export class UpdateManualRoutineInteractor
             !this.policy.hasPermissionForAllPrograms(currentPrograms)
         ) {
             output.presentFailure(
-                new RoutineAccessDeniedError(request.routineId),
+                new RoutineAccessDeniedError(),
             );
             return;
         }
@@ -90,7 +90,7 @@ export class UpdateManualRoutineInteractor
         // rechazadas sí se pueden corregir; una aprobada ya no se toca.
         if (current.routine.validation.status === "Aprobada") {
             output.presentFailure(
-                new RoutineAlreadyAcceptedError(request.routineId),
+                new RoutineAlreadyAcceptedError(),
             );
             return;
         }

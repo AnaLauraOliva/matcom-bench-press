@@ -13,7 +13,7 @@ function deriveRole(record: IUserRecord): Role {
         return record.isTrainer.isHeadTrainer ? "HEAD_TRAINER" : "TRAINER";
     if (record.isClient) return "CLIENT";
     throw new Error(
-        `El usuario ${record.idUser} no tiene ningún rol asociado (datos inconsistentes).`,
+        `El usuario no tiene ningún rol asociado (datos inconsistentes).`,
     );
 }
 function toUser(record: IUserRecord): IUser {

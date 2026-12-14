@@ -41,7 +41,7 @@ export class CreateExerciseInteractor implements CreateExerciseInputBoundary {
 
     const missingGroups = await this.groupChecker.findMissing(exercise.muscleGroupIds);
     if (missingGroups.length > 0) {
-      output.presentFailure(new MuscleGroupNotFoundError(missingGroups));
+      output.presentFailure(new MuscleGroupNotFoundError());
       return;
     }
 

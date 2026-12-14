@@ -109,11 +109,6 @@ describe('TrainerPage', () => {
       { target: { value: 'Añadir movilidad de cadera.' } },
     )
     fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Rechazar',
-      }),
-    )
 
     await screen.findByText(/fue rechazada y devuelta al entrenador/)
 

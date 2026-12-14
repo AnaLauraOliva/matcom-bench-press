@@ -38,7 +38,7 @@ export class DeleteEnrollmentRequestInteractor
         );
         if (!deleted) {
             output.presentFailure(
-                new EnrollmentRequestNotFoundError(request.requestId),
+                new EnrollmentRequestNotFoundError(),
             );
             return;
         }

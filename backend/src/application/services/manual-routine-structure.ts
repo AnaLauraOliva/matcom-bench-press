@@ -66,7 +66,7 @@ function toBlockExercise(
     const bankExercise = exercisesById.get(exercise.exerciseId);
     if (bankExercise === undefined) {
         throw new Error(
-            `El ejercicio ${exercise.exerciseId} no pertenece a la rutina.`,
+            "El ejercicio no pertenece a la rutina.",
         );
     }
     return {

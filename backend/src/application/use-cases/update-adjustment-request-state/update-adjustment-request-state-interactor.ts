@@ -56,7 +56,7 @@ export class UpdateAdjustmentRequestStateInteractor
     ): Promise<void> {
         const found = await this.requests.findByIdWithAccess(actor, requestId);
         if (!found) {
-            output.presentFailure(new AdjustmentRequestNotFoundError(requestId));
+            output.presentFailure(new AdjustmentRequestNotFoundError());
             return;
         }
 
@@ -90,7 +90,7 @@ export class UpdateAdjustmentRequestStateInteractor
             }
             if (newRoutineId === found.request.routineId) {
                 output.presentFailure(
-                    new SameRoutineAdjustmentError(found.request.routineId),
+                    new SameRoutineAdjustmentError(),
                 );
                 return;
             }
@@ -108,12 +108,12 @@ export class UpdateAdjustmentRequestStateInteractor
                     routineAccess.routine.validation.status,
                 )
             ) {
-                output.presentFailure(new RoutineNotApprovedError(newRoutineId));
+                output.presentFailure(new RoutineNotApprovedError());
                 return;
             }
             if (!found.clientIsActive) {
                 output.presentFailure(
-                    new ClientNotActiveError(found.request.clientId),
+                    new ClientNotActiveError(),
                 );
                 return;
             }
@@ -206,7 +206,7 @@ export class UpdateAdjustmentRequestStateInteractor
         output: IUpdateAdjustmentRequestStateOutputBoundary,
     ): Promise<void> {
         if (outcome.outcome === "not-found") {
-            output.presentFailure(new AdjustmentRequestNotFoundError(requestId));
+            output.presentFailure(new AdjustmentRequestNotFoundError());
             return;
         }
         if (outcome.outcome === "invalid-state") {

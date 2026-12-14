@@ -38,9 +38,7 @@ export class DeleteRoutineAssignmentRequestInteractor
         );
         if (!deleted) {
             output.presentFailure(
-                new RoutineAssignmentRequestNotFoundError(
-                    request.requestId,
-                ),
+                new RoutineAssignmentRequestNotFoundError(),
             );
             return;
         }

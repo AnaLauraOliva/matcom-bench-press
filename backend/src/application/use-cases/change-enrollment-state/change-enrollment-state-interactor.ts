@@ -59,16 +59,16 @@ export class ChangeEnrollmentStateInteractor implements IChangeEnrollmentStateIn
     ): Promise<void> {
         const { clientId, programId, state } = request;
         if (!(await this.clients.exists(clientId))) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
         const current = await this.clients.findEnrollment(clientId, programId);
         if (!current) {
-            output.presentFailure(new EnrollmentNotFoundError(clientId, programId));
+            output.presentFailure(new EnrollmentNotFoundError());
             return;
         }
         if (state === "Activo" && !current.programActive) {
-            output.presentFailure(new InactiveProgramError(programId));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
         const updated = await this.clients.updateEnrollmentState(
@@ -92,22 +92,22 @@ export class ChangeEnrollmentStateInteractor implements IChangeEnrollmentStateIn
             return;
         }
         if (!(await this.clients.exists(clientId))) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
         const current = await this.clients.findEnrollment(clientId, programId);
         if (!current) {
-            output.presentFailure(new EnrollmentNotFoundError(clientId, programId));
+            output.presentFailure(new EnrollmentNotFoundError());
             return;
         }
         // Evita que se active la asignación de un programa inactivo
         if (state === "Activo" && !current.programActive) {
-            output.presentFailure(new InactiveProgramError(programId));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
         if (await this.enrollmentRequests.exists(clientId, programId)) {
             output.presentFailure(
-                new EnrollmentRequestAlreadyExistsError(clientId, programId),
+                new EnrollmentRequestAlreadyExistsError(),
             );
             return;
         }
@@ -121,7 +121,7 @@ export class ChangeEnrollmentStateInteractor implements IChangeEnrollmentStateIn
         );
         if (created === null) {
             output.presentFailure(
-                new EnrollmentRequestAlreadyExistsError(clientId, programId),
+                new EnrollmentRequestAlreadyExistsError(),
             );
             return;
         }

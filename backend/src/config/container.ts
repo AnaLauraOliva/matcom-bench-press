@@ -44,6 +44,7 @@ import { createExerciseAbandonmentReportControllers } from "./exercise-abandonme
 import { env } from "./env.js";
 import { createExerciseControllers } from "./exercise-module.js";
 import { createLocationControllers } from "./location-module.js";
+import { wrapReportControllersWithPdfExport } from "./pdf-export-module.js";
 import { createProgramControllers } from "./program-module.js";
 import { createRoutineControllers } from "./routine-module.js";
 import { createSessionControllers } from "./session-module.js";
@@ -145,7 +146,7 @@ export async function createContainer() {
         prisma,
         mongoConnection,
         routineConsistency,
-        controllers: {
+        controllers: wrapReportControllersWithPdfExport({
             ...createAuthControllers({
                 userGateway,
                 locationGateway,
@@ -215,6 +216,6 @@ export async function createContainer() {
                 sessions,
             }),
             ...createRoutinePerformanceControllers({ prisma, sessions }),
-        },
+        }),
     };
 }

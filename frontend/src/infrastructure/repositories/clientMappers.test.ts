@@ -7,8 +7,8 @@ import { createClientRepository } from './clientRepositoryFactory'
 import {
   buildProgressReportFromSessions,
   mapAdjustmentRequest,
-  mapBackendProgressReport,
   mapClientProfile,
+  mapClientProgressReport,
   mapClientRoutine,
   mapTrainerOption,
   mapTrainingSession,
@@ -122,6 +122,47 @@ describe('clientMappers', () => {
     expect(withoutDetail.blocks).toEqual([])
   })
 
+  it('deriva isActive y assignmentState directamente de la respuesta del backend', () => {
+    const inactive = mapClientRoutine(
+      {
+        id: 4,
+        name: 'Fuerza avanzada — bloque A',
+        date: '2026-09-01T00:00:00.000Z',
+        idCreator: 12,
+        creatorName: 'Marta Sánchez',
+        creatorSpecialty: 'Rehabilitación y movilidad',
+        programNames: ['Fuerza avanzada'],
+        assignedClientsCount: 3,
+        assignmentState: 'Inactivo',
+        active: false,
+        validation: { status: 'Aprobada' },
+      },
+      null,
+    )
+
+    expect(inactive.isActive).toBe(false)
+    expect(inactive.assignmentState).toBe('Inactivo')
+    expect(inactive.creatorSpecialty).toBe('Rehabilitación y movilidad')
+
+    const active = mapClientRoutine(
+      {
+        id: 9,
+        name: 'Fuerza avanzada — ajuste rodilla',
+        date: '2026-10-17T00:00:00.000Z',
+        idCreator: 12,
+        creatorName: 'Marta Sánchez',
+        programNames: ['Fuerza avanzada'],
+        assignedClientsCount: 1,
+        assignmentState: 'Activo',
+        validation: { status: 'Aprobada' },
+      },
+      null,
+    )
+
+    expect(active.isActive).toBe(true)
+    expect(active.assignmentState).toBe('Activo')
+  })
+
   it('mapea entrenadores elegibles y solicitudes de ajuste', () => {
     expect(
       mapTrainerOption({
@@ -157,93 +198,211 @@ describe('clientMappers', () => {
     expect(mappedRequest.result).toBe('1->4')
   })
 
-  it('mapea sesiones y reportes reales del backend', () => {
-    const session = mapTrainingSession({
-      id: 15,
-      clientId: 9,
-      clientName: 'Light Yagami',
+  it('mapea sesiones reales de /api/sessions resolviendo intensidad cuando existe', () => {
+    const mapped = mapTrainingSession(
+      {
+        id: 3,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        routineId: 1,
+        routineName: 'Fuerza cuerpo completo',
+        programs: [
+          { id: 1, name: 'Hipertrofia inicial' },
+          { id: 2, name: 'Resistencia general' },
+        ],
+        date: '2026-10-19T00:00:00.000Z',
+        durationMinutes: 80,
+        observations: 'Sesión completa',
+        exercises: [
+          {
+            exerciseId: 1,
+            exerciseName: 'Press de banca',
+            completed: true,
+            notes: 'Bien',
+          },
+          {
+            exerciseId: 4,
+            exerciseName: 'Curl de bíceps',
+            completed: false,
+            notes: null,
+          },
+        ],
+        executedExercisesCount: 2,
+        completedExercisesCount: 1,
+        totalRoutineExercises: 5,
+        completionRate: 20,
+      },
+      new Map([[1, 'Alto']]),
+    )
+
+    expect(mapped).toEqual({
+      id: 3,
       routineId: 1,
       routineName: 'Fuerza cuerpo completo',
-      programs: [{ id: 1, name: 'Hipertrofia inicial' }],
-      date: '2026-12-14T00:00:00.000Z',
-      durationMinutes: 75,
-      observations: 'Buena técnica',
-      exercises: [
+      programName: 'Hipertrofia inicial, Resistencia general',
+      executedAt: '2026-10-19',
+      durationMinutes: 80,
+      completionRate: 20,
+      overallNotes: 'Sesión completa',
+      exerciseResults: [
         {
           exerciseId: 1,
           exerciseName: 'Press de banca',
+          intensity: 'Alto',
           completed: true,
-          notes: null,
+          notes: 'Bien',
+        },
+        {
+          exerciseId: 4,
+          exerciseName: 'Curl de bíceps',
+          intensity: 'Medio',
+          completed: false,
+          notes: undefined,
         },
       ],
-      executedExercisesCount: 1,
-      completedExercisesCount: 1,
-      totalRoutineExercises: 2,
-      completionRate: 50,
     })
+  })
 
-    expect(session.executedAt).toBe('2026-12-14')
-    expect(session.programName).toBe('Hipertrofia inicial')
-    expect(session.completionRate).toBe(50)
-
-    const report = mapBackendProgressReport(
+  it('combina /api/report/progress, /api/report/routine-performance y /api/sessions', () => {
+    const report = mapClientProgressReport(
       {
+        client: { id: 9, name: 'Light Yagami' },
         summary: {
-          sessions: 3,
-          totalMinutes: 195,
-          averageCompletionRate: 83.33,
+          sessions: 2,
+          totalMinutes: 150,
+          averageDurationMinutes: 75,
+          averageCompletionRate: 79.6,
+          completedExercises: 8,
+          executedExercises: 9,
+          totalRoutineExercises: 10,
+          firstSessionDate: '2026-10-15T00:00:00.000Z',
+          lastSessionDate: '2026-10-19T00:00:00.000Z',
         },
+        byProgram: [
+          {
+            programId: 1,
+            programName: 'Hipertrofia inicial',
+            sessions: 2,
+            totalMinutes: 150,
+            averageDurationMinutes: 75,
+            averageCompletionRate: 79.6,
+            completedExercises: 8,
+            executedExercises: 9,
+            totalRoutineExercises: 10,
+            firstSessionDate: '2026-10-15T00:00:00.000Z',
+            lastSessionDate: '2026-10-19T00:00:00.000Z',
+          },
+        ],
         recentSessions: [
           {
-            id: 15,
+            id: 3,
+            clientId: 9,
+            clientName: 'Light Yagami',
             routineId: 1,
             routineName: 'Fuerza cuerpo completo',
-            date: '2026-12-14T00:00:00.000Z',
-            durationMinutes: 75,
-            completedExercises: 4,
+            date: '2026-10-19T00:00:00.000Z',
+            durationMinutes: 80,
+            completionRate: 100,
+            executedExercises: 5,
+            completedExercises: 5,
             totalRoutineExercises: 5,
-            completionRate: 80,
           },
         ],
       },
       {
         summary: {
+          totalRoutines: 1,
+          totalSessions: 2,
+          totalClients: 1,
+          averageCompletionRate: 80,
           byIntensity: [
             {
               intensity: 'BAJA',
-              plannedExecutions: 3,
-              completedExecutions: 3,
+              level: 1,
+              plannedExecutions: 2,
+              completedExecutions: 2,
               completionRate: 100,
             },
             {
               intensity: 'MEDIA',
+              level: 2,
               plannedExecutions: 0,
               completedExecutions: 0,
               completionRate: null,
             },
             {
               intensity: 'ALTA',
-              plannedExecutions: 6,
-              completedExecutions: 4,
-              completionRate: 66.67,
+              level: 3,
+              plannedExecutions: 4,
+              completedExecutions: 3,
+              completionRate: 75,
             },
           ],
         },
       },
-      new Map([[1, 'Hipertrofia inicial']]),
+      [
+        {
+          id: 3,
+          clientId: 9,
+          clientName: 'Light Yagami',
+          routineId: 1,
+          routineName: 'Fuerza cuerpo completo',
+          programs: [
+            { id: 1, name: 'Hipertrofia inicial' },
+            { id: 99, name: 'Programa no inscrito' },
+          ],
+          date: '2026-10-19T00:00:00.000Z',
+          durationMinutes: 80,
+          observations: null,
+          exercises: [],
+          executedExercisesCount: 5,
+          completedExercisesCount: 5,
+          totalRoutineExercises: 5,
+          completionRate: 100,
+        },
+      ],
     )
 
-    expect(report.totalSessions).toBe(3)
-    expect(report.averageCompletionRate).toBe(83)
-    expect(report.byIntensity).toEqual([
-      { intensity: 'Bajo', totalExercises: 3, completedExercises: 3, completionRate: 100 },
-      { intensity: 'Medio', totalExercises: 0, completedExercises: 0, completionRate: 0 },
-      { intensity: 'Alto', totalExercises: 6, completedExercises: 4, completionRate: 67 },
-    ])
-    expect(report.history[0]?.programName).toBe('Hipertrofia inicial')
+    expect(report).toEqual({
+      totalSessions: 2,
+      averageCompletionRate: 80,
+      totalMinutes: 150,
+      byIntensity: [
+        {
+          intensity: 'Bajo',
+          totalExercises: 2,
+          completedExercises: 2,
+          completionRate: 100,
+        },
+        {
+          intensity: 'Medio',
+          totalExercises: 0,
+          completedExercises: 0,
+          completionRate: 0,
+        },
+        {
+          intensity: 'Alto',
+          totalExercises: 4,
+          completedExercises: 3,
+          completionRate: 75,
+        },
+      ],
+      history: [
+        {
+          sessionId: 3,
+          executedAt: '2026-10-19',
+          routineName: 'Fuerza cuerpo completo',
+          programName: 'Hipertrofia inicial',
+          durationMinutes: 80,
+          completedCount: 5,
+          totalCount: 5,
+          completionRate: 100,
+        },
+      ],
+    })
   })
 
-  it('construye métricas en memoria y filtra por programa y por rutina', () => {
+  it('construye métricas por intensidad y filtra por programa y por rutina', () => {
     const sessions: WorkoutSession[] = [
       {
         id: 1,
@@ -276,6 +435,11 @@ describe('clientMappers', () => {
     expect(general.totalSessions).toBe(2)
     expect(general.totalMinutes).toBe(100)
     expect(general.averageCompletionRate).toBe(75)
+    expect(general.byIntensity).toEqual([
+      { intensity: 'Bajo', totalExercises: 1, completedExercises: 1, completionRate: 100 },
+      { intensity: 'Medio', totalExercises: 0, completedExercises: 0, completionRate: 0 },
+      { intensity: 'Alto', totalExercises: 2, completedExercises: 1, completionRate: 50 },
+    ])
 
     const byProgram = buildProgressReportFromSessions(sessions, 'Resistencia general')
     expect(byProgram.totalSessions).toBe(1)
