@@ -1,6 +1,7 @@
 import type { ClientRepository } from '../../application/ports/ClientRepository'
 import type {
   ClientProfile,
+  GymProgram,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
@@ -18,6 +19,39 @@ import { buildProgressReportFromSessions } from './clientMappers'
 const MOCK_LOCATIONS: Location[] = [
   { idLocation: 1, name: 'Sede Centro' },
   { idLocation: 2, name: 'Sede Este' },
+]
+
+const MOCK_GYM_PROGRAMS: GymProgram[] = [
+  {
+    programId: 1,
+    name: 'Hipertrofia inicial',
+    objective: 'Aumentar fuerza y masa muscular con progresión gradual',
+    description:
+      'Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y progresión controlada.',
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 1,
+  },
+  {
+    programId: 2,
+    name: 'Resistencia general',
+    objective: 'Mejorar capacidad cardiovascular y resistencia muscular',
+    description:
+      'Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 2,
+  },
+  {
+    programId: 3,
+    name: 'Movilidad y Bienestar',
+    objective: 'Mejorar movilidad articular y flexibilidad',
+    description:
+      'Programa basado en estiramientos y movilidad articular para prevenir lesiones y mejorar la postura.',
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 1,
+  },
 ]
 
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
@@ -332,6 +366,10 @@ export class MockClientRepository implements ClientRepository {
     }
   }
 
+  async getGymPrograms(): Promise<GymProgram[]> {
+    return MOCK_GYM_PROGRAMS.map((program) => ({ ...program }))
+  }
+
   async updateProfile(
     _idUser: number,
     input: UpdateClientProfileInput,
@@ -343,8 +381,10 @@ export class MockClientRepository implements ClientRepository {
     this.profile = {
       ...this.profile,
       name: input.name,
+      email: input.email,
       phone: input.phone,
       age: input.age,
+      gender: input.gender,
       location,
     }
 

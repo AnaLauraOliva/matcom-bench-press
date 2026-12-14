@@ -1,5 +1,6 @@
 import type {
   ClientProfile,
+  GymProgram,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
@@ -18,6 +19,9 @@ import type {
 export interface ClientQueryRepository {
   /** Obtiene el perfil del cliente y sus programas inscritos. */
   getProfileById(idUser: number): Promise<ClientProfile>
+
+  /** Obtiene el catálogo general de programas de entrenamiento del gimnasio. */
+  getGymPrograms(): Promise<GymProgram[]>
 
   /** Obtiene las rutinas asignadas al cliente con su estructura de bloques. */
   getRoutines(): Promise<ClientRoutine[]>

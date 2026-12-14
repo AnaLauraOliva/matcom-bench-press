@@ -37,11 +37,13 @@ const PROFILE: ClientProfile = {
 }
 
 describe('ClientProfileSection', () => {
-  it('muestra los datos y programas inscritos y permite editar el perfil', async () => {
+  it('permite editar nombre, correo, edad, género, sede y contraseña opcional', async () => {
     const onUpdateProfile = vi.fn().mockResolvedValue({
       ...PROFILE,
       name: 'Light Actualizado',
+      email: 'nuevo@gym.test',
       age: 24,
+      gender: 'OTRO',
       location: LOCATIONS[1],
     })
     const onClearFeedback = vi.fn()
@@ -70,20 +72,34 @@ describe('ClientProfileSection', () => {
     fireEvent.change(screen.getByLabelText(/Nombre completo/i), {
       target: { value: 'Light Actualizado' },
     })
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), {
+      target: { value: 'nuevo@gym.test' },
+    })
     fireEvent.change(screen.getByRole('spinbutton'), {
       target: { value: '24' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Sede Centro' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Género' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Otro' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sede del gimnasio' }))
     fireEvent.click(screen.getByRole('option', { name: 'Sede Este' }))
+
+    fireEvent.change(screen.getByLabelText(/Nueva contraseña/i), {
+      target: { value: 'ClaveSegura2026!' },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }))
 
     await waitFor(() => {
       expect(onUpdateProfile).toHaveBeenCalledWith({
         name: 'Light Actualizado',
+        email: 'nuevo@gym.test',
         phone: '55501019',
         age: 24,
+        gender: 'OTRO',
         idLocation: 2,
+        password: 'ClaveSegura2026!',
       })
     })
   })

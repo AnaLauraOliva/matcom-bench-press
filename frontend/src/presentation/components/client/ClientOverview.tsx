@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Dumbbell,
+  Layers,
   Sparkles,
   User,
 } from 'lucide-react'
@@ -248,6 +249,11 @@ function ClientOverview({
               onClick={() => onNavigate('routines')}
             />
             <QuickAction
+              icon={Layers}
+              label="Explorar programas del gimnasio"
+              onClick={() => onNavigate('programs')}
+            />
+            <QuickAction
               icon={BicepsFlexed}
               label="Consultar banco de ejercicios"
               onClick={() => onNavigate('exercises')}
@@ -259,7 +265,7 @@ function ClientOverview({
             />
             <QuickAction
               icon={User}
-              label="Consultar perfil y programas"
+              label="Editar mi perfil"
               onClick={() => onNavigate('profile')}
             />
           </div>
@@ -363,10 +369,10 @@ function ClientOverview({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('profile')}
+              onClick={() => onNavigate('programs')}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#008d82] hover:text-[#005c55]"
             >
-              Detalle <ArrowRight size={14} />
+              Explorar todos <ArrowRight size={14} />
             </button>
           </div>
 
