@@ -1,12 +1,14 @@
 import type { RoutineAssignmentRepository } from '../../application/ports/RoutineAssignmentRepository'
+import { HttpRoutineAssignmentRepository } from './HttpRoutineAssignmentRepository'
 import { MockRoutineAssignmentRepository } from './MockRoutineAssignmentRepository'
 
 /**
- * Selecciona el adaptador de asignación de rutinas.
+ * Selecciona el adaptador de asignación de rutinas según `VITE_USE_MOCK`.
  *
- * shortcut: el backend aún no expone la consulta de clientes en espera ni la
- * asignación; cuando lo haga, sustituir el mock por un adaptador HTTP aquí.
+ * Solo el valor exacto `true` activa el mock; cualquier otro usa el backend.
  */
 export function createRoutineAssignmentRepository(): RoutineAssignmentRepository {
-  return new MockRoutineAssignmentRepository()
+  return import.meta.env.VITE_USE_MOCK === 'true'
+    ? new MockRoutineAssignmentRepository()
+    : new HttpRoutineAssignmentRepository()
 }

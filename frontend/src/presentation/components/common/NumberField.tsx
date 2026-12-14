@@ -6,27 +6,37 @@ type NumberFieldProps = {
   onChange: (value: string) => void
   /** Atributo `name` del input nativo; por defecto `number`. */
   name?: string
+  /** Valor mínimo permitido; por defecto 1. */
+  min?: number
+  /** Valor máximo permitido; por defecto 120. */
+  max?: number
 }
 
 /**
  * Campo numérico con botones de incremento y decremento.
  *
- * Mantiene el rango 1–120 tanto en los botones como en el input nativo. Se usa
- * para la edad en el registro, aunque el límite es genérico.
+ * Mantiene el rango indicado tanto en los botones como en el input nativo. Por
+ * defecto usa 1–120 (edad en el registro); otros formularios pueden ampliarlo.
  */
-function NumberField({ value, onChange, name = 'number' }: NumberFieldProps) {
+function NumberField({
+  value,
+  onChange,
+  name = 'number',
+  min = 1,
+  max = 120,
+}: NumberFieldProps) {
   // Un campo vacío se trata como 0 para no romper la aritmética.
   const parsed = Number(value)
 
   // Incrementa el valor sin superar el máximo permitido.
   function increaseValue() {
-    onChange(String(Math.min(120, (parsed || 0) + 1)))
+    onChange(String(Math.min(max, (parsed || 0) + 1)))
   }
 
-  // Disminuye el valor sin bajar de 1; si el campo está vacío, el primer
-  // decremento fija directamente el mínimo.
+  // Disminuye el valor sin bajar del mínimo; si el campo está vacío, el primer
+  // decremento fija el valor inmediatamente superior al mínimo.
   function decreaseValue() {
-    onChange(String(Math.max(1, (parsed || 2) - 1)))
+    onChange(String(Math.max(min, (parsed || min + 1) - 1)))
   }
 
   return (
@@ -35,8 +45,8 @@ function NumberField({ value, onChange, name = 'number' }: NumberFieldProps) {
         className="number-input"
         type="number"
         name={name}
-        min={1}
-        max={120}
+        min={min}
+        max={max}
         step={1}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -48,7 +58,7 @@ function NumberField({ value, onChange, name = 'number' }: NumberFieldProps) {
           type="button"
           aria-label="Incrementar valor"
           title="Incrementar valor"
-          disabled={parsed >= 120}
+          disabled={parsed >= max}
           onClick={increaseValue}
         >
           <svg
@@ -72,7 +82,7 @@ function NumberField({ value, onChange, name = 'number' }: NumberFieldProps) {
           type="button"
           aria-label="Decrementar valor"
           title="Decrementar valor"
-          disabled={value !== '' && parsed <= 1}
+          disabled={value !== '' && parsed <= min}
           onClick={decreaseValue}
         >
           <svg

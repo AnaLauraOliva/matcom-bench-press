@@ -2,37 +2,39 @@
 import { useEffect, useState } from 'react'
 import { Menu } from 'lucide-react'
 
-import { GetTrainerDashboard } from '../../application/use-cases/trainer/GetTrainerDashboard'
-import { GetTrainerClientSummary } from '../../application/use-cases/trainer/GetTrainerClientSummary'
+import { GetOpenAdjustmentRequests } from '../../application/use-cases/adjustments/GetOpenAdjustmentRequests'
 import { AssignRoutine } from '../../application/use-cases/clients/AssignRoutine'
 import { GetClientEnrollments } from '../../application/use-cases/clients/GetClientEnrollments'
-import { GetPendingClientAssignments } from '../../application/use-cases/clients/GetPendingClientAssignments'
+import { GetRoutineAssignmentRequests } from '../../application/use-cases/clients/GetRoutineAssignmentRequests'
+import { RejectRoutineAssignmentRequest } from '../../application/use-cases/clients/RejectRoutineAssignmentRequest'
 import { CreateExercise } from '../../application/use-cases/exercises/CreateExercise'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
 import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRoutine'
-import { MockTrainerDashboardRepository } from '../../infrastructure/repositories/MockTrainerDashboardRepository'
+import { createAdjustmentRequestRepository } from '../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
 import { createProgramRepository } from '../../infrastructure/repositories/programRepositoryFactory'
 import { createRoutineAssignmentRepository } from '../../infrastructure/repositories/routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../../infrastructure/repositories/routineValidationRepositoryFactory'
-import { createTrainerClientSummaryRepository } from '../../infrastructure/repositories/trainerClientSummaryRepositoryFactory'
 import type { AssignRoutineInput } from '../../application/ports/RoutineAssignmentRepository'
-import type {
-  ClientProgramEnrollment,
-  PendingClientAssignment,
+import {
+  pendingClientAssignments,
+  type ClientProgramEnrollment,
+  type RoutineAssignmentRequest,
 } from '../../domain/entities/ClientAssignment'
-import type { TrainerDashboard } from '../../domain/entities/TrainerDashboard'
+import { summarizeClientActivity } from '../../domain/entities/TrainerDashboard'
+import type { RoutineAdjustmentRequest } from '../../domain/entities/RoutineAdjustmentRequest'
 import { attendsProgram, type TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import {
   pendingRoutinesToValidate,
+  rejectedRoutinesToCorrect,
   type RoutineSummary,
   type RoutineValidationInput,
 } from '../../domain/entities/Routine'
-import type { CreateExerciseInput, MuscleGroup } from '../../domain/entities/Exercise'
+import type { CreateExerciseInput, Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
 
 import PageLayout from '../components/layout/PageLayout'
@@ -44,14 +46,10 @@ import ExercisesSection from '../components/trainer/ExercisesSection'
 import GenerateSection from '../components/trainer/GenerateSection'
 import RoutinesSection from '../components/trainer/RoutinesSection'
 import ClientsSection from '../components/trainer/ClientsSection'
+import CorrectionsSection from '../components/trainer/CorrectionsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
 
-import WorkInProgressNotice from '../components/development/WorkInProgressNotice'
-
-const dashboardRepository = new MockTrainerDashboardRepository()
-const getTrainerDashboard = new GetTrainerDashboard(dashboardRepository)
-const getTrainerClientSummary = new GetTrainerClientSummary(createTrainerClientSummaryRepository())
 const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
 const getMuscleGroups = new GetMuscleGroups(exerciseRepository)
@@ -62,9 +60,18 @@ const routineRepository = createRoutineRepository()
 const getRoutines = new GetRoutines(routineRepository)
 const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 const routineAssignmentRepository = createRoutineAssignmentRepository()
-const getPendingClientAssignments = new GetPendingClientAssignments(routineAssignmentRepository)
 const getClientEnrollments = new GetClientEnrollments(routineAssignmentRepository)
+const getRoutineAssignmentRequests = new GetRoutineAssignmentRequests(
+  routineAssignmentRepository,
+)
+const rejectRoutineAssignmentRequest = new RejectRoutineAssignmentRequest(
+  routineAssignmentRepository,
+)
 const assignRoutine = new AssignRoutine(routineAssignmentRepository)
+const adjustmentRequestRepository = createAdjustmentRequestRepository()
+const getOpenAdjustmentRequests = new GetOpenAdjustmentRequests(
+  adjustmentRequestRepository,
+)
 
 /**
  * Muestra el panel de trabajo común a entrenadores y jefes de sala.
@@ -75,7 +82,7 @@ function TrainerPage() {
   const isHeadTrainer = session?.user.role === 'HEAD_TRAINER'
 
   const [section, setSection] = useState<TrainerSection>('overview')
-  const [dashboard, setDashboard] = useState<TrainerDashboard | null>(null)
+  const [exercises, setExercises] = useState<Exercise[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
   const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
@@ -83,10 +90,18 @@ function TrainerPage() {
   const [routineSearchTerm, setRoutineSearchTerm] = useState('')
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [pendingAssignments, setPendingAssignments] = useState<PendingClientAssignment[]>([])
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
+  const [routineRequests, setRoutineRequests] = useState<RoutineAssignmentRequest[]>([])
+  const [adjustmentRequests, setAdjustmentRequests] = useState<RoutineAdjustmentRequest[]>([])
+  const [adjustmentRequestMap, setAdjustmentRequestMap] = useState<Record<number, number>>({})
 
   const pendingRoutines = pendingRoutinesToValidate(routines, programs)
+
+  const pendingAssignments = pendingClientAssignments(enrollments)
+
+  const pendingCorrections =
+    adjustmentRequests.length +
+    rejectedRoutinesToCorrect(routines, session?.user.idUser ?? 0).length
 
   const generablePrograms = programs.filter((program) => program.canGenerate)
 
@@ -97,34 +112,35 @@ function TrainerPage() {
       routine.idCreator === session?.user.idUser && routine.validationStatus === 'Aprobada',
   ).length
 
+  // Se deriva de las inscripciones y solicitudes ya cargadas: asignar o rechazar
+  // desde cualquier sección actualiza el resumen sin otra petición.
+  const clientSummary = summarizeClientActivity(
+    enrollments,
+    routineRequests.map((request) => request.clientId),
+    session?.user.idUser ?? 0,
+  )
+
   useEffect(() => {
     let isMounted = true
 
     Promise.all([
-      getTrainerDashboard.execute(),
       getExercises.execute(),
       getMuscleGroups.execute(),
       getPrograms.execute(session?.user.idUser),
       getRoutines.execute(),
-      getPendingClientAssignments.execute(),
       getClientEnrollments.execute(),
+      getRoutineAssignmentRequests.execute(),
+      getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
     ])
-      .then(async ([data, exercises, groups, programList, routineList, assignmentList, enrollmentList]) => {
-        const clientSummary = await getTrainerClientSummary.execute(
-          session?.user.idUser ?? 0,
-          programList.filter(attendsProgram),
-        )
+      .then(([exerciseList, groups, programList, routineList, enrollmentList, requestList, adjustmentRequestList]) => {
         if (!isMounted) return
-        setDashboard({
-          ...data,
-          exercises,
-          summary: clientSummary,
-        })
+        setExercises(exerciseList)
         setMuscleGroups(groups)
         setPrograms(programList)
         setRoutines(routineList)
-        setPendingAssignments(assignmentList)
         setEnrollments(enrollmentList)
+        setRoutineRequests(requestList)
+        setAdjustmentRequests(adjustmentRequestList)
         setExerciseLoading(false)
       })
       .catch(() => {
@@ -160,9 +176,13 @@ function TrainerPage() {
       title: 'Rutinas',
       description: 'Consulta las rutinas creadas para tus programas de entrenamiento.',
     },
+    corrections: {
+      title: 'Correcciones',
+      description: 'Atiende las rutinas rechazadas por un jefe de sala y las solicitudes de ajuste de tus clientes.',
+    },
     clients: {
       title: 'Clientes',
-      description: 'Consulta los clientes inscritos en tus programas y asigna rutinas aprobadas a quienes las esperan.',
+      description: 'Consulta los clientes inscritos en tus programas, asigna rutinas aprobadas y atiende las solicitudes de rutina.',
     },
     reports: {
       title: 'Reportes de progreso',
@@ -193,32 +213,88 @@ function TrainerPage() {
           ? {
               ...routine,
               validationStatus: input.decision === 'approve' ? 'Aprobada' : 'Rechazada',
+              validationObservations:
+                input.decision === 'reject' ? input.observations : null,
             }
           : routine,
       ),
     )
+
+    // Si se aprueba una rutina que nació de una solicitud de ajuste, se aplica
+    // la solicitud: pasa a Aplicado, registra Es_Modificacion y reemplaza la
+    // asignación vieja por la nueva rutina.
+    if (input.decision === 'approve') {
+      const adjustmentRequestId = adjustmentRequestMap[input.routineId]
+      if (adjustmentRequestId !== undefined) {
+        await adjustmentRequestRepository.applyAdjustment(
+          adjustmentRequestId,
+          input.routineId,
+        )
+        setAdjustmentRequestMap((current) => {
+          const rest = { ...current }
+          delete rest[input.routineId]
+          return rest
+        })
+      }
+    }
+
+    await refreshAdjustmentRequests()
   }
 
   /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
    *  sin recargar la página en Programas, Rutinas y Validación. */
   const refreshAfterGenerate = async () => {
-    const [programList, routineList] = await Promise.all([
+    const [programList, routineList, adjustmentRequestList] = await Promise.all([
       getPrograms.execute(session?.user.idUser),
       getRoutines.execute(),
+      getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
     ])
     setPrograms(programList)
     setRoutines(routineList)
+    setAdjustmentRequests(adjustmentRequestList)
   }
 
-  /** Asigna la rutina, retira la pareja de la espera y actualiza su inscripción. */
+  /** Vuelve a cargar solo las solicitudes de ajuste, para que una solicitud
+   *  aplicada al aprobar la rutina ajustada deje de aparecer en Correcciones. */
+  const refreshAdjustmentRequests = async () => {
+    const adjustmentRequestList = await getOpenAdjustmentRequests.execute(
+      session?.user.idUser ?? 0,
+    )
+    setAdjustmentRequests(adjustmentRequestList)
+  }
+
+  const handleCorrectionSaved = async () => {
+    await refreshAfterGenerate()
+  }
+
+  /** Registra el vínculo entre una rutina ajustada recién creada y la
+   *  solicitud de ajuste que la originó, para poder aplicar la solicitud
+   *  cuando la rutina se apruebe. */
+  const registerAdjustmentMapping = (
+    routineId: number,
+    adjustmentRequestId: number,
+  ) => {
+    setAdjustmentRequestMap((current) => ({
+      ...current,
+      [routineId]: adjustmentRequestId,
+    }))
+  }
+
+  /** Asigna la rutina, retira la solicitud y actualiza su inscripción. */
   const assignRoutineToClient = async (input: AssignRoutineInput) => {
     await assignRoutine.execute(input)
-    setPendingAssignments((current) =>
+    const routine = routines.find((item) => item.id === input.routineId)
+    // La asignación recién creada queda activa y a nombre del creador de la rutina.
+    const assignedRoutine = {
+      id: input.routineId,
+      idCreator: routine?.idCreator ?? session?.user.idUser ?? 0,
+      assignmentState: 'Activo',
+    }
+
+    setRoutineRequests((current) =>
       current.filter(
-        (assignment) =>
-          !(
-            assignment.clientId === input.clientId && assignment.programId === input.programId
-          ),
+        (request) =>
+          !(request.clientId === input.clientId && request.routineId === input.routineId),
       ),
     )
     setEnrollments((current) =>
@@ -226,23 +302,29 @@ function TrainerPage() {
         enrollment.clientId === input.clientId && enrollment.programId === input.programId
           ? {
               ...enrollment,
-              awaitingNewRoutine: false,
-              routineIds: enrollment.routineIds.includes(input.routineId)
-                ? enrollment.routineIds
-                : [...enrollment.routineIds, input.routineId],
+              routines: enrollment.routines.some(
+                (item) => item.id === input.routineId,
+              )
+                ? enrollment.routines
+                : [...enrollment.routines, assignedRoutine],
             }
           : enrollment,
       ),
     )
   }
 
+  /** Rechaza una solicitud y la retira del listado. */
+  const rejectRoutineRequest = async (requestId: number) => {
+    await rejectRoutineAssignmentRequest.execute(requestId)
+    setRoutineRequests((current) =>
+      current.filter((request) => request.id !== requestId),
+    )
+  }
+
   /** Registra el ejercicio mediante el adaptador seleccionado (mock o HTTP). */
   const addExercise = async (input: CreateExerciseInput) => {
     const exercise = await createExercise.execute(input)
-    setDashboard((current) => {
-      if (!current) return current
-      return { ...current, exercises: [...current.exercises, exercise] }
-    })
+    setExercises((current) => (current ? [...current, exercise] : current))
   }
 
   return (
@@ -288,14 +370,13 @@ function TrainerPage() {
           onCloseMenu={() => setMobileMenuOpen(false)}
           isHeadTrainer={isHeadTrainer}
           pendingReviews={pendingRoutines.length}
+          pendingCorrections={pendingCorrections}
           session={session}
           logout={logout}
         />
 
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-360 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-
-            {(section == "reports" || section == "clients") && <WorkInProgressNotice />}
 
             <p className="mb-2 text-xs font-bold uppercase tracking-[1.6px] text-[#00a699]">
               {section === 'review' ? 'Control de calidad' : 'Tu espacio de trabajo'}
@@ -315,7 +396,7 @@ function TrainerPage() {
               </div>
             )}
 
-            {!dashboard ? (
+            {!exercises ? (
               <div role={loadError ? 'alert' : undefined} className="rounded-2xl border border-[#e3ecea] bg-white p-8 text-sm text-[#718783]">
                 {loadError ? 'No se pudo cargar el panel. Revisa la conexión con el servidor e inténtalo de nuevo.' : 'Cargando información del panel…'}
               </div>
@@ -323,7 +404,7 @@ function TrainerPage() {
               <>
                 {section === 'overview' && (
                   <OverviewSection
-                    dashboard={dashboard}
+                    summary={clientSummary}
                     isHeadTrainer={isHeadTrainer}
                     onNavigate={selectSection}
                     pendingReviews={pendingRoutines.length}
@@ -344,7 +425,7 @@ function TrainerPage() {
 
                 {section === 'exercises' && (
                   <ExercisesSection
-                    exercises={dashboard.exercises}
+                    exercises={exercises}
                     muscleGroups={muscleGroups}
                     isLoading={exerciseLoading}
                     onAddExercise={addExercise}
@@ -354,7 +435,7 @@ function TrainerPage() {
                 {section === 'generate' && (
                   <GenerateSection
                     programs={generablePrograms}
-                    exercises={dashboard.exercises}
+                    exercises={exercises}
                     muscleGroups={muscleGroups}
                     onGenerated={refreshAfterGenerate}
                   />
@@ -374,7 +455,22 @@ function TrainerPage() {
                     enrollments={enrollments}
                     programs={programs}
                     routines={routines}
+                    requests={routineRequests}
                     onAssign={assignRoutineToClient}
+                    onReject={rejectRoutineRequest}
+                  />
+                )}
+
+                {section === 'corrections' && (
+                  <CorrectionsSection
+                    routines={routines}
+                    creatorId={session?.user.idUser ?? 0}
+                    requests={adjustmentRequests}
+                    enrollments={enrollments}
+                    programs={programs}
+                    exercises={exercises ?? []}
+                    onCorrect={handleCorrectionSaved}
+                    onAdjustmentMappingSaved={registerAdjustmentMapping}
                   />
                 )}
 

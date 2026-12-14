@@ -31,6 +31,7 @@ export type RoutineSummary = {
   programNames: string[]
   assignedClientsCount: number
   validationStatus: RoutineValidationStatus
+  validationObservations?: string | null
 }
 
 /** Ejercicio dentro de un bloque de la estructura de una rutina. */
@@ -112,6 +113,21 @@ export function pendingRoutinesToValidate(
       routine.validationStatus === 'Pendiente' &&
       routine.programNames.length > 0 &&
       routine.programNames.every((name) => validatablePrograms.has(name)),
+  )
+}
+
+/**
+ * Rutinas creadas por un entrenador que un jefe de sala rechazó.
+ *
+ * Son las que el entrenador debe corregir y volver a enviar a validación.
+ */
+export function rejectedRoutinesToCorrect(
+  routines: readonly RoutineSummary[],
+  creatorId: number,
+): RoutineSummary[] {
+  return routines.filter(
+    (routine) =>
+      routine.idCreator === creatorId && routine.validationStatus === 'Rechazada',
   )
 }
 

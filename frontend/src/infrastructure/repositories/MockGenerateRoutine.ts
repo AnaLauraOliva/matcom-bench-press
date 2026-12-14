@@ -6,6 +6,7 @@ import type {
 } from '../../domain/entities/GeneratedRoutine'
 import type { RoutineStructureExercise } from '../../domain/entities/Routine'
 import type { Exercise, ExerciseType, IntensityLevel } from '../../domain/entities/Exercise'
+import { saveGeneratedMockRoutine } from './MockRoutineRepository'
 
 /** Repeticiones sugeridas por intensidad en el mock. */
 const REPETITIONS: Record<IntensityLevel, number> = {
@@ -17,12 +18,14 @@ const REPETITIONS: Record<IntensityLevel, number> = {
 const EXERCISE_TYPES: ExerciseType[] = ['Fuerza', 'Cardio', 'Flexibilidad']
 
 /**
- * Genera una rutina en memoria a partir de los parámetros de creación.
+ * Genera una rutina a partir de los parámetros de creación.
  *
  * El mock distribuye los ejercicios seleccionados respetando la proporción
  * de ejercicios por tipo y devuelve la estructura que MongoDB guarda para una
  * rutina: calentamiento, bloque principal (serie o circuitos anidados) y
- * descanso, con la misma forma que muestra la sección de Rutinas.
+ * descanso, con la misma forma que muestra la sección de Rutinas. También la
+ * persiste en el almacén mock para que el listado y el editor posterior
+ * dispongan de un id real.
  */
 export class MockGenerateRoutine implements GenerateRoutinePort {
   async generate(request: GenerateRoutineRequest): Promise<GeneratedRoutine> {
@@ -53,11 +56,15 @@ export class MockGenerateRoutine implements GenerateRoutinePort {
 
     const names = request.programs.map((program) => program.name)
     const requestedName = request.name?.trim()
+    const name = requestedName || (names.length > 0 ? `Rutina · ${names.join(', ')}` : 'Rutina generada')
+    const blocks = this.buildBlocks(selected)
 
     return {
-      name: requestedName || (names.length > 0 ? `Rutina · ${names.join(', ')}` : 'Rutina generada'),
+      id: saveGeneratedMockRoutine(name, names, blocks),
+      name,
       program: names.join(', '),
-      blocks: this.buildBlocks(selected),
+      programNames: names,
+      blocks,
     }
   }
 

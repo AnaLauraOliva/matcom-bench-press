@@ -1,4 +1,9 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
+import type { RoutineAssignmentRequestType } from '../../domain/entities/ClientAssignment'
+import type {
+  AdjustmentRequestState,
+  RoutineAdjustmentRequest,
+} from '../../domain/entities/RoutineAdjustmentRequest'
 import type {
   RoutineBlockType,
   RoutineIntensity,
@@ -69,6 +74,17 @@ export type ApiTrainerPrograms = {
   programs: ApiTrainerProgram[]
 }
 
+/** Grupo muscular del detalle de un programa (GET /programs/:id). */
+export type ApiProgramMuscleGroup = {
+  groupId: number
+  name: string
+}
+
+/** Detalle de un programa devuelto por GET /programs/:id. */
+export type ApiProgramDetail = ApiProgram & {
+  muscleGroups: ApiProgramMuscleGroup[]
+}
+
 /** Página de programas devuelta por GET /programs. */
 export type ApiProgramPage = {
   programs: ApiProgram[]
@@ -119,6 +135,7 @@ export type ApiRoutineSummary = {
   assignedClientsCount: number
   validation: {
     status: RoutineValidationStatus
+    observations?: string | null
   }
 }
 
@@ -135,7 +152,13 @@ export type ApiRoutinePage = {
 export type ApiClientPage = {
   items: {
     clientId: number
-    enrollment: { programId: number; state: string } | null
+    name: string
+    location: { locationId: number; name: string }
+    enrollment: {
+      programId: number
+      state: string
+      registrationDate: string
+    } | null
   }[]
   page: number
   limit: number
@@ -158,11 +181,53 @@ export type ApiClientRoutines = {
 export type ApiRoutineAssignmentRequest = {
   id: number
   clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
 }
 
 /** Solicitudes devueltas por GET /request/routine_assignment. */
 export type ApiRoutineAssignmentRequests = {
   requests: ApiRoutineAssignmentRequest[]
+}
+
+/** Solicitud de ajuste de rutina devuelta por GET /adjustment-requests. */
+export type ApiAdjustmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  reason: string | null
+  state: AdjustmentRequestState
+  date: string
+}
+
+/** Página de solicitudes de ajuste devuelta por GET /adjustment-requests. */
+export type ApiAdjustmentRequestPage = {
+  items: ApiAdjustmentRequest[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+/** Convierte una solicitud de ajuste del API a la entidad del dominio. */
+export function mapAdjustmentRequest(
+  request: ApiAdjustmentRequest,
+): RoutineAdjustmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    routineId: request.routineId,
+    routineName: request.routineName,
+    reason: request.reason,
+    state: request.state,
+    date: request.date,
+  }
 }
 
 /** Ejercicio de un bloque estructural del API de backend. */
@@ -205,6 +270,7 @@ export function mapRoutine(routine: ApiRoutineSummary): RoutineSummary {
     programNames: routine.programNames,
     assignedClientsCount: routine.assignedClientsCount,
     validationStatus: routine.validation.status,
+    validationObservations: routine.validation.observations,
   }
 }
 

@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, XCircle } from 'lucide-react'
 
-import ConfirmDialog from '../common/ConfirmDialog'
 import SearchField from '../common/SearchField'
 import SectionCard from '../common/SectionCard'
 import {
@@ -11,39 +9,19 @@ import {
   type RoutineValidationInput,
 } from '../../../domain/entities/Routine'
 import { useRoutineStructure } from '../../hooks/useRoutineStructure'
-import { getApiErrorMessage } from '../../utils/apiErrorMessage'
 
 import RoutineListTable from './RoutineListTable'
-import RoutineStructurePanel from './RoutineStructurePanel'
-
-const CONFIRMATIONS: Record<
-  RoutineValidationDecision,
-  { title: string; confirmLabel: string; confirmTone: 'primary' | 'danger' }
-> = {
-  approve: { title: 'Aprobar rutina', confirmLabel: 'Aprobar', confirmTone: 'primary' },
-  reject: { title: 'Rechazar rutina', confirmLabel: 'Rechazar', confirmTone: 'danger' },
-}
-
-function confirmationMessage(routineName: string, creatorName: string, decision: RoutineValidationDecision): string {
-  return decision === 'approve'
-    ? `¿Aprobar la rutina «${routineName}»?`
-    : `Se devolverá la rutina «${routineName}» a ${creatorName} con las observaciones indicadas para la confección de una nueva rutina.`
-}
+import RoutineReviewDialog from './RoutineReviewDialog'
 
 function resultMessage(routineName: string, decision: RoutineValidationDecision): string {
   return decision === 'approve'
     ? `La rutina «${routineName}» fue aprobada.`
-    : `La rutina «${routineName}» fue rechazada y devuelta al entrenador. Aún no está implementada la bandeja que recibe las rutinas rechazadas para corregirlas.`
-}
-
-/** Muestra el mensaje del backend cuando la decisión falla. */
-function decisionErrorMessage(error: unknown): string {
-  return getApiErrorMessage(error, 'No se pudo registrar la decisión. Inténtalo de nuevo.')
+    : `La rutina «${routineName}» fue rechazada y devuelta al entrenador.`
 }
 
 /**
  * Permite al jefe de sala revisar las rutinas pendientes con la misma lista y
- * buscador de la sección de Rutinas, y decidir sobre su validación.
+ * buscador de la sección de Rutinas, y decidir sobre su validación en un diálogo.
  */
 function ReviewSection({
   routines,
@@ -55,11 +33,7 @@ function ReviewSection({
   onDecide: (input: RoutineValidationInput) => Promise<void>
 }) {
   const [searchTerm, setSearchTerm] = useState('')
-  const [observations, setObservations] = useState('')
-  const [pendingDecision, setPendingDecision] = useState<RoutineValidationDecision | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
   const { selected, open, close } = useRoutineStructure()
 
   const visibleRoutines = useMemo(
@@ -69,46 +43,13 @@ function ReviewSection({
 
   const openRoutine = (routineId: number) => {
     const routine = routines.find((item) => item.id === routineId)
-    if (!routine) return
-
-    setObservations('')
-    setActionError(null)
-    void open(routine)
+    if (routine) void open(routine)
   }
 
-  const askDecision = (decision: RoutineValidationDecision) => {
-    if (decision === 'reject' && !observations.trim()) {
-      setActionError('Escribe las observaciones para rechazar la rutina.')
-      return
-    }
-
-    setActionError(null)
-    setPendingDecision(decision)
+  const decide = async (input: RoutineValidationInput, routineName: string) => {
+    await onDecide(input)
+    setNotice(resultMessage(routineName, input.decision))
   }
-
-  const confirmDecision = async () => {
-    if (!selected || !pendingDecision || submitting) return
-
-    setSubmitting(true)
-    try {
-      await onDecide({
-        routineId: selected.routineId,
-        decision: pendingDecision,
-        observations: pendingDecision === 'reject' ? observations.trim() : undefined,
-      })
-      setNotice(resultMessage(selected.routineName, pendingDecision))
-      setObservations('')
-      setPendingDecision(null)
-      close()
-    } catch (error) {
-      setActionError(decisionErrorMessage(error))
-      setPendingDecision(null)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const confirmation = pendingDecision ? CONFIRMATIONS[pendingDecision] : null
 
   return (
     <SectionCard>
@@ -150,69 +91,16 @@ function ReviewSection({
       )}
 
       {selected && (
-        <RoutineStructurePanel
+        <RoutineReviewDialog
+          routineId={selected.routineId}
           routineName={selected.routineName}
+          creatorName={selected.creatorName}
+          date={selected.date}
           structure={selected.structure}
           isLoading={selected.structure === null && !selected.error}
           error={selected.error}
+          onDecide={(input) => decide(input, selected.routineName)}
           onClose={close}
-          footer={
-            <div className="space-y-4">
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-[#52716d]">
-                  Observaciones para el entrenador
-                </span>
-                <textarea
-                  value={observations}
-                  onChange={(event) => setObservations(event.target.value)}
-                  rows={3}
-                  placeholder="Escribe los cambios que se han de aplicar y/o los aspectos a mejorar de la rutina."
-                  className="w-full rounded-xl border border-[#dce8e7] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#00a699] focus:ring-2 focus:ring-[#00a699]/10"
-                />
-              </label>
-              {!observations.trim() && (
-                <p className="text-xs text-[#91a29f]">
-                  Las observaciones son necesarias para poder rechazar la rutina.
-                </p>
-              )}
-
-              {actionError && (
-                <p role="alert" className="text-sm text-rose-700">
-                  {actionError}
-                </p>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => askDecision('reject')}
-                  disabled={!observations.trim() || submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-rose-100 px-4 py-2.5 text-xs font-bold text-rose-800 transition hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <XCircle size={15} /> Rechazar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => askDecision('approve')}
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#00645d] disabled:opacity-50"
-                >
-                  <CheckCircle2 size={15} /> Aprobar
-                </button>
-              </div>
-            </div>
-          }
-        />
-      )}
-
-      {confirmation && selected && pendingDecision && (
-        <ConfirmDialog
-          title={confirmation.title}
-          message={confirmationMessage(selected.routineName, selected.creatorName, pendingDecision)}
-          confirmLabel={submitting ? 'Registrando…' : confirmation.confirmLabel}
-          confirmTone={confirmation.confirmTone}
-          onConfirm={confirmDecision}
-          onCancel={() => setPendingDecision(null)}
         />
       )}
     </SectionCard>

@@ -4,13 +4,41 @@ import type { AuthSession } from '../../application/dtos/auth'
 // Clave única utilizada para guardar la sesión.
 export const AUTH_SESSION_KEY = 'matcom_auth_session'
 
+/** Roles que la aplicación sabe enrutar; cualquier otro invalida la sesión. */
+const USER_ROLES: readonly string[] = ['ADMIN', 'TRAINER', 'HEAD_TRAINER', 'CLIENT']
+
+/**
+ * Comprueba que el valor guardado tiene la forma de una sesión utilizable.
+ *
+ * Un JSON válido pero incompleto (por ejemplo `{}` o una versión antigua) haría
+ * fallar la lectura de `user.role` al proteger las rutas.
+ */
+function isAuthSession(value: unknown): value is AuthSession {
+  if (typeof value !== 'object' || value === null) return false
+
+  const session = value as Record<string, unknown>
+  const user = session.user
+
+  if (typeof session.token !== 'string' || session.token.length === 0) return false
+  if (typeof user !== 'object' || user === null) return false
+
+  const { idUser, name, role } = user as Record<string, unknown>
+
+  return (
+    typeof idUser === 'number' &&
+    typeof name === 'string' &&
+    typeof role === 'string' &&
+    USER_ROLES.includes(role)
+  )
+}
+
 /**
  * Implementa la persistencia de la sesión utilizando localStorage.
  */
 export class LocalStorageSessionRepository implements SessionRepository {
   /**
    * Recupera la sesión almacenada.
-   * Si no existe o está dañada, devuelve null.
+   * Si no existe, está dañada o no tiene la forma esperada, devuelve null.
    */
   getSession(): AuthSession | null {
     try {
@@ -20,7 +48,14 @@ export class LocalStorageSessionRepository implements SessionRepository {
         return null
       }
 
-      return JSON.parse(storedSession) as AuthSession
+      const session: unknown = JSON.parse(storedSession)
+
+      if (!isAuthSession(session)) {
+        this.clearSession()
+        return null
+      }
+
+      return session
     } catch (error) {
       console.error('No se pudo recuperar la sesión:', error)
 

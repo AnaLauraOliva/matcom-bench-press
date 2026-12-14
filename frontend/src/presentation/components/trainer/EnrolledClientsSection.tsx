@@ -50,7 +50,7 @@ function EnrolledClientsSection({
   const visibleEnrollments = activeProgram
     ? enrollments.filter(
         (enrollment) =>
-          enrollment.programId === activeProgram.id && enrollment.routineIds.length > 0,
+          enrollment.programId === activeProgram.id && enrollment.routines.length > 0,
       )
     : []
 
@@ -59,7 +59,9 @@ function EnrolledClientsSection({
     enrollment: ClientProgramEnrollment
     routine: RoutineSummary | null
   }>((enrollment) => {
-    const assigned = routines.filter((routine) => enrollment.routineIds.includes(routine.id))
+    const assigned = routines.filter((routine) =>
+      enrollment.routines.some((assignedRoutine) => assignedRoutine.id === routine.id),
+    )
 
     return assigned.length === 0
       ? [{ enrollment, routine: null }]

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   ClientProgramEnrollment,
-  PendingClientAssignment,
+  RoutineAssignmentRequest,
 } from '../../../domain/entities/ClientAssignment'
 import type { RoutineAssignmentRepository } from '../../ports/RoutineAssignmentRepository'
 import { GetClientEnrollments } from './GetClientEnrollments'
@@ -16,8 +16,7 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-10-01T00:00:00.000Z',
     state: 'Activo',
-    routineIds: [],
-    awaitingNewRoutine: true,
+    routines: [],
   },
   {
     clientId: 15,
@@ -27,21 +26,25 @@ const ENROLLMENTS: ClientProgramEnrollment[] = [
     programName: 'Hipertrofia inicial',
     enrollmentDate: '2026-09-20T00:00:00.000Z',
     state: 'Completado',
-    routineIds: [7, 1],
-    awaitingNewRoutine: false,
+    routines: [
+      { id: 7, idCreator: 3, assignmentState: 'Completado' },
+      { id: 1, idCreator: 6, assignmentState: 'Activo' },
+    ],
   },
 ]
 
 class StubRepository implements RoutineAssignmentRepository {
-  async getPending(): Promise<PendingClientAssignment[]> {
-    return []
-  }
-
   async getEnrollments(): Promise<ClientProgramEnrollment[]> {
     return ENROLLMENTS
   }
 
+  async getRequests(): Promise<RoutineAssignmentRequest[]> {
+    return []
+  }
+
   async assign(): Promise<void> {}
+
+  async rejectRequest(): Promise<void> {}
 }
 
 describe('GetClientEnrollments', () => {
