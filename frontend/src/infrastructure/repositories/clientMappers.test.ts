@@ -7,9 +7,11 @@ import { createClientRepository } from './clientRepositoryFactory'
 import {
   buildProgressReportFromSessions,
   mapAdjustmentRequest,
+  mapBackendProgressReport,
   mapClientProfile,
   mapClientRoutine,
   mapTrainerOption,
+  mapTrainingSession,
 } from './clientMappers'
 
 afterEach(() => {
@@ -155,7 +157,93 @@ describe('clientMappers', () => {
     expect(mappedRequest.result).toBe('1->4')
   })
 
-  it('construye métricas por intensidad y filtra por programa y por rutina', () => {
+  it('mapea sesiones y reportes reales del backend', () => {
+    const session = mapTrainingSession({
+      id: 15,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+      date: '2026-12-14T00:00:00.000Z',
+      durationMinutes: 75,
+      observations: 'Buena técnica',
+      exercises: [
+        {
+          exerciseId: 1,
+          exerciseName: 'Press de banca',
+          completed: true,
+          notes: null,
+        },
+      ],
+      executedExercisesCount: 1,
+      completedExercisesCount: 1,
+      totalRoutineExercises: 2,
+      completionRate: 50,
+    })
+
+    expect(session.executedAt).toBe('2026-12-14')
+    expect(session.programName).toBe('Hipertrofia inicial')
+    expect(session.completionRate).toBe(50)
+
+    const report = mapBackendProgressReport(
+      {
+        summary: {
+          sessions: 3,
+          totalMinutes: 195,
+          averageCompletionRate: 83.33,
+        },
+        recentSessions: [
+          {
+            id: 15,
+            routineId: 1,
+            routineName: 'Fuerza cuerpo completo',
+            date: '2026-12-14T00:00:00.000Z',
+            durationMinutes: 75,
+            completedExercises: 4,
+            totalRoutineExercises: 5,
+            completionRate: 80,
+          },
+        ],
+      },
+      {
+        summary: {
+          byIntensity: [
+            {
+              intensity: 'BAJA',
+              plannedExecutions: 3,
+              completedExecutions: 3,
+              completionRate: 100,
+            },
+            {
+              intensity: 'MEDIA',
+              plannedExecutions: 0,
+              completedExecutions: 0,
+              completionRate: null,
+            },
+            {
+              intensity: 'ALTA',
+              plannedExecutions: 6,
+              completedExecutions: 4,
+              completionRate: 66.67,
+            },
+          ],
+        },
+      },
+      new Map([[1, 'Hipertrofia inicial']]),
+    )
+
+    expect(report.totalSessions).toBe(3)
+    expect(report.averageCompletionRate).toBe(83)
+    expect(report.byIntensity).toEqual([
+      { intensity: 'Bajo', totalExercises: 3, completedExercises: 3, completionRate: 100 },
+      { intensity: 'Medio', totalExercises: 0, completedExercises: 0, completionRate: 0 },
+      { intensity: 'Alto', totalExercises: 6, completedExercises: 4, completionRate: 67 },
+    ])
+    expect(report.history[0]?.programName).toBe('Hipertrofia inicial')
+  })
+
+  it('construye métricas en memoria y filtra por programa y por rutina', () => {
     const sessions: WorkoutSession[] = [
       {
         id: 1,
@@ -188,11 +276,6 @@ describe('clientMappers', () => {
     expect(general.totalSessions).toBe(2)
     expect(general.totalMinutes).toBe(100)
     expect(general.averageCompletionRate).toBe(75)
-    expect(general.byIntensity).toEqual([
-      { intensity: 'Bajo', totalExercises: 1, completedExercises: 1, completionRate: 100 },
-      { intensity: 'Medio', totalExercises: 0, completedExercises: 0, completionRate: 0 },
-      { intensity: 'Alto', totalExercises: 2, completedExercises: 1, completionRate: 50 },
-    ])
 
     const byProgram = buildProgressReportFromSessions(sessions, 'Resistencia general')
     expect(byProgram.totalSessions).toBe(1)
