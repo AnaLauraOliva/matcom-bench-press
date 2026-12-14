@@ -35,10 +35,12 @@ function EnrolledClientsSection({
   enrollments,
   programs,
   routines,
+  onViewProgress,
 }: {
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
   routines: RoutineSummary[]
+  onViewProgress: (clientId: number, programId: number, routineId: number) => void
 }) {
   const [selectedProgramId, setSelectedProgramId] = useState<number | null>(null)
   const { selected: selectedStructure, open, close } = useRoutineStructure()
@@ -158,9 +160,21 @@ function EnrolledClientsSection({
                         <td className="px-3 py-4">
                           <button
                             type="button"
-                            disabled
-                            title="Disponible próximamente"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#b3c1bf] disabled:cursor-not-allowed"
+                            disabled={!routine}
+                            title={
+                              routine
+                                ? 'Consultar el progreso del cliente en esta rutina'
+                                : 'El cliente no tiene rutina asignada'
+                            }
+                            onClick={() =>
+                              routine &&
+                              onViewProgress(
+                                enrollment.clientId,
+                                enrollment.programId,
+                                routine.id,
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
                           >
                             <Activity size={15} />
                             Consultar progreso

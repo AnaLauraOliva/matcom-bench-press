@@ -35,15 +35,24 @@ function ReportsSection({
   enrollments,
   programs,
   routines,
+  initialFilters,
 }: {
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
   routines: RoutineSummary[]
+  /** Cliente, programa y rutina con los que abrir el reporte de progreso. */
+  initialFilters?: { clientId: number; programId: number; routineId: number }
 }) {
   const [activeTab, setActiveTab] = useState<ReportsTab>('progress')
-  const [selectedClientId, setSelectedClientId] = useState<number | undefined>()
-  const [selectedProgramId, setSelectedProgramId] = useState<number | undefined>()
-  const [selectedRoutineId, setSelectedRoutineId] = useState<number | undefined>()
+  const [selectedClientId, setSelectedClientId] = useState<number | undefined>(
+    initialFilters?.clientId,
+  )
+  const [selectedProgramId, setSelectedProgramId] = useState<number | undefined>(
+    initialFilters?.programId,
+  )
+  const [selectedRoutineId, setSelectedRoutineId] = useState<number | undefined>(
+    initialFilters?.routineId,
+  )
   const [loaded, setLoaded] = useState<{
     key: string
     report: ClientProgressReport | null

@@ -62,6 +62,17 @@ afterEach(() => {
 })
 
 describe('TrainerPage', () => {
+  it('muestra Mi perfil como primera opción del menú lateral', async () => {
+    await renderPage(SESSION)
+
+    const navigation = await screen.findByRole('navigation', {
+      name: 'Navegación principal',
+    })
+    const items = within(navigation).getAllByRole('button')
+
+    expect(items[0]).toHaveTextContent('Mi perfil')
+  })
+
   it('suma solicitudes de ajuste y rutinas rechazadas en el contador de Correcciones', async () => {
     await renderPage(SESSION)
 

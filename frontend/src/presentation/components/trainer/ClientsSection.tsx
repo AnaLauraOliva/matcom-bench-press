@@ -34,6 +34,7 @@ function ClientsSection({
   requests,
   onAssign,
   onReject,
+  onViewProgress,
 }: {
   assignments: PendingClientAssignment[]
   enrollments: ClientProgramEnrollment[]
@@ -42,6 +43,7 @@ function ClientsSection({
   requests: RoutineAssignmentRequest[]
   onAssign: (input: AssignRoutineInput) => Promise<void>
   onReject: (requestId: number) => Promise<void>
+  onViewProgress: (clientId: number, programId: number, routineId: number) => void
 }) {
   const [activeTab, setActiveTab] = useState<ClientListTab>('enrolled')
 
@@ -65,6 +67,7 @@ function ClientsSection({
           enrollments={enrollments}
           programs={programs}
           routines={routines}
+          onViewProgress={onViewProgress}
         />
       </div>
 
