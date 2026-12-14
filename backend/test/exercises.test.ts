@@ -59,9 +59,10 @@ describe("API de ejercicios", () => {
             SEED_USERS.trainer7.email,
             SEED_USERS.trainer7.password,
         );
-        sessions.trainer8 = await login(
-            SEED_USERS.trainer8.email,
-            SEED_USERS.trainer8.password,
+        // El ejercicio 1 (Press de banca) lo creó el HEAD_TRAINER 6.
+        sessions.headTrainer = await login(
+            SEED_USERS.headTrainer.email,
+            SEED_USERS.headTrainer.password,
         );
         sessions.client9 = await login(
             SEED_USERS.client9.email,
@@ -306,6 +307,17 @@ describe("API de ejercicios", () => {
                 (group: any) => group.name === "Pantorrillas",
             );
             assert.deepEqual(pantorrillas, { id: 10, name: "Pantorrillas" });
+
+            const names = response.body.muscleGroups.map(
+                (group: any) => group.name,
+            );
+            assert.deepEqual(
+                names,
+                [...names].sort((a: string, b: string) =>
+                    a.localeCompare(b, "es", { sensitivity: "base" }),
+                ),
+                "los grupos musculares no vienen ordenados alfabéticamente.",
+            );
         });
 
         test("un cliente puede consultarlos", async () => {
@@ -449,7 +461,7 @@ describe("API de ejercicios", () => {
 
         test("permite conservar el propio nombre", async () => {
             const response = await request("PATCH", "/api/exercises/1", {
-                token: sessions.trainer7,
+                token: sessions.headTrainer,
                 body: { name: "Press de banca" },
             });
             assert.equal(response.status, 200, JSON.stringify(response.body));
@@ -458,10 +470,23 @@ describe("API de ejercicios", () => {
 
         test("rechaza el nombre de otro ejercicio", async () => {
             const response = await request("PATCH", "/api/exercises/1", {
-                token: sessions.trainer7,
+                token: sessions.headTrainer,
                 body: { name: "Sentadilla" },
             });
             assertError(response, 409, "EXERCISE_ALREADY_EXISTS");
+        });
+
+        test("un trainer distinto al creador no puede editar ni borrar", async () => {
+            const update = await request("PATCH", "/api/exercises/1", {
+                token: sessions.trainer7,
+                body: { intensity: "ALTA" },
+            });
+            assertError(update, 403, "EXERCISE_FORBIDDEN");
+
+            const remove = await request("DELETE", "/api/exercises/1", {
+                token: sessions.trainer7,
+            });
+            assertError(remove, 403, "EXERCISE_FORBIDDEN");
         });
 
         test("un cliente no puede editar ejercicios", async () => {
@@ -482,7 +507,7 @@ describe("API de ejercicios", () => {
 
         test("rechaza un grupo muscular inexistente", async () => {
             const response = await request("PATCH", "/api/exercises/1", {
-                token: sessions.trainer7,
+                token: sessions.headTrainer,
                 body: { muscleGroupIds: [999] },
             });
             assertError(response, 422, "MUSCLE_GROUP_NOT_FOUND");
@@ -515,7 +540,7 @@ describe("API de ejercicios", () => {
     describe("DELETE /api/exercises/:id", () => {
         test("no permite borrar un ejercicio usado por una rutina", async () => {
             const response = await request("DELETE", "/api/exercises/1", {
-                token: sessions.trainer7,
+                token: sessions.headTrainer,
             });
             assertError(response, 409, "EXERCISE_IN_USE");
         });
@@ -534,7 +559,7 @@ describe("API de ejercicios", () => {
             const response = await request(
                 "DELETE",
                 `/api/exercises/${exerciseId}`,
-                { token: sessions.trainer8 },
+                { token: sessions.trainer7 },
             );
             assert.equal(response.status, 204, JSON.stringify(response.body));
             assert.equal(response.body, undefined);

@@ -1,3 +1,4 @@
+import type { AssignmentState } from "../../domain/entities/assignment-state.js";
 import {
     IGenerationParameters,
     IRoutineSummary,
@@ -16,12 +17,18 @@ export interface IRoutineSummaryResponse {
     readonly creatorSpecialty: string;
     readonly automaticGeneration: boolean;
     readonly validation: IRoutineValidationResponse;
+    // Solo se envía cuando el actor es el cliente al que está asignada la
+    // rutina: estado completo de la asignación.
+    readonly assignmentState?: AssignmentState;
+    // Atajo booleano derivado de assignmentState: true únicamente cuando el
+    // estado es "Activo". Responde directamente a "¿está activa para mí?".
+    readonly active?: boolean;
 }
 
 export function toRoutineSummaryResponse(
     summary: IRoutineSummary,
 ): IRoutineSummaryResponse {
-    return {
+    const response: IRoutineSummaryResponse = {
         id: summary.id,
         name: summary.name,
         date: summary.date,
@@ -33,5 +40,11 @@ export function toRoutineSummaryResponse(
         creatorSpecialty: summary.creatorSpecialty,
         automaticGeneration: summary.automaticGeneration,
         validation: toRoutineValidationResponse(summary.validation),
+    };
+    if (summary.assignmentState === undefined) return response;
+    return {
+        ...response,
+        assignmentState: summary.assignmentState,
+        active: summary.assignmentState === "Activo",
     };
 }

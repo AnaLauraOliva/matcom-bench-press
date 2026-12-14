@@ -5,8 +5,13 @@ import {
     RoutineAssignmentNotAllowedError,
     RoutineAssignmentNotFoundError,
 } from "../../errors/routine-assignment-errors.js";
+import {
+    RoutineAssignmentPermissionDeniedError,
+    RoutineNotSharedWithClientError,
+} from "../../errors/routine-assignment-request-errors.js";
 import type { IAssignableClientGateway } from "../../gateways/assignable-client-gateway.js";
 import type { IRoutineAssignmentGateway } from "../../gateways/routine-assignment-gateway.js";
+import type { IRoutineAssignmentRequestGateway } from "../../gateways/routine-assignment-request-gateway.js";
 import type { RoutineAccessChecker } from "../../services/routine-access-checker.js";
 import type {
     IChangeAssignmentStateInputBoundary,
@@ -24,6 +29,7 @@ export class ChangeAssignmentStateInteractor
         private readonly assignmentPolicy: RoutineAssignmentPolicy,
         private readonly clients: IAssignableClientGateway,
         private readonly assignments: IRoutineAssignmentGateway,
+        private readonly requests: IRoutineAssignmentRequestGateway,
     ) {}
 
     async execute(
@@ -70,6 +76,36 @@ export class ChangeAssignmentStateInteractor
             }
             if (!client.isActive) {
                 output.presentFailure(new ClientNotActiveError(clientId));
+                return;
+            }
+
+            // 6.Reactivar también exige un programa activo compartido: no se
+            //   puede reactivar una rutina cuya única relación vigente sea con
+            //   un programa inactivo o con una inscripción no activa. Se
+            //   aplican las mismas reglas de permisos que en la asignación.
+            const sharedPrograms = await this.requests.findSharedPrograms(
+                clientId,
+                routineId,
+            );
+            if (sharedPrograms.length === 0) {
+                output.presentFailure(
+                    new RoutineNotSharedWithClientError(routineId, clientId),
+                );
+                return;
+            }
+            if (
+                actor.role !== "ADMIN" &&
+                !(await this.requests.hasPermissionInAllPrograms(
+                    actor.idUser,
+                    sharedPrograms,
+                ))
+            ) {
+                output.presentFailure(
+                    new RoutineAssignmentPermissionDeniedError(
+                        routineId,
+                        clientId,
+                    ),
+                );
                 return;
             }
         }

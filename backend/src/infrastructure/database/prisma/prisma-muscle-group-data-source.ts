@@ -10,7 +10,8 @@ export class PrismaMuscleGroupDataSource implements MuscleGroupDataSource {
   async findAll(): Promise<MuscleGroupRecord[]> {
     const rows = await this.prisma.muscleGroup.findMany({
       select: { idGroup: true, name: true },
-      orderBy: { name: 'asc' },
+      // Orden alfabético por nombre; el id desempata para que sea determinista.
+      orderBy: [{ name: 'asc' }, { idGroup: 'asc' }],
     });
     return rows.map((row) => ({ id: row.idGroup, name: row.name }));
   }

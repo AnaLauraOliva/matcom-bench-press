@@ -12,6 +12,7 @@ type TrainerSidebarProps = {
   onCloseMenu: () => void
   isHeadTrainer: boolean
   pendingReviews: number
+  pendingCorrections: number
   session: AuthSession | null
   logout: () => void
 }
@@ -27,6 +28,7 @@ function TrainerSidebar({
   onCloseMenu,
   isHeadTrainer,
   pendingReviews,
+  pendingCorrections,
   session,
   logout,
 }: TrainerSidebarProps) {
@@ -37,6 +39,7 @@ function TrainerSidebar({
         id: item.id,
         label: item.label,
         icon: item.icon,
+        badge: item.id === 'corrections' ? pendingCorrections : undefined,
       })),
     },
   ]

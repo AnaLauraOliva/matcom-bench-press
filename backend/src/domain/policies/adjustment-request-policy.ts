@@ -8,7 +8,6 @@ import type { IUserActor } from "../entities/user-actor.js";
 export interface IAdjustmentRequestAccessTarget {
     readonly clientId: number;
     readonly trainerId: number;
-    readonly attendsRoutineProgram: boolean;
 }
 
 export interface IAdjustmentTrainerEligibility {
@@ -40,12 +39,8 @@ export class AdjustmentRequestPolicy {
             case "CLIENT":
                 return target.clientId === actor.idUser;
             case "TRAINER":
-                return target.trainerId === actor.idUser;
             case "HEAD_TRAINER":
-                return (
-                    target.trainerId === actor.idUser ||
-                    target.attendsRoutineProgram
-                );
+                return target.trainerId === actor.idUser;
         }
     }
 
@@ -64,12 +59,8 @@ export class AdjustmentRequestPolicy {
             case "CLIENT":
                 return false;
             case "TRAINER":
-                return target.trainerId === actor.idUser;
             case "HEAD_TRAINER":
-                return (
-                    target.trainerId === actor.idUser ||
-                    target.attendsRoutineProgram
-                );
+                return target.trainerId === actor.idUser;
         }
     }
 

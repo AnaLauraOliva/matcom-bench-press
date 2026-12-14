@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import type { TrainerDashboard } from '../../../domain/entities/TrainerDashboard'
+import type { TrainerClientSummary } from '../../../domain/entities/TrainerDashboard'
 import type { TrainerSection } from './trainerNavigation'
 
 type QuickActionProps = {
@@ -34,14 +34,14 @@ function QuickAction({ icon: Icon, label, onClick }: QuickActionProps) {
 
 /** Presenta los indicadores y accesos directos del entrenador. */
 function OverviewSection({
-  dashboard,
+  summary,
   isHeadTrainer,
   onNavigate,
   pendingReviews,
   attendedPrograms,
   approvedCreatedRoutines,
 }: {
-  dashboard: TrainerDashboard
+  summary: TrainerClientSummary
   isHeadTrainer: boolean
   onNavigate: (section: TrainerSection) => void
   pendingReviews: number
@@ -51,7 +51,7 @@ function OverviewSection({
   const metrics = [
     {
       label: 'Clientes activos',
-      value: dashboard.summary.activeClientsInRoutines,
+      value: summary.activeClientsInRoutines,
       icon: Users,
       note: 'En tus rutinas',
     },
@@ -69,7 +69,7 @@ function OverviewSection({
     },
     {
       label: 'Clientes a la espera',
-      value: dashboard.summary.waitingClients,
+      value: summary.waitingClients,
       icon: Clock,
       note: 'De ser atendidos',
     },

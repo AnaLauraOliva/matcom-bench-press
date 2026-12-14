@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SESSION_SORT_FIELDS } from "../../application/gateways/training-session-gateway.js";
 import {
     MAX_SESSION_DURATION_MINUTES,
     MAX_SESSION_EXERCISES,
@@ -67,6 +68,16 @@ export const listSessionsQuerySchema = z
         programId: positiveId.optional(),
         dateFrom: isoDateUtc.optional(),
         dateTo: isoDateEndUtc.optional(),
+        sortBy: z
+            .enum(SESSION_SORT_FIELDS)
+            .optional()
+            .describe(
+                "Campo de orden: id, clientName, routineName, date, durationMinutes, observations, executedExercisesCount, completedExercisesCount, totalRoutineExercises o completionRate.",
+            ),
+        sortOrder: z
+            .enum(["asc", "desc"])
+            .optional()
+            .describe("Dirección del orden: asc o desc."),
         page: z.coerce.number().int().min(1).default(1),
         limit: z.coerce.number().int().min(1).max(100).default(20),
     })

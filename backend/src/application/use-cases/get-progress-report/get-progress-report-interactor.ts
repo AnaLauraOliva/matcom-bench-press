@@ -24,7 +24,7 @@ export class GetProgressReportInteractor
     ) {}
 
     async execute(
-        { actor, filters, recentLimit }: IGetProgressReportRequest,
+        { actor, filters, recentLimit, sort }: IGetProgressReportRequest,
         output: IGetProgressReportOutputBoundary,
     ): Promise<void> {
         if (!this.policy.canList(actor.role)) {
@@ -70,6 +70,7 @@ export class GetProgressReportInteractor
                     recentLimit,
                     programs,
                     filters.programId,
+                    sort ?? {},
                 ),
             ),
         );

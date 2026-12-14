@@ -32,6 +32,7 @@ export class ListValidationRoutinesInteractor
         const result = await this.routines.findPendingByValidationPermission(
             request.actor.idUser,
             { page: request.page, limit: request.limit },
+            request.order,
         );
 
         output.presentSuccess({

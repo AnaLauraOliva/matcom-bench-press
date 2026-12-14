@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createAuthRepository } from './authRepositoryFactory'
+import { createAdjustmentRequestRepository } from './adjustmentRequestRepositoryFactory'
 import { createLocationRepository } from './locationRepositoryFactory'
 import { createExerciseRepository } from './exerciseRepositoryFactory'
 import { createGenerateRoutinePort } from './generateRoutineFactory'
 import { createProgramRepository } from './programRepositoryFactory'
+import { createRoutineAssignmentRepository } from './routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from './routineRepositoryFactory'
 import { createRoutineValidationRepository } from './routineValidationRepositoryFactory'
-import { createTrainerClientSummaryRepository } from './trainerClientSummaryRepositoryFactory'
 
 import { HttpAuthRepository } from './HttpAuthRepository'
+import { HttpAdjustmentRequestRepository } from './HttpAdjustmentRequestRepository'
 import { MockAuthRepository } from './MockAuthRepository'
+import { MockAdjustmentRequestRepository } from './MockAdjustmentRequestRepository'
 import { HttpLocationRepository } from './HttpLocationRepository'
 import { MockLocationRepository } from './MockLocationRepository'
 import { HttpExerciseRepository } from './HttpExerciseRepository'
@@ -19,12 +22,12 @@ import { HttpGenerateRoutine } from './HttpGenerateRoutine'
 import { MockGenerateRoutine } from './MockGenerateRoutine'
 import { HttpProgramRepository } from './HttpProgramRepository'
 import { MockProgramRepository } from './MockProgramRepository'
+import { HttpRoutineAssignmentRepository } from './HttpRoutineAssignmentRepository'
+import { MockRoutineAssignmentRepository } from './MockRoutineAssignmentRepository'
 import { HttpRoutineRepository } from './HttpRoutineRepository'
 import { MockRoutineRepository } from './MockRoutineRepository'
 import { HttpRoutineValidationRepository } from './HttpRoutineValidationRepository'
 import { MockRoutineValidationRepository } from './MockRoutineValidationRepository'
-import { HttpTrainerClientSummaryRepository } from './HttpTrainerClientSummaryRepository'
-import { MockTrainerClientSummaryRepository } from './MockTrainerClientSummaryRepository'
 
 // `stubEnv` modifica `import.meta.env` durante la prueba; se restaura aquí.
 afterEach(() => {
@@ -65,16 +68,22 @@ describe.each([
     HttpRoutineRepository,
   ],
   [
+    'routine assignment',
+    createRoutineAssignmentRepository,
+    MockRoutineAssignmentRepository,
+    HttpRoutineAssignmentRepository,
+  ],
+  [
     'routine validation',
     createRoutineValidationRepository,
     MockRoutineValidationRepository,
     HttpRoutineValidationRepository,
   ],
   [
-    'trainer client summary',
-    createTrainerClientSummaryRepository,
-    MockTrainerClientSummaryRepository,
-    HttpTrainerClientSummaryRepository,
+    'adjustment requests',
+    createAdjustmentRequestRepository,
+    MockAdjustmentRequestRepository,
+    HttpAdjustmentRequestRepository,
   ],
 ] as const)(
   'factory de %s',

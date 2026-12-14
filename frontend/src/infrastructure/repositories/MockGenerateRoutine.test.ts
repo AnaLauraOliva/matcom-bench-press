@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Exercise } from '../../domain/entities/Exercise'
 import type { GenerateRoutineRequest } from '../../domain/entities/GeneratedRoutine'
 import { MockGenerateRoutine } from './MockGenerateRoutine'
+import { MockRoutineRepository } from './MockRoutineRepository'
 
 function exercise(id: number, name: string, intensity: Exercise['intensity'] = 'Medio'): Exercise {
   return { id, name, description: '', types: ['Fuerza'], intensity, muscleGroups: [] }
@@ -86,5 +87,25 @@ describe('MockGenerateRoutine', () => {
     ])
     expect(routine.blocks[1].exercises).toHaveLength(2)
     expect(routine.blocks[1].rest).toBe(1)
+  })
+
+  it('persiste la rutina generada para que el listado y el editor tengan un id', async () => {
+    const routine = await new MockGenerateRoutine().generate(
+      request([exercise(1, 'Sentadilla'), exercise(2, 'Flexiones'), exercise(3, 'Plancha')]),
+    )
+
+    const { id } = routine
+    if (id === undefined) throw new Error('La rutina generada no recibió id.')
+    expect(id).toBeTypeOf('number')
+
+    const repository = new MockRoutineRepository()
+    const structure = await repository.getStructure(id)
+    expect(structure.hasStructure).toBe(true)
+    expect(structure.blocks.map((block) => block.type)).toEqual(
+      routine.blocks.map((block) => block.type),
+    )
+
+    const routines = await repository.getAll()
+    expect(routines.some((item) => item.id === id)).toBe(true)
   })
 })

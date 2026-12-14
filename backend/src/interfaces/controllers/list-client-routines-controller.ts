@@ -30,7 +30,13 @@ export class ListClientRoutinesController extends AuthenticatedController {
 
         const presenter = new ListClientRoutinesPresenter();
         await this.listClientRoutines.execute(
-            { actor, clientId: params.data.id, state: query.data.state },
+            {
+                actor,
+                clientId: params.data.id,
+                state: query.data.state,
+                sortBy: query.data.sortBy,
+                sortOrder: query.data.sortOrder,
+            },
             presenter,
         );
         return presenter.getViewModel();

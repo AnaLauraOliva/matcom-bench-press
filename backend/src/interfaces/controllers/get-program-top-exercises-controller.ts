@@ -38,6 +38,16 @@ export class GetProgramTopExercisesController extends AuthenticatedController {
                     intensity: query.data.intensity,
                     muscleGroupId: query.data.muscleGroupId,
                 },
+                sort: {
+                    sortBy: query.data.sortBy,
+                    sortOrder: query.data.sortOrder,
+                    exerciseSortBy: query.data.exerciseSortBy,
+                    exerciseSortOrder: query.data.exerciseSortOrder,
+                    intensitySortBy: query.data.intensitySortBy,
+                    intensitySortOrder: query.data.intensitySortOrder,
+                    muscleGroupSortBy: query.data.muscleGroupSortBy,
+                    muscleGroupSortOrder: query.data.muscleGroupSortOrder,
+                },
             },
             presenter,
         );

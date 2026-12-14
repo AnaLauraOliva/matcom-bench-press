@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { CLIENT_SORT_FIELDS } from "../../application/gateways/client-gateway.js";
+import {
+    CLIENT_ENROLLMENT_SORT_FIELDS,
+    CLIENT_SORT_FIELDS,
+} from "../../application/gateways/client-gateway.js";
 import { ENROLLMENT_STATES } from "../../domain/entities/enrollment-state.js";
 import { GENDERS } from "../../domain/entities/gender.js";
 import { booleanQuery } from "./program-schemas.js";
@@ -40,6 +43,16 @@ export const listClientsQuerySchema = z
 
 export const clientProgramsQuerySchema = z.object({
     state: z.enum(ENROLLMENT_STATES).optional(),
+    sortBy: z
+        .enum(CLIENT_ENROLLMENT_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: programId, programName, programObjective, programActive, state o registrationDate.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
 });
 
 export const changeEnrollmentStateBodySchema = z.object({

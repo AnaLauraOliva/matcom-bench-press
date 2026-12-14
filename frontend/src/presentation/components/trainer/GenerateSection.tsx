@@ -15,11 +15,13 @@ import type { GeneratedRoutine } from '../../../domain/entities/GeneratedRoutine
 import { INTENSITY_LEVELS } from '../../../domain/entities/Exercise'
 import { GenerateRoutine } from '../../../application/use-cases/routines/GenerateRoutine'
 import { createGenerateRoutinePort } from '../../../infrastructure/repositories/generateRoutineFactory'
+import { getApiErrorMessage } from '../../utils/apiErrorMessage'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
 import ScrollArea from '../common/ScrollArea'
 import SearchField from '../common/SearchField'
 import GeneratedRoutinePanel from './GeneratedRoutinePanel'
+import RoutineEditor from './RoutineEditor'
 
 const generateRoutine = new GenerateRoutine(createGenerateRoutinePort())
 
@@ -50,6 +52,7 @@ function GenerateSection({
     Flexibilidad: 30,
   })
   const [generatedRoutine, setGeneratedRoutine] = useState<GeneratedRoutine | null>(null)
+  const [generatedEditorOpen, setGeneratedEditorOpen] = useState(false)
   const [generateError, setGenerateError] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [programSearchTerm, setProgramSearchTerm] = useState('')
@@ -138,8 +141,8 @@ function GenerateSection({
       })
       setGeneratedRoutine(routine)
       onGenerated?.()
-    } catch {
-      setGenerateError('No se pudo generar la rutina.')
+    } catch (error) {
+      setGenerateError(getApiErrorMessage(error, 'No se pudo generar la rutina.'))
     } finally {
       setGenerating(false)
     }
@@ -328,7 +331,20 @@ function GenerateSection({
             <Sparkles size={17} /> {generating ? 'Generando…' : 'Generar rutina'}
           </button>
           {generateError && <p role="alert" className="text-sm text-rose-700">{generateError}</p>}
-          {generatedRoutine && <GeneratedRoutinePanel routine={generatedRoutine} />}
+          {generatedRoutine && (
+            <>
+              <GeneratedRoutinePanel routine={generatedRoutine} />
+              {generatedRoutine.id !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => setGeneratedEditorOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#b2d8d8] bg-white px-4 py-2.5 text-sm font-semibold text-[#00645d] transition hover:bg-[#eaf6f4]"
+                >
+                  Editar rutina manualmente
+                </button>
+              )}
+            </>
+          )}
         </div>
       </section>
 
@@ -373,6 +389,26 @@ function GenerateSection({
           )}
         </ScrollArea>
       </aside>
+
+      {generatedEditorOpen && generatedRoutine?.id !== undefined && (
+        <RoutineEditor
+          open={true}
+          mode="edit"
+          routine={{
+            id: generatedRoutine.id,
+            name: generatedRoutine.name,
+            programNames: generatedRoutine.programNames ?? selectedPrograms.map((program) => program.name),
+          }}
+          structure={{ blocks: generatedRoutine.blocks, hasStructure: true }}
+          exercises={exercises}
+          programs={programs}
+          onClose={() => setGeneratedEditorOpen(false)}
+          onSave={() => {
+            setGeneratedEditorOpen(false)
+            onGenerated?.()
+          }}
+        />
+      )}
     </div>
   )
 }

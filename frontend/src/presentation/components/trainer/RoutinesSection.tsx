@@ -10,11 +10,11 @@ import {
 import { useRoutineStructure } from '../../hooks/useRoutineStructure'
 
 import RoutineListTable from './RoutineListTable'
-import RoutineStructurePanel from './RoutineStructurePanel'
+import RoutineStructureDialog from './RoutineStructureDialog'
 
 /**
  * Lista las rutinas visibles con búsqueda por rutina, programa o creador y
- * muestra la estructura de la rutina seleccionada.
+ * muestra la estructura de la rutina seleccionada en un diálogo modal.
  */
 function RoutinesSection({
   routines,
@@ -77,7 +77,7 @@ function RoutinesSection({
       )}
 
       {selectedStructure && (
-        <RoutineStructurePanel
+        <RoutineStructureDialog
           routineName={selectedStructure.routineName}
           structure={selectedStructure.structure}
           isLoading={selectedStructure.structure === null && !selectedStructure.error}

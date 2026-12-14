@@ -5,11 +5,22 @@ import type {
   ExerciseTypeName,
 } from '../../domain/entities/exercise.js';
 
+export const EXERCISE_SORT_FIELDS = [
+  'id',
+  'name',
+  'description',
+  'intensity',
+  'date',
+] as const;
+export type ExerciseSortField = (typeof EXERCISE_SORT_FIELDS)[number];
+
 export interface ExerciseFilters {
   readonly muscleGroupId?: number | undefined;
   readonly type?: ExerciseTypeName | undefined;
   readonly intensity?: ExerciseIntensity | undefined;
   readonly search?: string | undefined; // parte del nombre, sin distinguir mayúsculas
+  readonly sortBy?: ExerciseSortField | undefined;
+  readonly sortOrder?: 'asc' | 'desc' | undefined;
 }
 
 export interface ExercisePagination {

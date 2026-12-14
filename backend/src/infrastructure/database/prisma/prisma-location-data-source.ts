@@ -12,7 +12,7 @@ import type {
     ILocationPagination,
 } from "../../../application/gateways/location-gateway.js";
 import type { ILocationData } from "../../../domain/entities/location.js";
-import type { PrismaClient } from "./prisma-client.js";
+import type { Prisma, PrismaClient } from "../generated/client.js";
 
 
 // Detecta errores de Prisma por su código, sin depender de las clases generadas.
@@ -64,6 +64,28 @@ const locationWithClientsSelect = {
 
 interface LocationWhere {
     readonly name?: { readonly contains: string; readonly mode: "insensitive" };
+}
+
+// Orden de la gestión de sedes, incluida la cantidad de clientes.
+function locationSearchOrderBy(
+    filters: ILocationFilters,
+): Prisma.LocationOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "asc";
+    switch (filters.sortBy) {
+        case "idLocation":
+            return [{ idLocation: dir }];
+        case "address":
+            return [{ address: dir }, { idLocation: "asc" }];
+        case "clientsCount":
+            return [
+                { clients: { _count: dir } },
+                { name: "asc" },
+                { idLocation: "asc" },
+            ];
+        case "name":
+        case undefined:
+            return [{ name: dir }, { idLocation: "asc" }];
+    }
 }
 
 export class PrismaLocationDataSource implements ILocationDataSource {
@@ -177,7 +199,7 @@ export class PrismaLocationDataSource implements ILocationDataSource {
             this.prisma.location.findMany({
                 where,
                 select: locationWithClientsSelect,
-                orderBy: { name: "asc" },
+                orderBy: locationSearchOrderBy(filters),
                 skip,
                 take: pagination.limit,
             }),

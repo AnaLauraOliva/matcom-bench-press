@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
+import { ASSIGNMENT_STATES } from "../../domain/entities/assignment-state.js";
 import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
 import { GENDERS } from "../../domain/entities/gender.js";
 import { INTENSITY_LEVELS } from "../../domain/entities/instensity-level.js";
@@ -194,6 +195,7 @@ export const openApiDocument = {
         { name: "Entrenadores", description: "Entrenadores y los programas en los que participan." },
         { name: "Clientes", description: "Clientes, sus programas e inscripciones." },
         { name: "Solicitudes de inscripción", description: "Solicitudes pendientes de clientes para inscribirse en programas." },
+        { name: "Solicitudes de creación de rutinas", description: "Solicitudes de jefes de sala para que se elabore una rutina nueva en uno o varios programas." },
     ],
     paths: API_ROUTES.reduce<Record<string, Record<string, unknown>>>(
         (paths, route) => {
@@ -447,6 +449,17 @@ export const openApiDocument = {
                     },
                     validation: {
                         $ref: "#/components/schemas/RoutineValidation",
+                    },
+                    assignmentState: {
+                        type: "string",
+                        enum: ASSIGNMENT_STATES,
+                        description:
+                            "Estado de la asignación de esta rutina al cliente autenticado. Solo se incluye cuando la petición la hace un CLIENT: Activo (vigente), Inactivo (desasignada) o Completado.",
+                    },
+                    active: {
+                        type: "boolean",
+                        description:
+                            "Atajo para clientes: true solo cuando assignmentState es Activo. No se incluye para los demás roles.",
                     },
                 },
             },

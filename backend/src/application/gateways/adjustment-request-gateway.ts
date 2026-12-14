@@ -6,6 +6,20 @@ import type {
 } from "../../domain/entities/adjustment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 
+export const ADJUSTMENT_REQUEST_SORT_FIELDS = [
+    "id",
+    "clientName",
+    "trainerName",
+    "routineName",
+    "reason",
+    "result",
+    "state",
+    "date",
+    "resolvedAt",
+] as const;
+export type AdjustmentRequestSortField =
+    (typeof ADJUSTMENT_REQUEST_SORT_FIELDS)[number];
+
 export interface IAdjustmentRequestFilters {
     readonly state?: AdjustmentRequestState;
     readonly routineId?: number;
@@ -13,6 +27,8 @@ export interface IAdjustmentRequestFilters {
     readonly trainerId?: number;
     readonly dateFrom?: Date;
     readonly dateTo?: Date;
+    readonly sortBy?: AdjustmentRequestSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
     readonly page: number;
     readonly limit: number;
 }
@@ -24,7 +40,6 @@ export interface IAdjustmentRequestPage {
 
 export interface IAdjustmentRequestTarget {
     readonly request: IAdjustmentRequest;
-    readonly attendsRoutineProgram: boolean;
     readonly clientIsActive: boolean;
 }
 

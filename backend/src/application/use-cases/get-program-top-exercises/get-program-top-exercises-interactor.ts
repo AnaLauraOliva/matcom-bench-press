@@ -19,7 +19,7 @@ export class GetProgramTopExercisesInteractor
     ) {}
 
     async execute(
-        { actor, programId, filters }: IGetProgramTopExercisesRequest,
+        { actor, programId, filters, sort }: IGetProgramTopExercisesRequest,
         output: IGetProgramTopExercisesOutputBoundary,
     ): Promise<void> {
         // Misma matriz de acceso que GET /api/programs/:id/routines
@@ -30,7 +30,7 @@ export class GetProgramTopExercisesInteractor
         }
 
         const usage = await this.exerciseUsage.findByProgram(programId);
-        const analysis = this.analyzer.analyze(usage, filters);
+        const analysis = this.analyzer.analyze(usage, filters, sort ?? {});
 
         output.presentSuccess(
             toProgramTopExercisesResponse(

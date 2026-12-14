@@ -184,11 +184,23 @@ export class PrismaExerciseDataSource implements ExerciseDataSource {
     }
     if (query.type) where.classificationByType = { some: { type: { name: query.type } } };
 
+    const sortOrder = query.sortOrder ?? 'asc';
+    const orderBy =
+      query.sortBy === 'id'
+        ? [{ idExercise: sortOrder }]
+        : query.sortBy === 'description'
+          ? [{ description: sortOrder }, { idExercise: 'asc' as const }]
+          : query.sortBy === 'intensity'
+            ? [{ intensity: sortOrder }, { idExercise: 'asc' as const }]
+            : query.sortBy === 'date'
+              ? [{ date: sortOrder }, { idExercise: 'asc' as const }]
+              : [{ name: sortOrder }, { idExercise: 'asc' as const }];
+
     const [rows, total] = await Promise.all([
       this.prisma.exercise.findMany({
         where,
         include: EXERCISE_INCLUDE,
-        orderBy: { name: 'asc' },
+        orderBy,
         skip: query.skip,
         take: query.take,
       }),

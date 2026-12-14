@@ -37,13 +37,13 @@ export class RoutineAssignmentRequestNotFoundError extends ApplicationError {
     }
 }
 
-// La rutina no pertenece a ningún programa en el que esté inscrito el cliente.
+// La rutina no comparte ningún programa activo con una inscripción activa del cliente.
 export class RoutineNotSharedWithClientError extends ApplicationError {
     readonly code = "ROUTINE_NOT_SHARED_WITH_CLIENT";
 
     constructor(routineId: number, clientId: number) {
         super(
-            `La rutina ${routineId} no pertenece a ningún programa en el que esté inscrito el cliente ${clientId}.`,
+            `La rutina ${routineId} no comparte ningún programa activo con una inscripción activa del cliente ${clientId}.`,
         );
     }
 }

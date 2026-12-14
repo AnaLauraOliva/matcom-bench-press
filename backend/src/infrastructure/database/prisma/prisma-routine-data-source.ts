@@ -1,9 +1,15 @@
 import {
     INewRoutineData,
+    IPendingRoutineSort,
     IRoutineFilters,
     IRoutineValidationHistoryFilters,
     IUpdateRoutineData,
+    RoutineSortField,
 } from "../../../application/gateways/routine-gateway.js";
+import {
+    type AssignmentState,
+    isAssignmentState,
+} from "../../../domain/entities/assignment-state.js";
 import { IProgramGenerationTarget } from "../../../domain/entities/routine-generation.js";
 import { IRoutineValidation } from "../../../domain/entities/routine-summary.js";
 import { IUserActor } from "../../../domain/entities/user-actor.js";
@@ -275,29 +281,97 @@ function routineProgramWhere(
     return { AND: conditions };
 }
 
-function routineOrderBy(filters: IRoutineFilters): Prisma.RoutineOrderByWithRelationInput[] {
+function routineOrderBy(filters: {
+    readonly sortBy?: RoutineSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
+}): Prisma.RoutineOrderByWithRelationInput[] {
     const sortOrder = filters.sortOrder ?? "desc";
     switch (filters.sortBy) {
+        case "id":
+            return [{ idRoutine: sortOrder }];
         case "name":
-            return [{name: sortOrder}, {idRoutine: "desc"}]
+            return [{ name: sortOrder }, { idRoutine: "desc" }];
         case "strength":
-            return [{strength: sortOrder}, {idRoutine: "desc"}]
+            return [{ strength: sortOrder }, { idRoutine: "desc" }];
         case "cardio":
-            return [{cardio: sortOrder}, {idRoutine: "desc"}]
+            return [{ cardio: sortOrder }, { idRoutine: "desc" }];
         case "flexibility":
-            return [{flexibility: sortOrder}, {idRoutine: "desc"}]
+            return [{ flexibility: sortOrder }, { idRoutine: "desc" }];
         case "exercisesNumber":
-            return [{exercisesNumber: sortOrder}, {idRoutine: "desc"}]
+            return [{ exercisesNumber: sortOrder }, { idRoutine: "desc" }];
         case "validationDate":
             return [
-                {validateRoutine: {date: sortOrder}},
-                {idRoutine: "desc"},
-            ]
+                { validateRoutine: { date: sortOrder } },
+                { idRoutine: "desc" },
+            ];
+        case "validationStatus":
+            return [
+                { validateRoutine: { approved: sortOrder } },
+                { idRoutine: "desc" },
+            ];
+        case "validatorName":
+            return [
+                {
+                    validateRoutine: {
+                        validator: { trainer: { user: { name: sortOrder } } },
+                    },
+                },
+                { idRoutine: "desc" },
+            ];
+        case "validationObservations":
+            return [
+                { validateRoutine: { observations: sortOrder } },
+                { idRoutine: "desc" },
+            ];
+        case "creatorName":
+            return [
+                { creator: { user: { name: sortOrder } } },
+                { idRoutine: "desc" },
+            ];
+        case "creatorSpecialty":
+            return [
+                { creator: { specialty: sortOrder } },
+                { idRoutine: "desc" },
+            ];
+        case "assignedClientsCount":
+            return [
+                { assignedRoutines: { _count: sortOrder } },
+                { idRoutine: "desc" },
+            ];
+        case "automaticGeneration":
+            return [{ automaticGeneration: sortOrder }, { idRoutine: "desc" }];
+        // assignmentState y active dependen del cliente que consulta; se
+        // resuelven en memoria y sin estado se conserva el orden por fecha.
+        case "assignmentState":
+        case "active":
         case "date":
         case undefined:
-            return [{date: sortOrder}, {idRoutine: "desc"}]
+            return [{ date: sortOrder }, { idRoutine: "desc" }];
     }
 }
+function pendingRoutineOrderBy(
+    order?: IPendingRoutineSort,
+): Prisma.RoutineOrderByWithRelationInput[] {
+    const sortOrder = order?.sortOrder ?? "desc";
+    switch (order?.sortBy) {
+        case "id":
+            return [{ idRoutine: sortOrder }];
+        case "name":
+            return [{ name: sortOrder }, { idRoutine: "desc" }];
+        case "creatorName":
+            return [
+                { creator: { user: { name: sortOrder } } },
+                { idRoutine: "desc" },
+            ];
+        case "date":
+        case undefined:
+            return [{ date: sortOrder }, { idRoutine: "desc" }];
+        // programName se desempata en memoria (es una relación a varios).
+        case "programName":
+            return [{ date: "desc" }, { idRoutine: "desc" }];
+    }
+}
+
 function toValidationRecord(
     record: RoutineBaseRow["validateRoutine"],
 ): IRoutineValidation {
@@ -318,7 +392,10 @@ function toValidationRecord(
         observations: record.observations,
     };
 }
-function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
+function toBaseRecord(
+    row: RoutineBaseRow,
+    assignmentState?: AssignmentState,
+): IRoutineBaseRecord {
     return {
         idRoutine: row.idRoutine,
         name: row.name,
@@ -338,6 +415,7 @@ function toBaseRecord(row: RoutineBaseRow): IRoutineBaseRecord {
         ),
         assignedClientsCount: row._count.assignedRoutines,
         automaticGeneration: row.automaticGeneration,
+        ...(assignmentState !== undefined ? { assignmentState } : {}),
     };
 }
 
@@ -471,7 +549,7 @@ const routineBaseSelect = (actorId: number) =>
         },
         assignedRoutines: {
             where: { idClient: actorId },
-            select: { idClient: true },
+            select: { idClient: true, state: true },
         },
         _count: { select: { assignedRoutines: true } },
     }) satisfies Prisma.RoutineSelect;
@@ -555,8 +633,15 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
             select: routineBaseSelect(actor.idUser),
         });
         if (row === null) return null;
+        const rawAssignmentState = row.assignedRoutines[0]?.state;
         return {
-            ...toBaseRecord(row),
+            ...toBaseRecord(
+                row,
+                rawAssignmentState !== undefined &&
+                    isAssignmentState(rawAssignmentState)
+                    ? rawAssignmentState
+                    : undefined,
+            ),
             isAssigned: row.assignedRoutines.length > 0,
             hasGenerationPermission: row.routineBelongProgram.some(
                 (p) => p.trainingProgram.generateRoutinePermission.length > 0,
@@ -576,23 +661,107 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
     }
     async findManyByScope(
         scope: RoutineAccessScope,
-        { page, limit }: IListRoutinesPagination,
+        pagination: IListRoutinesPagination,
     ): Promise<IListRoutinesRecordPage> {
+        const { page, limit } = pagination;
         const where = routineWhere(scope);
+
+        // `assignmentState`/`active` solo existen para el cliente asignado y se
+        // calculan tras leer las asignaciones; se ordena el conjunto completo
+        // filtrado y se pagina en memoria.
+        if (
+            scope.kind === "assigned" &&
+            (pagination.sortBy === "assignmentState" ||
+                pagination.sortBy === "active")
+        ) {
+            const rows = await this.prisma.routine.findMany({
+                where,
+                select: routineListSelect(),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+            });
+            const assignmentStates = await this.findAssignmentStates(
+                scope.idClient,
+                rows.map((row) => row.idRoutine),
+            );
+            const records = rows.map((row) =>
+                toBaseRecord(row, assignmentStates.get(row.idRoutine)),
+            );
+            const direction = pagination.sortOrder === "desc" ? -1 : 1;
+            const sortValue = (
+                record: IRoutineBaseRecord,
+            ): string | boolean | null =>
+                pagination.sortBy === "active"
+                    ? record.assignmentState === "Activo"
+                    : (record.assignmentState ?? null);
+            records.sort((a, b) => {
+                const aValue = sortValue(a);
+                const bValue = sortValue(b);
+                // Los valores nulos se mantienen al final en ambos sentidos.
+                if (aValue === null && bValue !== null) return 1;
+                if (bValue === null && aValue !== null) return -1;
+                const comparison =
+                    typeof aValue === "boolean" &&
+                    typeof bValue === "boolean"
+                        ? Number(aValue) - Number(bValue)
+                        : String(aValue).localeCompare(String(bValue), "es", {
+                              sensitivity: "base",
+                          });
+                return (
+                    comparison * direction ||
+                    b.date.getTime() - a.date.getTime() ||
+                    b.idRoutine - a.idRoutine
+                );
+            });
+            return {
+                routines: records.slice((page - 1) * limit, page * limit),
+                total: records.length,
+            };
+        }
+
         const [rows, total] = await Promise.all([
             this.prisma.routine.findMany({
                 where,
                 select: routineListSelect(),
-                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                orderBy: routineOrderBy(pagination),
                 skip: (page - 1) * limit,
                 take: limit,
             }),
             this.prisma.routine.count({ where }),
         ]);
+        // Cuando consulta un cliente se añade el estado de cada asignación
+        // para que sepa cuál de sus rutinas está activa, inactiva o completada.
+        const assignmentStates =
+            scope.kind === "assigned"
+                ? await this.findAssignmentStates(
+                      scope.idClient,
+                      rows.map((row) => row.idRoutine),
+                  )
+                : undefined;
         return {
-            routines: rows.map((row) => toBaseRecord(row)),
+            routines: rows.map((row) =>
+                toBaseRecord(row, assignmentStates?.get(row.idRoutine)),
+            ),
             total,
         };
+    }
+
+    // Estado de las asignaciones cliente-rutina para las rutinas indicadas.
+    private async findAssignmentStates(
+        clientId: number,
+        routineIds: readonly number[],
+    ): Promise<Map<number, AssignmentState>> {
+        if (routineIds.length === 0) return new Map();
+        const rows = await this.prisma.assignedRoutine.findMany({
+            where: { idClient: clientId, idRoutine: { in: [...routineIds] } },
+            select: { idRoutine: true, state: true },
+        });
+        const states = new Map<number, AssignmentState>();
+        for (const row of rows) {
+            if (isAssignmentState(row.state)) {
+                states.set(row.idRoutine, row.state);
+            }
+        }
+        return states;
     }
 
     async findManyByProgram(
@@ -654,7 +823,9 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
                 pendingPromise,
             ]);
             return {
-                routines: [...validated, ...pending].map(toBaseRecord),
+                routines: [...validated, ...pending].map((row) =>
+                    toBaseRecord(row),
+                ),
                 total: validatedTotal + pendingTotal,
             };
         }
@@ -677,13 +848,44 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
     async findPendingByValidationPermission(
         idTrainer: number,
         { page, limit }: IListRoutinesPagination,
+        order?: IPendingRoutineSort,
     ): Promise<IListPendingRoutinesRecordPage> {
         const where = pendingRoutineWhere(idTrainer);
+
+        // El nombre del programa vive en una relación a varios; para ordenar
+        // por él se trae todo el conjunto filtrado y se pagina en memoria.
+        if (order?.sortBy === "programName") {
+            const rows = await this.prisma.routine.findMany({
+                where,
+                select: pendingRoutineSelect(idTrainer),
+                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+            });
+            const direction = order.sortOrder === "desc" ? -1 : 1;
+            const records = rows
+                .map(toPendingRoutineRecord)
+                .filter(
+                    (record): record is IPendingRoutineRecord =>
+                        record !== null,
+                )
+                .sort(
+                    (a, b) =>
+                        a.programName.localeCompare(b.programName, "es", {
+                            sensitivity: "base",
+                        }) * direction ||
+                        b.date.getTime() - a.date.getTime() ||
+                        b.idRoutine - a.idRoutine,
+                );
+            return {
+                routines: records.slice((page - 1) * limit, page * limit),
+                total: records.length,
+            };
+        }
+
         const [rows, total] = await Promise.all([
             this.prisma.routine.findMany({
                 where,
                 select: pendingRoutineSelect(idTrainer),
-                orderBy: [{ date: "desc" }, { idRoutine: "desc" }],
+                orderBy: pendingRoutineOrderBy(order),
                 skip: (page - 1) * limit,
                 take: limit,
             }),

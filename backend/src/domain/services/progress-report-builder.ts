@@ -6,9 +6,37 @@ import type {
     IProgressProgram,
     IProgressProgramPoint,
     IProgressReport,
+    IProgressReportSort,
     IProgressRoutinePoint,
     IProgressSession,
+    ProgressClientSortField,
+    ProgressMonthSortField,
+    ProgressProgramSortField,
+    ProgressRoutineSortField,
+    ProgressSessionSortField,
 } from "../entities/progress-report.js";
+import type { SortDirection } from "../entities/sort.js";
+import {
+    compareDates,
+    compareNullableDates,
+    compareNullableNumbers,
+    compareNumbers,
+    compareStrings,
+    resolveDirection,
+} from "./sorting.js";
+
+// Ids, nombres y etiquetas se ordenan ascendente por defecto; el resto
+// (métricas y fechas) descendente.
+const ASCENDING_BY_DEFAULT = new Set<string>([
+    "programId",
+    "programName",
+    "routineId",
+    "routineName",
+    "clientId",
+    "clientName",
+    "id",
+    "month",
+]);
 
 function round2(value: number): number {
     return Math.round(value * 100) / 100;
@@ -201,6 +229,265 @@ function buildClientPoints(
         .sort((a, b) => a.clientName.localeCompare(b.clientName));
 }
 
+function compareMetricsField(
+    field: string,
+    a: IProgressMetrics,
+    b: IProgressMetrics,
+    direction: SortDirection,
+): number | null {
+    switch (field) {
+        case "sessions":
+            return compareNumbers(a.sessions, b.sessions, direction);
+        case "totalMinutes":
+            return compareNumbers(a.totalMinutes, b.totalMinutes, direction);
+        case "averageDurationMinutes":
+            return compareNumbers(
+                a.averageDurationMinutes,
+                b.averageDurationMinutes,
+                direction,
+            );
+        case "averageCompletionRate":
+            return compareNumbers(
+                a.averageCompletionRate,
+                b.averageCompletionRate,
+                direction,
+            );
+        case "completedExercises":
+            return compareNumbers(
+                a.completedExercises,
+                b.completedExercises,
+                direction,
+            );
+        case "executedExercises":
+            return compareNumbers(
+                a.executedExercises,
+                b.executedExercises,
+                direction,
+            );
+        case "totalRoutineExercises":
+            return compareNumbers(
+                a.totalRoutineExercises,
+                b.totalRoutineExercises,
+                direction,
+            );
+        case "firstSessionDate":
+            return compareNullableDates(
+                a.firstSessionDate,
+                b.firstSessionDate,
+                direction,
+            );
+        case "lastSessionDate":
+            return compareNullableDates(
+                a.lastSessionDate,
+                b.lastSessionDate,
+                direction,
+            );
+        default:
+            return null;
+    }
+}
+
+function compareProgramField(
+    field: ProgressProgramSortField,
+    a: IProgressProgramPoint,
+    b: IProgressProgramPoint,
+    direction: SortDirection,
+): number {
+    if (field === "programId")
+        return compareNumbers(a.programId, b.programId, direction);
+    if (field === "programName")
+        return compareStrings(a.programName, b.programName, direction);
+    return compareMetricsField(field, a, b, direction) ?? 0;
+}
+
+function compareRoutineField(
+    field: ProgressRoutineSortField,
+    a: IProgressRoutinePoint,
+    b: IProgressRoutinePoint,
+    direction: SortDirection,
+): number {
+    if (field === "routineId")
+        return compareNumbers(a.routineId, b.routineId, direction);
+    if (field === "routineName")
+        return compareStrings(a.routineName, b.routineName, direction);
+    return compareMetricsField(field, a, b, direction) ?? 0;
+}
+
+function compareClientField(
+    field: ProgressClientSortField,
+    a: IProgressClientPoint,
+    b: IProgressClientPoint,
+    direction: SortDirection,
+): number {
+    if (field === "clientId")
+        return compareNumbers(a.clientId, b.clientId, direction);
+    if (field === "clientName")
+        return compareStrings(a.clientName, b.clientName, direction);
+    return compareMetricsField(field, a, b, direction) ?? 0;
+}
+
+function compareMonthField(
+    field: ProgressMonthSortField,
+    a: IProgressMonthPoint,
+    b: IProgressMonthPoint,
+    direction: SortDirection,
+): number {
+    if (field === "month")
+        return compareStrings(a.month, b.month, direction);
+    return compareMetricsField(field, a, b, direction) ?? 0;
+}
+
+function compareSessionField(
+    field: ProgressSessionSortField,
+    a: IProgressSession,
+    b: IProgressSession,
+    direction: SortDirection,
+): number {
+    switch (field) {
+        case "id":
+            return compareNumbers(a.sessionId, b.sessionId, direction);
+        case "clientId":
+            return compareNumbers(a.clientId, b.clientId, direction);
+        case "clientName":
+            return compareStrings(a.clientName, b.clientName, direction);
+        case "routineId":
+            return compareNumbers(a.routineId, b.routineId, direction);
+        case "routineName":
+            return compareStrings(a.routineName, b.routineName, direction);
+        case "date":
+            return compareDates(a.date, b.date, direction);
+        case "durationMinutes":
+            return compareNumbers(
+                a.durationMinutes,
+                b.durationMinutes,
+                direction,
+            );
+        case "completionRate":
+            return compareNumbers(
+                a.completionRate,
+                b.completionRate,
+                direction,
+            );
+        case "executedExercises":
+            return compareNumbers(
+                a.executedExercises,
+                b.executedExercises,
+                direction,
+            );
+        case "completedExercises":
+            return compareNumbers(
+                a.completedExercises,
+                b.completedExercises,
+                direction,
+            );
+        case "totalRoutineExercises":
+            return compareNumbers(
+                a.totalRoutineExercises,
+                b.totalRoutineExercises,
+                direction,
+            );
+        default:
+            return 0;
+    }
+}
+
+function sortProgramPoints(
+    points: readonly IProgressProgramPoint[],
+    sort: IProgressReportSort,
+): IProgressProgramPoint[] {
+    const field = sort.programSortBy;
+    if (field === undefined) return [...points];
+    const direction = resolveDirection(
+        sort.programSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...points].sort(
+        (a, b) =>
+            compareProgramField(field, a, b, direction) ||
+            a.programName.localeCompare(b.programName, "es", {
+                sensitivity: "base",
+            }) ||
+            a.programId - b.programId,
+    );
+}
+
+function sortRoutinePoints(
+    points: readonly IProgressRoutinePoint[],
+    sort: IProgressReportSort,
+): IProgressRoutinePoint[] {
+    const field = sort.routineSortBy;
+    if (field === undefined) return [...points];
+    const direction = resolveDirection(
+        sort.routineSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...points].sort(
+        (a, b) =>
+            compareRoutineField(field, a, b, direction) ||
+            a.routineName.localeCompare(b.routineName, "es", {
+                sensitivity: "base",
+            }) ||
+            a.routineId - b.routineId,
+    );
+}
+
+function sortClientPoints(
+    points: readonly IProgressClientPoint[],
+    sort: IProgressReportSort,
+): IProgressClientPoint[] {
+    const field = sort.clientSortBy;
+    if (field === undefined) return [...points];
+    const direction = resolveDirection(
+        sort.clientSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...points].sort(
+        (a, b) =>
+            compareClientField(field, a, b, direction) ||
+            a.clientName.localeCompare(b.clientName, "es", {
+                sensitivity: "base",
+            }) ||
+            a.clientId - b.clientId,
+    );
+}
+
+function sortMonthPoints(
+    points: readonly IProgressMonthPoint[],
+    sort: IProgressReportSort,
+): IProgressMonthPoint[] {
+    const field = sort.monthSortBy;
+    if (field === undefined) return [...points];
+    const direction = resolveDirection(
+        sort.monthSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...points].sort(
+        (a, b) =>
+            compareMonthField(field, a, b, direction) ||
+            a.month.localeCompare(b.month),
+    );
+}
+
+function sortSessionPoints(
+    sessions: readonly IProgressSession[],
+    sort: IProgressReportSort,
+): IProgressSession[] {
+    const field = sort.sessionSortBy;
+    if (field === undefined) return [...sessions];
+    const direction = resolveDirection(
+        sort.sessionSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...sessions].sort(
+        (a, b) => compareSessionField(field, a, b, direction) || newestFirst(a, b),
+    );
+}
+
 // Agrega las sesiones en el reporte que consume el frontend.
 export function buildProgressReport(
     sessions: readonly IProgressSession[],
@@ -208,20 +495,22 @@ export function buildProgressReport(
     recentLimit: number,
     receivedPrograms: readonly IProgressProgram[] = [],
     programId?: number,
+    sort: IProgressReportSort = {},
 ): IProgressReport {
     return {
         client,
         summary: buildProgressMetrics(sessions),
-        byProgram: buildProgramPoints(
-            sessions,
-            receivedPrograms,
-            programId,
+        byProgram: sortProgramPoints(
+            buildProgramPoints(sessions, receivedPrograms, programId),
+            sort,
         ),
-        byMonth: buildMonthPoints(sessions),
-        byRoutine: buildRoutinePoints(sessions),
-        byClient: buildClientPoints(sessions),
-        recentSessions: [...sessions]
-            .sort(newestFirst)
-            .slice(0, recentLimit),
+        byMonth: sortMonthPoints(buildMonthPoints(sessions), sort),
+        byRoutine: sortRoutinePoints(buildRoutinePoints(sessions), sort),
+        byClient: sortClientPoints(buildClientPoints(sessions), sort),
+        // Primero se eligen las más recientes y después se ordena la selección.
+        recentSessions: sortSessionPoints(
+            [...sessions].sort(newestFirst).slice(0, recentLimit),
+            sort,
+        ),
     };
 }
