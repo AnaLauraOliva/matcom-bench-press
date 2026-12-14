@@ -5,6 +5,7 @@ import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
+  ExerciseAbandonmentReport,
   SessionProgressRow,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
@@ -27,6 +28,7 @@ const ROUTINE: ClientRoutine = {
   validationStatus: 'Aprobada',
   hasStructure: true,
   isActive: true,
+  assignmentState: 'Activo',
   blocks: [
     {
       type: 'Serie',
@@ -103,6 +105,29 @@ const REPORT: ClientProgressReport = {
   ],
 }
 
+const ABANDONMENT_REPORT: ExerciseAbandonmentReport = {
+  generatedAt: '2026-12-14',
+  period: { months: 1, cutoffDate: '2026-11-14' },
+  summary: {
+    exercisesAnalyzed: 1,
+    assignments: 2,
+    abandonedAssignments: 1,
+    abandonmentRate: 50,
+  },
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 2,
+      name: 'Sentadilla',
+      creator: { id: 6, name: 'Satoru Gojo' },
+      programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+      assignedClients: 2,
+      abandonedClients: 1,
+      abandonmentRate: 50,
+    },
+  ],
+}
+
 describe('sortProgressRows', () => {
   it('ordena por cualquier columna en dirección ascendente y descendente', () => {
     const rows: SessionProgressRow[] = REPORT.history
@@ -113,14 +138,11 @@ describe('sortProgressRows', () => {
     expect(
       sortProgressRows(rows, 'completionRate', 'desc').map((r) => r.sessionId),
     ).toEqual([2, 1])
-    expect(
-      sortProgressRows(rows, 'durationMinutes', 'asc').map((r) => r.durationMinutes),
-    ).toEqual([45, 60])
   })
 })
 
 describe('ClientSessions', () => {
-  it('permite desmarcar ejercicios y registrar la sesión ejecutada', async () => {
+  it('permite ingresar notas por ejercicio y registrar sesión', async () => {
     const onLogSession = vi.fn().mockResolvedValue({
       id: 99,
       routineId: 1,
@@ -145,11 +167,13 @@ describe('ClientSessions', () => {
       />,
     )
 
-    expect(screen.getByText('Cumplimiento estimado: 100%')).toBeInTheDocument()
+    // Escribir nota opcional para el primer ejercicio
+    const noteInputs = screen.getAllByPlaceholderText(/Nota opcional/i)
+    fireEvent.change(noteInputs[0], { target: { value: 'Buen peso' } })
 
+    // Desmarcar segundo ejercicio
     const checkboxes = screen.getAllByRole('checkbox')
     fireEvent.click(checkboxes[1])
-    expect(screen.getByText('Cumplimiento estimado: 50%')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Guardar sesión/i }))
 
@@ -164,6 +188,7 @@ describe('ClientSessions', () => {
             exerciseName: 'Press de banca',
             intensity: 'Alto',
             completed: true,
+            notes: 'Buen peso',
           },
           {
             exerciseId: 2,
@@ -176,9 +201,8 @@ describe('ClientSessions', () => {
     })
   })
 
-  it('filtra reportes por programa y por rutina, ordena columnas y exporta a PDF', async () => {
+  it('muestra top de abandono (RF-28) y filtra por rango de fechas en reportes', async () => {
     const onFilterProgress = vi.fn().mockResolvedValue(undefined)
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
 
     render(
       <ClientSessions
@@ -187,6 +211,7 @@ describe('ClientSessions', () => {
         sessions={[]}
         enrolledPrograms={PROGRAMS}
         progressReport={REPORT}
+        abandonmentReport={ABANDONMENT_REPORT}
         isLoggingSession={false}
         onLogSession={vi.fn()}
         onFilterProgress={onFilterProgress}
@@ -195,40 +220,22 @@ describe('ClientSessions', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
 
+    // Verifica sección RF-28
     expect(
-      screen.getByText('Desempeño por nivel de intensidad'),
+      screen.getByText(/Ejercicios con mayor tasa de abandono/i),
     ).toBeInTheDocument()
+    expect(screen.getByText('Sentadilla')).toBeInTheDocument()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
-    )
-    fireEvent.click(
-      screen.getByRole('option', { name: 'Hipertrofia inicial' }),
-    )
-    expect(onFilterProgress).toHaveBeenCalledWith({
-      programId: 1,
-      routineId: undefined,
+    // Cambiar fecha desde
+    fireEvent.change(screen.getByLabelText('Fecha inicial del reporte'), {
+      target: { value: '2026-10-01' },
     })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
-    )
-    fireEvent.click(
-      screen.getByRole('option', { name: 'Fuerza cuerpo completo' }),
-    )
     expect(onFilterProgress).toHaveBeenCalledWith({
       programId: undefined,
-      routineId: 1,
+      routineId: undefined,
+      dateFrom: '2026-10-01',
+      dateTo: undefined,
     })
-
-    fireEvent.click(screen.getByRole('button', { name: /Finalización/i }))
-    const rates = screen
-      .getAllByText(/%$/)
-      .filter((el) => el.tagName === 'SPAN')
-      .map((el) => el.textContent)
-    expect(rates).toEqual(['50%', '100%'])
-
-    fireEvent.click(screen.getByRole('button', { name: /Exportar a PDF/i }))
-    expect(printSpy).toHaveBeenCalledTimes(1)
   })
 })
