@@ -4,6 +4,7 @@ import apiClient from '../http/apiClient'
 import type { ClientRepository } from '../../application/ports/ClientRepository'
 import type {
   ClientProfile,
+  GymProgram,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
@@ -26,12 +27,14 @@ import {
   mapAdjustmentRequest,
   mapClientProfile,
   mapClientRoutine,
+  mapGymProgram,
   mapTrainerOption,
   mapWorkoutSession,
   type ApiAdjustmentRequest,
   type ApiAdjustmentTrainerOption,
   type ApiClientProgramEnrollment,
   type ApiClientUserDetails,
+  type ApiGymProgram,
   type ApiWorkoutSession,
 } from './clientMappers'
 
@@ -60,7 +63,7 @@ function isRouteNotImplemented(error: unknown): boolean {
 /**
  * Adaptador HTTP conectado a los endpoints reales del backend:
  * - GET/PATCH /api/users/:id y PATCH /api/users/:id/deactivate
- * - GET /api/clients/:id/programs
+ * - GET /api/clients/:id/programs y GET /api/programs
  * - GET /api/routines y GET /api/routines/:id?blocks=true
  * - GET /api/routines/:id/adjustment-trainers
  * - GET/POST /api/adjustment-requests y PATCH /api/adjustment-requests/:id
@@ -90,13 +93,41 @@ export class HttpClientRepository implements ClientRepository {
     }
   }
 
+  async getGymPrograms(): Promise<GymProgram[]> {
+    try {
+      const response = await apiClient.get<{ programs: ApiGymProgram[] }>(
+        '/programs',
+        { params: { page: 1, limit: 100 } },
+      )
+      return response.data.programs.map(mapGymProgram)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudieron cargar los programas del gimnasio.',
+      )
+    }
+  }
+
   async updateProfile(
     idUser: number,
     input: UpdateClientProfileInput,
   ): Promise<ClientProfile> {
     try {
+      const payload = {
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        age: input.age,
+        gender: input.gender,
+        idLocation: input.idLocation,
+        ...(input.password ? { password: input.password } : {}),
+      }
+
       const [userResponse, programsResponse] = await Promise.all([
-        apiClient.patch<{ user: ApiClientUserDetails }>(`/users/${idUser}`, input),
+        apiClient.patch<{ user: ApiClientUserDetails }>(
+          `/users/${idUser}`,
+          payload,
+        ),
         apiClient.get<{ enrollments: ApiClientProgramEnrollment[] }>(
           `/clients/${idUser}/programs`,
         ),

@@ -2,6 +2,7 @@ import type {
   ClientGender,
   ClientProfile,
   ClientProgram,
+  GymProgram,
 } from '../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
@@ -53,6 +54,17 @@ export type ApiClientProgramEnrollment = {
   programActive: boolean
   state: string
   registrationDate: string
+}
+
+/** Programa devuelto por `GET /api/programs`. */
+export type ApiGymProgram = {
+  programId: number
+  name: string
+  objective: string
+  description: string
+  active: boolean
+  routineCount: number
+  enrolledClientsCount: number
 }
 
 /** Entrenador elegible devuelto por `GET /api/routines/:id/adjustment-trainers`. */
@@ -110,6 +122,19 @@ export function mapClientProgram(
     programActive: enrollment.programActive,
     state: enrollment.state,
     registrationDate: enrollment.registrationDate.slice(0, 10),
+  }
+}
+
+/** Convierte un programa del catálogo general al modelo de dominio. */
+export function mapGymProgram(program: ApiGymProgram): GymProgram {
+  return {
+    programId: program.programId,
+    name: program.name,
+    objective: program.objective,
+    description: program.description,
+    active: program.active,
+    routineCount: program.routineCount,
+    enrolledClientsCount: program.enrolledClientsCount,
   }
 }
 
