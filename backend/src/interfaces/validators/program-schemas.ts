@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { ROUTINE_ASSIGNMENT_FILTERS } from "../../application/gateways/routine-gateway.js";
+import {
+    PROGRAM_SORT_FIELDS,
+} from "../../application/gateways/program-gateway.js";
+import {
+    ROUTINE_ASSIGNMENT_FILTERS,
+    ROUTINE_SORT_FIELDS,
+} from "../../application/gateways/routine-gateway.js";
 import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routine-summary.js";
 
 export const programIdParamsSchema = z.object({
@@ -15,6 +21,16 @@ export const listProgramsQuerySchema = z.object({
     active: booleanQuery.optional(),
     canGenerate: booleanQuery.optional(),
     canValidate: booleanQuery.optional(),
+    sortBy: z
+        .enum(PROGRAM_SORT_FIELDS)
+        .optional()
+        .describe(
+            "Campo de orden: programId, name, description, objective, active, routineCount, enrolledClientsCount o attends.",
+        ),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
      page: z.coerce
         .number()
         .int()
@@ -27,16 +43,6 @@ export const listProgramsQuerySchema = z.object({
         .max(100)
         .default(20),
 });
-
-export const ROUTINE_SORT_FIELDS = [
-    "date",
-    "name",
-    "strength",
-    "cardio",
-    "flexibility",
-    "exercisesNumber",
-    "validationDate",
-] as const;
 
 const isoDateStart = z.iso
     .date()

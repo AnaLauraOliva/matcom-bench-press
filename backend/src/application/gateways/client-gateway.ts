@@ -8,6 +8,22 @@ import type { MemberAccessScope } from "../../domain/policies/member-access-scop
 
 export const CLIENT_SORT_FIELDS = ["name", "age", "registerDate"] as const;
 
+// Campos por los que se puede ordenar la lista de programas de un cliente.
+export const CLIENT_ENROLLMENT_SORT_FIELDS = [
+    "programId",
+    "programName",
+    "programObjective",
+    "programActive",
+    "state",
+    "registrationDate",
+] as const;
+export type ClientEnrollmentSortField =
+    (typeof CLIENT_ENROLLMENT_SORT_FIELDS)[number];
+export interface IClientEnrollmentSort {
+    readonly sortBy?: ClientEnrollmentSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
+}
+
 export interface IClientFilters {
     readonly search?: string | undefined;
     readonly locationId?: number | undefined;
@@ -37,6 +53,7 @@ export interface IClientGateway {
         clientId: number,
         scope: MemberAccessScope,
         state?: EnrollmentState,
+        order?: IClientEnrollmentSort,
     ): Promise<IClientProgramEnrollment[]>;
     findEnrollment(clientId: number, programId: number): Promise<IClientProgramEnrollment | null>;
     updateEnrollmentState(

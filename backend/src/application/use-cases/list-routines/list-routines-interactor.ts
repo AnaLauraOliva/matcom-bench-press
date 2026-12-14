@@ -20,6 +20,8 @@ export class ListRoutinesInteractor implements IListRoutinesInputBoundary {
         const result = await this.routines.findManyByScope(scope, {
             page: request.page,
             limit: request.limit,
+            sortBy: request.sortBy,
+            sortOrder: request.sortOrder,
         });
 
         output.presentSuccess({

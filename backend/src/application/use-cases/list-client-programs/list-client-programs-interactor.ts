@@ -19,7 +19,7 @@ export class ListClientProgramsInteractor implements IListClientProgramsInputBou
         private readonly policy: ClientAccessPolicy,
     ) {}
     async execute(request: IListClientProgramsRequest, output: IListClientProgramsOutputBoundary): Promise<void> {
-        const { actor, clientId, state } = request;
+        const { actor, clientId, state, order } = request;
         // Primero el permiso, para no revelar si el cliente existe
         if (!this.policy.canViewEnrollments(actor, clientId)) {
             output.presentFailure(new ClientAccessDeniedError());
@@ -30,7 +30,12 @@ export class ListClientProgramsInteractor implements IListClientProgramsInputBou
             return;
         }
         const scope = this.policy.enrollmentScopeFor(actor);
-        const enrollments = await this.clients.findEnrollments(clientId, scope, state);
+        const enrollments = await this.clients.findEnrollments(
+            clientId,
+            scope,
+            state,
+            order,
+        );
         output.presentSuccess({
             clientId,
             enrollments: enrollments.map(toClientProgramEnrollmentResponse),

@@ -4,7 +4,7 @@ import { validationError } from "../http/http-responses.js";
 import type { IHttpRequest, IHttpResponse } from "../http/http-types.js";
 import type { SessionResolver } from "../http/session-resolver.js";
 import { ListValidationRoutinesPresenter } from "../presenters/list-validation-routines-presenter.js";
-import { routineListQuerySchema } from "../validators/routine-schemas.js";
+import { pendingRoutinesQuerySchema } from "../validators/routine-schemas.js";
 import { AuthenticatedController } from "./authenticated-controller.js";
 
 export class ListValidationRoutinesController extends AuthenticatedController {
@@ -19,11 +19,19 @@ export class ListValidationRoutinesController extends AuthenticatedController {
         actor: IUserActor,
         request: IHttpRequest,
     ): Promise<IHttpResponse> {
-        const query = routineListQuerySchema.safeParse(request.query);
+        const query = pendingRoutinesQuerySchema.safeParse(request.query);
         if (!query.success) return validationError(query.error);
         const presenter = new ListValidationRoutinesPresenter();
         await this.listValidationRoutines.execute(
-            { actor, page: query.data.page, limit: query.data.limit },
+            {
+                actor,
+                page: query.data.page,
+                limit: query.data.limit,
+                order: {
+                    sortBy: query.data.sortBy,
+                    sortOrder: query.data.sortOrder,
+                },
+            },
             presenter,
         );
         return presenter.getViewModel();

@@ -4,7 +4,11 @@ import { loginSchema, registerSchema } from "../validators/auth-schemas.js";
 import { EXERCISE_INTENSITIES, EXERCISE_TYPES } from "../../domain/entities/exercise.js";
 import { ADJUSTMENT_REQUEST_STATES } from "../../domain/entities/adjustment-request.js";
 import { ROUTINE_CREATION_REQUEST_STATES } from "../../domain/entities/routine-creation-request.js";
-import { createExerciseBodySchema, updateExerciseBodySchema } from "../validators/exercise-schemas.js";
+import {
+    createExerciseBodySchema,
+    listExercisesQuerySchema,
+    updateExerciseBodySchema,
+} from "../validators/exercise-schemas.js";
 import {
     createAdjustmentRequestBodySchema,
     listAdjustmentRequestsQuerySchema,
@@ -14,6 +18,7 @@ import {
     rejectRoutineBodySchema,
     generateRoutineBodySchema,
     manualRoutineBodySchema,
+    pendingRoutinesQuerySchema,
     routineBlocksQuerySchema,
     routineListQuerySchema,
     routineValidationHistoryQuerySchema,
@@ -1494,7 +1499,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listLocationsWithAccess",
         summary: "Listar sedes con cantidad de clientes",
         description:
-            "Devuelve las sedes paginadas junto con la cantidad de clientes de cada una. Disponible para cualquier usuario autenticado. Acepta `search`, `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las sedes paginadas junto con la cantidad de clientes de cada una. Disponible para cualquier usuario autenticado. Acepta `search`, `sortBy` (idLocation, name, address, clientsCount), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Sedes",
         auth: "required",
         querySchema: listLocationQuerySchema,
@@ -1810,9 +1815,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         path: "/api/exercises",
         controller: "listExercises",
         summary: "Listar ejercicios",
-        description: "Lista paginada del banco de ejercicios, para entrenadores y clientes. Filtros opcionales en la URL: `muscleGroupId`, `type` (FUERZA, CARDIO, FLEXIBILIDAD), `intensity` (BAJA, MEDIA, ALTA), `search` (parte del nombre), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+        description: "Lista paginada del banco de ejercicios, para entrenadores y clientes. Filtros opcionales en la URL: `muscleGroupId`, `type` (FUERZA, CARDIO, FLEXIBILIDAD), `intensity` (BAJA, MEDIA, ALTA), `search` (parte del nombre), `sortBy` (id, name, description, intensity, date), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Ejercicios",
         auth: "required",
+        querySchema: listExercisesQuerySchema,
         success: {
             status: 200,
             description: "Página de ejercicios.",
@@ -2225,7 +2231,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutines",
         summary: "Listar rutinas",
         description:
-            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. Para un CLIENT cada rutina incluye `assignmentState` (Activo, Inactivo o Completado) y `active` (true solo si está activa), de modo que puede distinguir cuál es su rutina vigente. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. Para un CLIENT cada rutina incluye `assignmentState` (Activo, Inactivo o Completado) y `active` (true solo si está activa), de modo que puede distinguir cuál es su rutina vigente. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `sortBy` (id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, assignmentState, active), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Rutinas",
         auth: "required",
         querySchema: routineListQuerySchema,
@@ -2651,7 +2657,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listClientRoutines",
         summary: "Rutinas asignadas a un cliente",
         description:
-            "Devuelve las rutinas asignadas a un cliente, con el estado de cada asignación. Para ADMIN, TRAINER y HEAD_TRAINER: ADMIN ve todas; TRAINER y HEAD_TRAINER solo las rutinas a las que tienen acceso (permiso de generación, o de validación para el jefe de sala). Un cliente ve las suyas con GET /api/routines. Filtro opcional `state` (Activo, Inactivo, Completado). Orden: más recientes primero. No incluye bloques ni consulta MongoDB.",
+            "Devuelve las rutinas asignadas a un cliente, con el estado de cada asignación. Para ADMIN, TRAINER y HEAD_TRAINER: ADMIN ve todas; TRAINER y HEAD_TRAINER solo las rutinas a las que tienen acceso (permiso de generación, o de validación para el jefe de sala). Un cliente ve las suyas con GET /api/routines. Filtro opcional `state` (Activo, Inactivo, Completado). Ordena con `sortBy` (id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, assignmentState, active) y `sortOrder` (asc, desc); por defecto, más recientes primero. No incluye bloques ni consulta MongoDB.",
         tag: "Clientes",
         auth: "required",
         paramDescription: "Identificador entero positivo del cliente.",
@@ -2723,7 +2729,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listPrograms",
         summary: "Listar programas de entrenamiento",
         description:
-            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve los programas visibles según la matriz de acceso: ADMIN ve todos; TRAINER solo aquellos en los que tiene permiso de generación; HEAD_TRAINER aquellos en los que puede generar o validar. Cada programa incluye los permisos del actor sobre él. Acepta `search`, `active`, `canGenerate`, `canValidate`, `sortBy` (programId, name, description, objective, active, routineCount, enrolledClientsCount, attends), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Programas",
         auth: "required",
         querySchema: listProgramsQuerySchema,
@@ -3083,10 +3089,10 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listValidationRoutines",
         summary: "Listar rutinas pendientes de validación",
         description:
-            "Devuelve las rutinas pendientes en las que el jefe de sala tiene permiso de validar en todos los programas a los que pertenece la rutina. Solo un HEAD_TRAINER puede consultar este listado. Acepta `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las rutinas pendientes en las que el jefe de sala tiene permiso de validar en todos los programas a los que pertenece la rutina. Solo un HEAD_TRAINER puede consultar este listado. Acepta `sortBy` (id, name, date, creatorName, programName), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Validación",
         auth: "required",
-        querySchema: routineListQuerySchema,
+        querySchema: pendingRoutinesQuerySchema,
         success: {
             status: 200,
             description: "Página de rutinas pendientes de validación.",
@@ -3211,7 +3217,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listTrainerPrograms",
         summary: "Programas de un entrenador",
         description:
-            "Devuelve los programas en los que el entrenador puede generar y/o validar rutinas, con sus permisos en cada uno. Lo consultan un ADMIN o el propio entrenador. Filtros opcionales: `canGenerate` y `canValidate`.",
+            "Devuelve los programas en los que el entrenador puede generar y/o validar rutinas, con sus permisos en cada uno. Lo consultan un ADMIN o el propio entrenador. Filtros opcionales: `canGenerate` y `canValidate`. Ordena con `sortBy` (programId, name, objective, active, canGenerate, canValidate) y `sortOrder` (asc, desc).",
         tag: "Entrenadores",
         auth: "required",
         paramDescription: "Identificador entero positivo del entrenador.",
@@ -3307,7 +3313,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listValidatorRoutines",
         summary: "Listar rutinas validadas por un revisor",
         description:
-            "Devuelve las validaciones (aprobaciones y rechazos) que hizo un revisor (jefe de sala): rutina, programas, resultado, fecha de validación y observaciones. Cada fila es una validación, así que una rutina rechazada y luego aprobada por el mismo revisor aparece dos veces, cada una con su fecha y observaciones. El ADMIN consulta a cualquier revisor; un HEAD_TRAINER solo las suyas; TRAINER y CLIENT no tienen acceso. Filtros opcionales: `state` (Aprobada o Rechazada) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). `sortOrder` ordena por fecha (por defecto desc). Pagina con `page` y `limit` (máximo 100). La respuesta incluye `summary`, con datos listos para graficar (total, aprobadas contra rechazadas y desglose por mes); se calcula sobre TODAS las validaciones que cumplen los filtros, no solo sobre la página.",
+            "Devuelve las validaciones (aprobaciones y rechazos) que hizo un revisor (jefe de sala): rutina, programas, resultado, fecha de validación y observaciones. Cada fila es una validación, así que una rutina rechazada y luego aprobada por el mismo revisor aparece dos veces, cada una con su fecha y observaciones. El ADMIN consulta a cualquier revisor; un HEAD_TRAINER solo las suyas; TRAINER y CLIENT no tienen acceso. Filtros opcionales: `state` (Aprobada o Rechazada) y rango `dateFrom`/`dateTo` (YYYY-MM-DD, ambos inclusive). Ordena con `sortBy` (validationId, routineName, state, date, observations) y `sortOrder` (asc, desc); por defecto, fecha descendente. Pagina con `page` y `limit` (máximo 100). La respuesta incluye `summary`, con datos listos para graficar (total, aprobadas contra rechazadas y desglose por mes); se calcula sobre TODAS las validaciones que cumplen los filtros, no solo sobre la página.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo del revisor (jefe de sala).",
@@ -3975,7 +3981,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listClientPrograms",
         summary: "Programas de un cliente",
         description:
-            "Devuelve los programas a los que está inscrito el cliente y el estado de cada inscripción. Lo consultan un ADMIN, el propio cliente y los entrenadores (estos solo ven los programas a los que tienen acceso). Filtro opcional `state`.",
+            "Devuelve los programas a los que está inscrito el cliente y el estado de cada inscripción. Lo consultan un ADMIN, el propio cliente y los entrenadores (estos solo ven los programas a los que tienen acceso). Filtro opcional `state`. Ordena con `sortBy` (programId, programName, programObjective, programActive, state, registrationDate) y `sortOrder` (asc, desc).",
         tag: "Clientes",
         auth: "required",
         paramDescription: "Identificador entero positivo del cliente.",
@@ -4416,7 +4422,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listAdjustmentRequests",
         summary: "Listar solicitudes de ajuste de rutina",
         description:
-            "Lista paginada de solicitudes de ajuste visibles según rol: CLIENT ve sus propias solicitudes; TRAINER y HEAD_TRAINER ven únicamente las dirigidas a ellos; ADMIN ve todas. Filtros opcionales: `state`, `routineId`, `clientId`, `trainerId`, `dateFrom`, `dateTo`, `page` y `limit`.",
+            "Lista paginada de solicitudes de ajuste visibles según rol: CLIENT ve sus propias solicitudes; TRAINER y HEAD_TRAINER ven únicamente las dirigidas a ellos; ADMIN ve todas. Filtros opcionales: `state`, `routineId`, `clientId`, `trainerId`, `dateFrom`, `dateTo`, `page` y `limit`. Ordena con `sortBy` (id, clientName, trainerName, routineName, reason, result, state, date, resolvedAt) y `sortOrder` (asc, desc).",
         tag: "Solicitudes de ajuste",
         auth: "required",
         querySchema: listAdjustmentRequestsQuerySchema,
@@ -4571,7 +4577,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listSessions",
         summary: "Consultar historial de sesiones",
         description:
-            "Devuelve el historial paginado de sesiones (más recientes primero): CLIENT ve sus propias sesiones; ADMIN ve todas; TRAINER y HEAD_TRAINER ven las sesiones de rutinas en programas a los que tienen acceso. Filtros opcionales: `clientId`, `routineId`, `programId`, `dateFrom`, `dateTo`, `page` y `limit`.",
+            "Devuelve el historial paginado de sesiones (más recientes primero): CLIENT ve sus propias sesiones; ADMIN ve todas; TRAINER y HEAD_TRAINER ven las sesiones de rutinas en programas a los que tienen acceso. Filtros opcionales: `clientId`, `routineId`, `programId`, `dateFrom`, `dateTo`, `page` y `limit`. Ordena con `sortBy` (id, clientName, routineName, date, durationMinutes, observations, executedExercisesCount, completedExercisesCount, totalRoutineExercises, completionRate) y `sortOrder` (asc, desc).",
         tag: "Sesiones",
         auth: "required",
         querySchema: listSessionsQuerySchema,

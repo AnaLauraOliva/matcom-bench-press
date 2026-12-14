@@ -7,6 +7,7 @@ import type {
     IValidatorRecord,
     IValidatorRoutinesDataSource,
 } from "../../../interfaces/data-sources/validator-routines-data-source.js";
+import type { Prisma } from "../generated/client.js";
 import type { PrismaClient } from "./prisma-client.js";
 
 // Lee Historial_Validacion_Rutina: cada fila es un evento y el revisor es el actor
@@ -39,6 +40,7 @@ export class PrismaValidatorRoutinesDataSource
         readonly total: number;
     }> {
         const where = buildWhere(idValidator, query);
+        const orderBy = validatedRoutineOrderBy(query);
         const [total, rows] = await Promise.all([
             this.prisma.routineValidationHistory.count({ where }),
             this.prisma.routineValidationHistory.findMany({
@@ -63,10 +65,7 @@ export class PrismaValidatorRoutinesDataSource
                     },
                 },
                 // idValidation desempata para que la paginación sea estable
-                orderBy: [
-                    { date: query.sortOrder },
-                    { idValidation: query.sortOrder },
-                ],
+                orderBy,
                 skip: query.skip,
                 take: query.take,
             }),
@@ -105,6 +104,25 @@ export class PrismaValidatorRoutinesDataSource
             state: group.state,
             count: group._count._all,
         }));
+    }
+}
+
+function validatedRoutineOrderBy(
+    query: IValidatedRoutinePageQuery,
+): Prisma.RoutineValidationHistoryOrderByWithRelationInput[] {
+    const dir = query.sortOrder;
+    switch (query.sortBy) {
+        case "validationId":
+            return [{ idValidation: dir }];
+        case "routineName":
+            return [{ routine: { name: dir } }, { idValidation: "desc" }];
+        case "state":
+            return [{ state: dir }, { idValidation: "desc" }];
+        case "observations":
+            return [{ observations: dir }, { idValidation: "desc" }];
+        case "date":
+        case undefined:
+            return [{ date: dir }, { idValidation: dir }];
     }
 }
 
