@@ -1,3 +1,5 @@
+import type { SortDirection } from "./sort.js";
+
 // Un ejercicio se considera abandonado por un cliente cuando lo realizó alguna
 // vez, pero no lo ha hecho en este periodo. Por ahora el periodo es de un mes;
 // vive aquí para que el resto del reporte no repita el valor.
@@ -55,6 +57,25 @@ export interface IExerciseAbandonmentRow {
     readonly abandonedClients: number;
     // Porcentaje (0-100) de clientes que lo abandonaron.
     readonly abandonmentRate: number;
+}
+
+// Campos ordenables de la tabla del top de abandono. `rank` es derivado: se
+// recalcula según el orden visual, no se puede usar como criterio.
+export const EXERCISE_ABANDONMENT_SORT_FIELDS = [
+    "exerciseId",
+    "name",
+    "creatorId",
+    "creatorName",
+    "assignedClients",
+    "abandonedClients",
+    "abandonmentRate",
+] as const;
+export type ExerciseAbandonmentSortField =
+    (typeof EXERCISE_ABANDONMENT_SORT_FIELDS)[number];
+
+export interface IExerciseAbandonmentSort {
+    readonly sortBy?: ExerciseAbandonmentSortField | undefined;
+    readonly sortOrder?: SortDirection | undefined;
 }
 
 export interface IExerciseAbandonmentSummary {

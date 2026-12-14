@@ -1,4 +1,5 @@
 import type { IUserActor } from "../../../domain/entities/user-actor.js";
+import type { IProgressReportSort } from "../../../domain/entities/progress-report.js";
 import type { IFailureOutputBoundary } from "../../boundaries/failure-output-boundary.js";
 import type { IProgressReportFilters } from "../../gateways/progress-report-gateway.js";
 import type { IProgressReportResponse } from "../../models/progress-report-response.js";
@@ -8,6 +9,7 @@ export interface IGetProgressReportRequest {
     readonly actor: IUserActor;
     readonly filters: IProgressReportFilters;
     readonly recentLimit: number;
+    readonly sort?: IProgressReportSort | undefined;
 }
 
 export type IGetProgressReportResponse = IProgressReportResponse;

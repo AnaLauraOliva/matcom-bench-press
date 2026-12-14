@@ -376,3 +376,152 @@ describe("Ordenamiento de listados", () => {
         assertError(locations, 400, "INVALID_DATA");
     });
 });
+
+describe("Ordenamiento de reportes agregados", () => {
+    test("progreso: cada tabla respeta su propio orden", async () => {
+        const report = await get(
+            "/api/report/progress?recentLimit=5&programSortBy=programName&programSortOrder=asc&routineSortBy=routineName&routineSortOrder=desc&clientSortBy=clientName&clientSortOrder=desc&monthSortBy=month&monthSortOrder=desc&sessionSortBy=date&sessionSortOrder=asc",
+            sessions.admin,
+        );
+
+        assertMonotonic(
+            report.byProgram,
+            (row: any) => row.programName,
+            "asc",
+            "programas del progreso",
+        );
+        assertMonotonic(
+            report.byRoutine,
+            (row: any) => row.routineName,
+            "desc",
+            "rutinas del progreso",
+        );
+        assertMonotonic(
+            report.byClient,
+            (row: any) => row.clientName,
+            "desc",
+            "clientes del progreso",
+        );
+        assertMonotonic(
+            report.byMonth,
+            (row: any) => row.month,
+            "desc",
+            "meses del progreso",
+        );
+        assertMonotonic(
+            report.recentSessions,
+            (row: any) => new Date(row.date).getTime(),
+            "asc",
+            "sesiones recientes del progreso",
+        );
+    });
+
+    test("abandono: ordena el top seleccionado y recalcula el puesto", async () => {
+        const report = await get(
+            "/api/report/exercise-abandonment?limit=10&sortBy=name&sortOrder=asc",
+            sessions.admin,
+        );
+
+        assertMonotonic(
+            report.exercises,
+            (row: any) => row.name,
+            "asc",
+            "top de abandono por nombre",
+        );
+        report.exercises.forEach((row: any, index: number) => {
+            assert.equal(row.rank, index + 1);
+        });
+    });
+
+    test("intensidad: ordena la comparación y las filas por nivel", async () => {
+        const report = await get(
+            "/api/report/intensity-performance?comparisonSortBy=programName&comparisonSortOrder=desc&intensitySortBy=averagePerformance&intensitySortOrder=desc",
+            sessions.admin,
+        );
+
+        assertMonotonic(
+            report.comparison,
+            (row: any) => row.programName,
+            "desc",
+            "comparación por programa",
+        );
+        for (const program of report.programs) {
+            assertMonotonic(
+                program.byIntensity,
+                (row: any) => row.averagePerformance,
+                "desc",
+                `intensidades del programa ${program.programId}`,
+            );
+        }
+    });
+
+    test("ajustes: ordena clientes y la agrupación por sede", async () => {
+        const report = await get(
+            "/api/report/adjustment-performance?sortBy=clientName&sortOrder=desc&locationProgramSortBy=locationName&locationProgramSortOrder=asc",
+            sessions.admin,
+        );
+
+        assertMonotonic(
+            report.rows,
+            (row: any) => row.clientName,
+            "desc",
+            "clientes con ajustes",
+        );
+        assertMonotonic(
+            report.byLocationProgram,
+            (row: any) => row.locationName,
+            "asc",
+            "agrupación por sede",
+        );
+    });
+
+    test("top de ejercicios: ordena ranking, grupos y ejercicios internos", async () => {
+        const report = await get(
+            "/api/programs/1/top-exercises?limit=50&sortBy=name&sortOrder=desc&exerciseSortBy=routinesCount&exerciseSortOrder=asc&intensitySortBy=intensity&intensitySortOrder=asc&muscleGroupSortBy=name&muscleGroupSortOrder=desc",
+            sessions.admin,
+        );
+
+        assertMonotonic(
+            report.exercises,
+            (row: any) => row.name,
+            "desc",
+            "ranking de ejercicios",
+        );
+        assertMonotonic(
+            report.byIntensity,
+            (row: any) => row.intensity,
+            "asc",
+            "intensidades del top",
+        );
+        assertMonotonic(
+            report.byMuscleGroup,
+            (row: any) => row.name,
+            "desc",
+            "grupos musculares del top",
+        );
+        for (const group of report.byMuscleGroup) {
+            assertMonotonic(
+                group.exercises,
+                (row: any) => row.routinesCount,
+                "asc",
+                `ejercicios del grupo ${group.name}`,
+            );
+        }
+    });
+
+    test("rechaza campos de orden desconocidos en los reportes", async () => {
+        for (const path of [
+            "/api/report/progress?programSortBy=nope",
+            "/api/report/exercise-abandonment?sortBy=nope",
+            "/api/report/intensity-performance?intensitySortBy=nope",
+            "/api/report/adjustment-performance?sortBy=nope",
+            "/api/programs/1/top-exercises?sortBy=nope",
+        ]) {
+            assertError(
+                await request("GET", path, { token: sessions.admin }),
+                400,
+                "INVALID_DATA",
+            );
+        }
+    });
+});

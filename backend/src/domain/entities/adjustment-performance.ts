@@ -1,4 +1,5 @@
 import type { AdjustmentRequestState } from "./adjustment-request.js";
+import type { SortDirection } from "./sort.js";
 
 // Un cliente que pidió ajuste de una rutina de un programa
 export interface IAdjustedClient {
@@ -63,4 +64,46 @@ export interface IAdjustmentPerformanceReport {
         readonly below: number;
         readonly noData: number;
     };
+}
+
+// Campos ordenables de la tabla cliente vs. promedio de su sede.
+export const ADJUSTMENT_ROW_SORT_FIELDS = [
+    "clientId",
+    "clientName",
+    "locationId",
+    "locationName",
+    "programId",
+    "programName",
+    "adjustmentRequests",
+    "clientSessions",
+    "clientAverage",
+    "locationSessions",
+    "locationAverage",
+    "difference",
+    "status",
+] as const;
+export type AdjustmentRowSortField =
+    (typeof ADJUSTMENT_ROW_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla agrupada por sede y programa.
+export const ADJUSTMENT_LOCATION_PROGRAM_SORT_FIELDS = [
+    "locationId",
+    "locationName",
+    "programId",
+    "programName",
+    "adjustedClients",
+    "adjustedAverage",
+    "locationAverage",
+    "difference",
+] as const;
+export type AdjustmentLocationProgramSortField =
+    (typeof ADJUSTMENT_LOCATION_PROGRAM_SORT_FIELDS)[number];
+
+export interface IAdjustmentPerformanceSort {
+    readonly sortBy?: AdjustmentRowSortField | undefined;
+    readonly sortOrder?: SortDirection | undefined;
+    readonly locationProgramSortBy?:
+        | AdjustmentLocationProgramSortField
+        | undefined;
+    readonly locationProgramSortOrder?: SortDirection | undefined;
 }

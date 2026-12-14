@@ -20,7 +20,23 @@ export class GetIntensityPerformanceController extends AuthenticatedController {
         if (!query.success) return validationError(query.error);
 
         const presenter = new GetIntensityPerformancePresenter();
-        await this.getIntensityPerformance.execute({ actor, filters: query.data }, presenter);
+        await this.getIntensityPerformance.execute(
+            {
+                actor,
+                filters: {
+                    programId: query.data.programId,
+                    dateFrom: query.data.dateFrom,
+                    dateTo: query.data.dateTo,
+                },
+                sort: {
+                    comparisonSortBy: query.data.comparisonSortBy,
+                    comparisonSortOrder: query.data.comparisonSortOrder,
+                    intensitySortBy: query.data.intensitySortBy,
+                    intensitySortOrder: query.data.intensitySortOrder,
+                },
+            },
+            presenter,
+        );
         return presenter.getViewModel();
     }
 }

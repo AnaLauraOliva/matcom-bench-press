@@ -35,6 +35,18 @@ export class GetProgressReportController extends AuthenticatedController {
                     dateTo: query.data.dateTo,
                 },
                 recentLimit: query.data.recentLimit,
+                sort: {
+                    programSortBy: query.data.programSortBy,
+                    programSortOrder: query.data.programSortOrder,
+                    routineSortBy: query.data.routineSortBy,
+                    routineSortOrder: query.data.routineSortOrder,
+                    clientSortBy: query.data.clientSortBy,
+                    clientSortOrder: query.data.clientSortOrder,
+                    monthSortBy: query.data.monthSortBy,
+                    monthSortOrder: query.data.monthSortOrder,
+                    sessionSortBy: query.data.sessionSortBy,
+                    sessionSortOrder: query.data.sessionSortOrder,
+                },
             },
             presenter,
         );

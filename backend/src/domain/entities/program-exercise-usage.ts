@@ -1,4 +1,5 @@
 import type { ExerciseIntensity } from "./exercise.js";
+import type { SortDirection } from "./sort.js";
 
 export const MIN_TOP_EXERCISES_LIMIT = 1;
 export const MAX_TOP_EXERCISES_LIMIT = 50;
@@ -84,4 +85,47 @@ export interface IExerciseUsageAnalysis {
     readonly byIntensity: readonly IUsageByIntensity[];
     readonly byMuscleGroup: readonly IUsageByMuscleGroup[];
     readonly summary: IExerciseUsageSummary;
+}
+
+// Campos ordenables de las filas de ejercicio (ranking general y por grupo).
+export const EXERCISE_USAGE_SORT_FIELDS = [
+    "exerciseId",
+    "name",
+    "intensity",
+    "routinesCount",
+    "usagePercentage",
+] as const;
+export type ExerciseUsageSortField =
+    (typeof EXERCISE_USAGE_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla por intensidad.
+export const USAGE_INTENSITY_SORT_FIELDS = [
+    "intensity",
+    "distinctExercises",
+    "totalUses",
+] as const;
+export type UsageIntensitySortField =
+    (typeof USAGE_INTENSITY_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla por grupo muscular.
+export const USAGE_MUSCLE_GROUP_SORT_FIELDS = [
+    "muscleGroupId",
+    "name",
+    "distinctExercises",
+    "totalUses",
+] as const;
+export type UsageMuscleGroupSortField =
+    (typeof USAGE_MUSCLE_GROUP_SORT_FIELDS)[number];
+
+export interface IExerciseUsageSort {
+    // Ranking general (`exercises`).
+    readonly sortBy?: ExerciseUsageSortField | undefined;
+    readonly sortOrder?: SortDirection | undefined;
+    // Ejercicios dentro de cada intensidad o grupo muscular.
+    readonly exerciseSortBy?: ExerciseUsageSortField | undefined;
+    readonly exerciseSortOrder?: SortDirection | undefined;
+    readonly intensitySortBy?: UsageIntensitySortField | undefined;
+    readonly intensitySortOrder?: SortDirection | undefined;
+    readonly muscleGroupSortBy?: UsageMuscleGroupSortField | undefined;
+    readonly muscleGroupSortOrder?: SortDirection | undefined;
 }
