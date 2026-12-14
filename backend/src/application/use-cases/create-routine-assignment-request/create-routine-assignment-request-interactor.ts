@@ -9,7 +9,10 @@ import {
     RoutineAlreadyAssignedError,
     RoutineNotApprovedError,
 } from "../../errors/routine-assignment-errors.js";
-import { RoutineNotFoundError } from "../../errors/application-errors.js";
+import {
+    RoutineInactiveError,
+    RoutineNotFoundError,
+} from "../../errors/application-errors.js";
 import type { IRoutineAssignmentRequestGateway } from "../../gateways/routine-assignment-request-gateway.js";
 import { toRoutineAssignmentRequestResponse } from "../../models/routine-assignment-request-response.js";
 import type {
@@ -58,6 +61,12 @@ export class CreateRoutineAssignmentRequestInteractor
         const routine = await this.requests.findRoutine(routineId);
         if (routine === null) {
             output.presentFailure(new RoutineNotFoundError());
+            return;
+        }
+        if (routine.isDeleted) {
+            output.presentFailure(
+                new RoutineInactiveError("solicitar su asignación"),
+            );
             return;
         }
         if (!routine.approved) {

@@ -42,6 +42,7 @@ export interface IRoutineAssignmentRequestFilters {
 
 export interface IRoutineAssignmentRequestStatus {
     readonly approved: boolean;
+    readonly isDeleted: boolean;
 }
 
 // Operaciones de persistencia de las solicitudes de asignación de rutinas.

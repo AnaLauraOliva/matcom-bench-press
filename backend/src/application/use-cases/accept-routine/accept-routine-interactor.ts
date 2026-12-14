@@ -44,15 +44,6 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
             return;
         }
 
-        switch (target.routine.validation.status) {
-            case "Aprobada":
-                output.presentFailure(new RoutineAlreadyAcceptedError());
-                return;
-            case "Rechazada":
-                output.presentFailure(new RoutineAlreadyRejectedError());
-                return;
-        }
-
         if (!target.facts.hasValidationPermissionInAllPrograms) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
@@ -60,6 +51,15 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
                 ),
             );
             return;
+        }
+
+        switch (target.routine.validation.status) {
+            case "Aprobada":
+                output.presentFailure(new RoutineAlreadyAcceptedError());
+                return;
+            case "Rechazada":
+                output.presentFailure(new RoutineAlreadyRejectedError());
+                return;
         }
 
         // Una rutina no puede aprobarse si su estructura no existe en MongoDB:

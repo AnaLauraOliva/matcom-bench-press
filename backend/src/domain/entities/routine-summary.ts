@@ -41,6 +41,10 @@ export interface IRoutineSummary {
     // true si la rutina se creó con el generador automático, false si se
     // creó manualmente (o se editó manualmente desde su creación).
     readonly automaticGeneration: boolean;
+    // true si la rutina fue eliminada lógicamente: se conserva para no perder
+    // el progreso de los clientes, pero no admite operaciones ni puede
+    // reactivarse.
+    readonly isDeleted: boolean;
     readonly validation: IRoutineValidation;
     // Estado de la asignación de esta rutina al actor cuando es un cliente
     // (Activo, Inactivo o Completado). Para los demás roles queda ausente.

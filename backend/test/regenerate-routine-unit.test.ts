@@ -130,6 +130,7 @@ function summary(
         programNames: ["Hipertrofia inicial"],
         assignedClientsCount: 0,
         automaticGeneration: true,
+        isDeleted: false,
         validation: {
             status,
             validatorId: status === "Pendiente" ? null : 6,
@@ -254,6 +255,12 @@ function createFakes(options?: {
                 throw new Error("Mongo connection failed");
             }
             mongo.set(id, structure);
+        },
+        clearStructure: async (id) => {
+            const current = mongo.get(id);
+            if (current !== undefined) {
+                mongo.set(id, { ...current, blocks: [] });
+            }
         },
         deleteStructure: async (id) => {
             mongo.delete(id);

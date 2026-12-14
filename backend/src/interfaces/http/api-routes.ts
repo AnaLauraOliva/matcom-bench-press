@@ -98,6 +98,7 @@ export type ControllerName =
     | "generateRoutine"
     | "createManualRoutine"
     | "updateManualRoutine"
+    | "deleteRoutine"
     | "regenerateRoutine"
     | "listRoutines"
     | "getRoutine"
@@ -270,17 +271,43 @@ const invalidUserData: ApiErrorDoc = {
 const routineNotFound: ApiErrorDoc = {
     status: 404,
     code: "ROUTINE_NOT_FOUND",
-    message: "No existe la rutina con id 42.",
+    message: "No existe la rutina solicitada.",
     description:
-        "El mensaje real incluye el identificador de la rutina. El `routineId` solicitado debe corresponder a una rutina existente.",
+        "El `routineId` solicitado debe corresponder a una rutina existente.",
 };
 
 const routineAccessDenied: ApiErrorDoc = {
     status: 403,
     code: "ROUTINE_ACCESS_DENIED",
-    message: "El usuario no tiene permiso para consultar la rutina 42.",
+    message: "El usuario no tiene permiso para consultar la rutina solicitada.",
     description:
-        "El mensaje real incluye el identificador de la rutina. ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+        "ADMIN ve todas; CLIENT solo las asignadas; TRAINER necesita permiso de generación; HEAD_TRAINER necesita permiso de generación o validación.",
+};
+
+const routineDeleteAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ROUTINE_ACCESS_DENIED",
+    message: "No tienes permiso para eliminar la rutina solicitada.",
+    description:
+        "Solo ADMIN, el TRAINER que creó la rutina o un HEAD_TRAINER con permiso de validación en todos los programas de la rutina pueden eliminarla. CLIENT nunca puede.",
+};
+
+const routineInUse: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_IN_USE",
+    message:
+        "La rutina tiene asignaciones activas y no se puede eliminar.",
+    description:
+        "La rutina tiene al menos una asignación en estado Activo; primero debe desasignarse o completarse.",
+};
+
+const routineInactive: ApiErrorDoc = {
+    status: 409,
+    code: "ROUTINE_INACTIVE",
+    message:
+        "La rutina está eliminada lógicamente y no se puede asignar.",
+    description:
+        "Las rutinas aprobadas se conservan con `is_deleted` para no perder el progreso: no admiten asignaciones, ediciones, sesiones ni reactivación.",
 };
 
 const routineGenerationForbidden: ApiErrorDoc = {
@@ -344,7 +371,7 @@ const acceptValidationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de aceptar rutinas.",
     description:
-        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de aceptar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de aceptar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina.».",
 };
 
 const rejectValidationAccessDenied: ApiErrorDoc = {
@@ -352,39 +379,39 @@ const rejectValidationAccessDenied: ApiErrorDoc = {
     code: "VALIDATION_ACCESS_DENIED",
     message: "No tienes permiso de rechazar rutinas.",
     description:
-        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de rechazar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina 42.».",
+        "Sin rol HEAD_TRAINER el mensaje es «No tienes permiso de rechazar rutinas.». Si es HEAD_TRAINER pero no tiene permiso de validar en todos los programas de la rutina, el mensaje es «No tienes permiso para validar la rutina.».",
 };
 
 const routineAlreadyAccepted: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_ACCEPTED",
-    message: "La rutina 42 ya fue aceptada.",
+    message: "La rutina ya fue aceptada.",
     description:
-        "La rutina ya tiene una validación registrada con resultado aprobado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
+        "La rutina ya tiene una validación registrada con resultado aprobado y no puede volver a validarse.",
 };
 
 const routineAcceptedCannotEdit: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_ACCEPTED",
-    message: "La rutina 42 ya fue aceptada.",
+    message: "La rutina ya fue aceptada.",
     description:
-        "Solo las rutinas pendientes o rechazadas pueden modificarse. Una rutina aprobada ya fue validada y no admite cambios. El mensaje real incluye el identificador de la rutina.",
+        "Solo las rutinas pendientes o rechazadas pueden modificarse. Una rutina aprobada ya fue validada y no admite cambios.",
 };
 
 const routineAlreadyRejected: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_REJECTED",
-    message: "La rutina 42 ya fue rechazada.",
+    message: "La rutina ya fue rechazada.",
     description:
-        "La rutina ya tiene una validación registrada con resultado rechazado y no puede volver a validarse. El mensaje real incluye el identificador de la rutina.",
+        "La rutina ya tiene una validación registrada con resultado rechazado y no puede volver a validarse.",
 };
 
 const routineAlreadyValidated: ApiErrorDoc = {
     status: 409,
     code: "ROUTINE_ALREADY_VALIDATED",
-    message: "La rutina 42 ya tiene una validación registrada.",
+    message: "La rutina ya tiene una validación registrada.",
     description:
-        "Otra solicitud registró una validación para la rutina antes de completar esta operación. El mensaje real incluye el identificador de la rutina.",
+        "Otra solicitud registró una validación para la rutina antes de completar esta operación.",
 };
 
 const routineStructureNotFound: ApiErrorDoc = {
@@ -2079,7 +2106,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateManualRoutine",
         summary: "Modificar rutina manualmente",
         description:
-            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas pendientes o rechazadas; una rutina ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas no eliminadas lógicamente que estén pendientes o rechazadas; una rutina con `is_deleted` o ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -2146,6 +2173,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             routineNotFound,
             routineAccessDenied,
+            routineInactive,
             routineGenerationForbidden,
             programNotFound,
             programInactive,
@@ -2156,12 +2184,40 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         ],
     },
     {
+        method: "delete",
+        path: "/api/routines/:id",
+        controller: "deleteRoutine",
+        summary: "Eliminar rutina",
+        description:
+            "Elimina una rutina según su estado de validación. Solo pueden eliminarla un ADMIN, el TRAINER que la creó o un HEAD_TRAINER con permiso de validación en todos los programas de la rutina. Si la rutina está aprobada no se borra físicamente: se marca con `is_deleted` para conservar el progreso y el historial del cliente, su estructura de MongoDB se conserva como documento vacío, sus asignaciones activas pasan a Inactivo y se eliminan sus solicitudes pendientes de asignación; una rutina eliminada lógicamente ya no puede usarse ni reactivarse. Si la rutina está pendiente o fue rechazada se borra físicamente junto con su estructura en MongoDB, sus solicitudes pendientes y los datos dependientes. Una rutina con asignaciones activas responde 409 ROUTINE_IN_USE. El usuario debe estar activo.",
+        tag: "Rutinas",
+        auth: "required",
+        paramDescription: "Identificador entero positivo de la rutina.",
+        success: {
+            status: 204,
+            description:
+                "Rutina eliminada físicamente, o marcada con `is_deleted` si ya estaba validada.",
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            routineNotFound,
+            routineDeleteAccessDenied,
+            routineInactive,
+            routineInUse,
+            ...commonErrors,
+        ],
+    },
+    {
         method: "post",
         path: "/api/routines/:id/regenerate",
         controller: "regenerateRoutine",
         summary: "Regenerar rutina automáticamente",
         description:
-            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo el usuario que creó la rutina puede regenerarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina aprobada (409); las pendientes y rechazadas sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
+            "Vuelve a generar una rutina existente con el generador automático: reemplaza sus ejercicios, recalcula los parámetros y reescribe la estructura de bloques en MongoDB. El cuerpo usa los mismos parámetros que la generación (`programIds`, `muscleGroupIds`, `exerciseCount`, `typeProportions`, `intensity`, `exercises`), por lo que también permite cambiar el nombre y los programas. Solo el usuario que creó la rutina puede regenerarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. No se puede regenerar una rutina eliminada lógicamente (409) ni una aprobada (409); las pendientes y rechazadas vigentes sí, y si estaba rechazada vuelve a quedar pendiente de validación. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restauran la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -2218,6 +2274,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             routineNotFound,
             routineAccessDenied,
+            routineInactive,
             routineGenerationForbidden,
             programNotFound,
             programInactive,
@@ -2234,7 +2291,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRoutines",
         summary: "Listar rutinas",
         description:
-            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. Para un CLIENT cada rutina incluye `assignmentState` (Activo, Inactivo o Completado) y `active` (true solo si está activa), de modo que puede distinguir cuál es su rutina vigente. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `sortBy` (id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, assignmentState, active), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
+            "Devuelve las rutinas visibles según la matriz de acceso: ADMIN ve todas; CLIENT solo las asignadas; TRAINER requiere permiso de generación; HEAD_TRAINER requiere permiso de generación o validación. Cada rutina incluye `is_deleted` (true si fue dada de baja lógica) y, para un CLIENT, `assignmentState` (Activo, Inactivo o Completado) y `active` (true solo si la asignación está activa). Las rutinas eliminadas lógicamente se conservan para no perder el progreso y solo admiten consulta. No incluye bloques; para eso usa GET /api/routines/:id?blocks=true. Acepta `sortBy` (id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, is_deleted, assignmentState, active), `sortOrder` (asc, desc), `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).",
         tag: "Rutinas",
         auth: "required",
         querySchema: routineListQuerySchema,
@@ -2267,6 +2324,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             invalidToken,
             inactiveUser,
             userDeleted,
+            routineInactive,
             ...commonErrors,
         ],
     },
@@ -2277,7 +2335,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         supportsPdfExport: true,
         summary: "Comparar rutinas",
         description:
-            "Compara entre 2 y 5 rutinas (por ejemplo, de distintos programas): para cada una devuelve la distribución de sus ejercicios por grupo muscular y por nivel de intensidad, y evalúa cinco criterios de equilibrio (cantidad de ejercicios coherente, proporción por tipo sostenible, cobertura de los grupos musculares de sus programas, reparto sin grupo dominante y carga de intensidad controlada). Cada criterio vale `MET`, `NOT_MET` o `NOT_EVALUABLE`. `comparison` trae las matrices lado a lado y un ranking por criterios cumplidos. Parámetro `ids`: ids de rutina separados por coma, sin repetir. Pueden comparar ADMIN, TRAINER y HEAD_TRAINER con acceso a todas las rutinas pedidas; si una falla, la petición completa falla. Se declara antes de `/api/routines/:id` para que `comparison` no se interprete como un id.",
+            "Compara entre 2 y 5 rutinas (por ejemplo, de distintos programas): para cada una devuelve la distribución de sus ejercicios por grupo muscular y por nivel de intensidad, y evalúa cinco criterios de equilibrio (cantidad de ejercicios coherente, proporción por tipo sostenible, cobertura de los grupos musculares de sus programas, reparto sin grupo dominante y carga de intensidad controlada). Cada criterio vale `MET`, `NOT_MET` o `NOT_EVALUABLE`. `comparison` trae las matrices lado a lado y un ranking por criterios cumplidos. Parámetro `ids`: ids de rutina separados por coma, sin repetir. Pueden comparar ADMIN, TRAINER y HEAD_TRAINER con acceso a todas las rutinas pedidas, que deben estar activas; si una falla, la petición completa falla. Se declara antes de `/api/routines/:id` para que `comparison` no se interprete como un id.",
         tag: "Rutinas",
         auth: "required",
         querySchema: routineComparisonQuerySchema,
@@ -2361,6 +2419,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineComparisonNotAllowed,
             routineAccessDenied,
             routineNotFound,
+            routineInactive,
             ...commonErrors,
         ],
     },
@@ -2370,7 +2429,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "getRoutine",
         summary: "Obtener rutina",
         description:
-            "Obtiene el detalle de una rutina. Con blocks=true incluye la estructura de bloques almacenada en MongoDB; sin ese parámetro no consulta MongoDB. Aplica la misma matriz de acceso que el listado. Para un CLIENT incluye `assignmentState` y `active` con el estado de su asignación.",
+            "Obtiene el detalle de una rutina. Con blocks=true incluye la estructura de bloques almacenada en MongoDB; sin ese parámetro no consulta MongoDB. Aplica la misma matriz de acceso que el listado. Incluye `is_deleted` con el estado de baja lógica de la rutina y, para un CLIENT, `assignmentState` y `active` con el estado de su asignación. Las rutinas eliminadas lógicamente siguen siendo consultables para conservar el progreso.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -2565,7 +2624,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "assignRoutine",
         summary: "Asignar una rutina a un cliente",
         description:
-            "Asigna una rutina aprobada a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. La rutina debe compartir al menos un programa activo con una inscripción `Activo` del cliente; esto aplica también al ADMIN. Para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Un cliente no puede tener la misma rutina asignada dos veces.",
+            "Asigna una rutina aprobada y activa a un cliente activo con estado inicial `Activo`. La solicitud de asignación es opcional: si existe una pendiente, se consume en la misma transacción. La rutina debe estar vigente y compartir al menos un programa activo con una inscripción `Activo` del cliente; esto aplica también al ADMIN. Para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Una rutina eliminada lógicamente responde 409 ROUTINE_INACTIVE. Un cliente no puede tener la misma rutina asignada dos veces.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -2598,6 +2657,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAssignmentNotAllowed,
             routineAccessDenied,
             routineNotFound,
+            routineInactive,
             clientNotFound,
             routineNotApproved,
             clientInactive,
@@ -2613,7 +2673,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "changeAssignmentState",
         summary: "Cambiar el estado de una asignación (desasignar)",
         description:
-            "Cambia el estado de la rutina asignada a un cliente: `Activo`, `Inactivo` o `Completado`. Desasignar es el estado `Inactivo`: la asignación no se borra, para conservar las sesiones ya registradas. Reactivar (`Activo`) exige que el cliente tenga la cuenta activa y que la rutina comparta al menos un programa activo con una inscripción `Activo` del cliente; para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Es idempotente: si ya tiene ese estado, responde 200 sin cambios. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Para asignar por primera vez usa POST /api/routines/:id/assignments.",
+            "Cambia el estado de la rutina asignada a un cliente: `Activo`, `Inactivo` o `Completado`. Desasignar es el estado `Inactivo`: la asignación no se borra, para conservar las sesiones ya registradas. La rutina no debe estar eliminada lógicamente: una rutina con `is_deleted` responde 409 ROUTINE_INACTIVE y no puede reactivarse. Reactivar (`Activo`) exige que el cliente tenga la cuenta activa y que la rutina comparta al menos un programa activo con una inscripción `Activo` del cliente; para TRAINER y HEAD_TRAINER el actor además debe poder generar o validar rutinas en todos los programas compartidos. Es idempotente: si ya tiene ese estado, responde 200 sin cambios. Pueden hacerlo ADMIN, TRAINER y HEAD_TRAINER con acceso a la rutina. Para asignar por primera vez usa POST /api/routines/:id/assignments.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "`id`: identificador de la rutina. `clientId`: identificador del cliente.",
@@ -2647,6 +2707,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAssignmentNotAllowed,
             routineAccessDenied,
             routineNotFound,
+            routineInactive,
             routineAssignmentNotFound,
             clientNotFound,
             clientInactive,
@@ -2661,7 +2722,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listClientRoutines",
         summary: "Rutinas asignadas a un cliente",
         description:
-            "Devuelve las rutinas asignadas a un cliente, con el estado de cada asignación. Para ADMIN, TRAINER y HEAD_TRAINER: ADMIN ve todas; TRAINER y HEAD_TRAINER solo las rutinas a las que tienen acceso (permiso de generación, o de validación para el jefe de sala). Un cliente ve las suyas con GET /api/routines. Filtro opcional `state` (Activo, Inactivo, Completado). Ordena con `sortBy` (id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, assignmentState, active) y `sortOrder` (asc, desc); por defecto, más recientes primero. No incluye bloques ni consulta MongoDB.",
+            "Devuelve las rutinas asignadas a un cliente, con el estado de cada asignación y el estado `is_deleted` de la rutina. Para ADMIN, TRAINER y HEAD_TRAINER: ADMIN ve todas; TRAINER y HEAD_TRAINER solo las rutinas a las que tienen acceso (permiso de generación, o de validación para el jefe de sala). Un cliente ve las suyas con GET /api/routines. Filtro opcional `state` (Activo, Inactivo, Completado). Ordena con `sortBy` (id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, is_deleted, assignmentState, active) y `sortOrder` (asc, desc); por defecto, más recientes primero. No incluye bloques ni consulta MongoDB.",
         tag: "Clientes",
         auth: "required",
         paramDescription: "Identificador entero positivo del cliente.",
@@ -3185,7 +3246,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "acceptRoutine",
         summary: "Aceptar una rutina pendiente de validación",
         description:
-            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina que ya fue aceptada o rechazada, ni una rutina sin estructura registrada en MongoDB. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
+            "Registra la aceptación de una rutina pendiente. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede aceptarla. No se puede aceptar una rutina ya aceptada o rechazada, ni una rutina sin estructura registrada en MongoDB. Devuelve el identificador y nombre de la rutina, la fecha de validación y el identificador y nombre del validador.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -3280,7 +3341,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "rejectRoutine",
         summary: "Rechazar una rutina pendiente de validación",
         description:
-            "Registra el rechazo de una rutina pendiente con las observaciones indicadas. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede rechazarla. No se puede rechazar una rutina que ya fue aceptada o rechazada.",
+            "Registra el rechazo de una rutina pendiente con las observaciones indicadas. Solo un HEAD_TRAINER con permiso de validar en todos los programas a los que pertenece la rutina puede rechazarla. No se puede rechazar una rutina ya aceptada o rechazada.",
         tag: "Validación",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -4254,7 +4315,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "createRoutineAssignmentRequest",
         summary: "Solicitar asignación de una rutina",
         description:
-            "Registra una solicitud pendiente de tipo `ASIGNAR` para que se le asigne una rutina al cliente. Solo un CLIENT puede crear solicitudes y únicamente para su propio id de cliente. La rutina debe existir, estar aprobada y pertenecer al menos a uno de los programas en los que está inscrito el cliente. El par cliente-rutina es único: si ya existe una solicitud pendiente se devuelve un conflicto. La fecha se registra automáticamente. La aceptación se hace con POST /api/routines/:id/assignments.",
+            "Registra una solicitud pendiente de tipo `ASIGNAR` para que se le asigne una rutina al cliente. Solo un CLIENT puede crear solicitudes y únicamente para su propio id de cliente. La rutina debe existir, estar activa y aprobada, y pertenecer al menos a uno de los programas en los que está inscrito el cliente. El par cliente-rutina es único: si ya existe una solicitud pendiente se devuelve un conflicto. La fecha se registra automáticamente. La aceptación se hace con POST /api/routines/:id/assignments.",
         tag: "Solicitudes de rutinas",
         auth: "required",
         requestSchema: createRoutineAssignmentRequestBodySchema,
@@ -4274,6 +4335,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             routineAssignmentRequestAccessDenied,
             clientNotFound,
             routineNotFound,
+            routineInactive,
             routineNotApproved,
             routineAlreadyAssigned,
             routineNotSharedWithClient,
@@ -4329,6 +4391,9 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         errors: [
             invalidData,
             ...enrollmentRequestSessionErrors,
+            routineNotFound,
+            routineInactive,
+            routineNotApproved,
             routineAssignmentRequestNotFound,
             ...commonErrors,
         ],
@@ -4339,7 +4404,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listAdjustmentTrainers",
         summary: "Listar entrenadores elegibles para ajustar una rutina",
         description:
-            "Devuelve los entrenadores activos que tienen permiso (generación, o validación si son jefes de sala) en al menos uno de los programas de la rutina. Accesible para cualquier actor con acceso a la rutina (incluido el CLIENT asignado).",
+            "Devuelve los entrenadores activos que tienen permiso (generación, o validación si son jefes de sala) en al menos uno de los programas de una rutina vigente. Accesible para cualquier actor con acceso a la rutina (incluido el CLIENT asignado); una rutina eliminada lógicamente responde 409 ROUTINE_INACTIVE.",
         tag: "Solicitudes de ajuste",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
@@ -4383,6 +4448,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             userDeleted,
             routineAccessDenied,
             routineNotFound,
+            routineInactive,
             ...commonErrors,
         ],
     },
@@ -4392,7 +4458,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "createAdjustmentRequest",
         summary: "Crear solicitud de ajuste de rutina",
         description:
-            "Solo un CLIENT puede crear una solicitud de ajuste sobre una rutina que tenga asignada en estado `Activo`. El cliente elige un entrenador activo con permiso en al menos un programa de la rutina y puede incluir `reason` de forma opcional. Solo se permite una solicitud abierta (`Pendiente` o `En revisión`) por cliente y rutina.",
+            "Solo un CLIENT puede crear una solicitud de ajuste sobre una rutina activa que tenga asignada en estado `Activo`. El cliente elige un entrenador activo con permiso en al menos un programa de la rutina y puede incluir `reason` de forma opcional. Solo se permite una solicitud abierta (`Pendiente` o `En revisión`) por cliente y rutina.",
         tag: "Solicitudes de ajuste",
         auth: "required",
         requestSchema: createAdjustmentRequestBodySchema,
@@ -4417,6 +4483,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             clientInactive,
             routineNotFound,
             routineAccessDenied,
+            routineInactive,
             routineAssignmentNotActive,
             trainerNotFound,
             trainerInactive,
@@ -4549,7 +4616,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "registerSession",
         summary: "Registrar sesión de entrenamiento",
         description:
-            "Registra una sesión ejecutada por el cliente autenticado sobre una rutina aprobada que tenga asignada en estado `Activo`. Valida ejercicios ejecutados, si fueron completados y sus notas por ejercicio contra los de la rutina, impide fechas futuras o inconsistencias, y calcula la tasa de finalización.",
+            "Registra una sesión ejecutada por el cliente autenticado sobre una rutina activa y aprobada que tenga asignada en estado `Activo`. Valida ejercicios ejecutados, si fueron completados y sus notas por ejercicio contra los de la rutina, impide fechas futuras o inconsistencias, y calcula la tasa de finalización.",
         tag: "Sesiones",
         auth: "required",
         requestSchema: registerSessionBodySchema,
@@ -4575,6 +4642,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             clientInactive,
             routineNotFound,
             routineAccessDenied,
+            routineInactive,
             routineNotApproved,
             sessionRoutineNotActive,
             ...commonErrors,

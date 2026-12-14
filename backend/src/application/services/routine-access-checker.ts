@@ -4,6 +4,7 @@ import { RoutineAccessPolicy } from "../../domain/policies/routine-access-policy
 import {
     ApplicationError,
     RoutineAccessDeniedError,
+    RoutineInactiveError,
     RoutineNotFoundError,
 } from "../errors/application-errors.js";
 import { IRoutineGateway } from "../gateways/routine-gateway.js";
@@ -40,5 +41,25 @@ export class RoutineAccessChecker {
             granted: true,
             routine: found.routine,
         };
+    }
+
+    // Igual que check(), pero además exige que la rutina no esté eliminada
+    // lógicamente. Se usa
+    // en las operaciones que modifican o consumen la rutina; las consultas
+    // históricas siguen usando check() para no perder el progreso.
+    async checkUsable(
+        actor: IUserActor,
+        routineId: number,
+        action = "operar con",
+    ): Promise<RoutineAccessResult> {
+        const result = await this.check(actor, routineId);
+        if (!result.granted) return result;
+        if (result.routine.isDeleted) {
+            return {
+                granted: false,
+                failure: new RoutineInactiveError(action),
+            };
+        }
+        return result;
     }
 }

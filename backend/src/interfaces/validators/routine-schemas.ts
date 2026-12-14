@@ -48,7 +48,7 @@ export const routineListQuerySchema = z.object({
         .enum(ROUTINE_SORT_FIELDS)
         .optional()
         .describe(
-            "Campo de orden: id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, assignmentState o active.",
+            "Campo de orden: id, date, name, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, is_deleted, assignmentState o active.",
         ),
     sortOrder: z
         .enum(["asc", "desc"])

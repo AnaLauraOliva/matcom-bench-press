@@ -49,6 +49,7 @@ export function toRoutineSummary(record: IRoutineBaseRecord): IRoutineSummary {
         name: record.name,
         assignedClientsCount: record.assignedClientsCount,
         automaticGeneration: record.automaticGeneration,
+        isDeleted: record.isDeleted,
         validation: record.validation,
         ...(record.assignmentState !== undefined
             ? { assignmentState: record.assignmentState }
@@ -250,6 +251,12 @@ export class RoutineGatewayImpl implements IRoutineGateway {
     ): Promise<IRoutineSummary> {
         const record = await this.dataSource.update(routineId, data);
         return toRoutineSummary(record);
+    }
+    hasActiveAssignment(routineId: number): Promise<boolean> {
+        return this.dataSource.hasActiveAssignment(routineId);
+    }
+    deactivateById(routineId: number): Promise<void> {
+        return this.dataSource.deactivateById(routineId);
     }
     deleteById(routineId: number): Promise<void> {
         return this.dataSource.deleteById(routineId);

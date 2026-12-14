@@ -34,6 +34,7 @@ export interface IRoutineBaseRecord {
     readonly programNames: string[];
     readonly assignedClientsCount: number;
     readonly automaticGeneration: boolean;
+    readonly isDeleted: boolean;
     readonly validation: IRoutineValidation;
     // Solo está presente cuando el actor es el cliente al que se asignó la
     // rutina; indica si la asignación está activa, inactiva o completada.
@@ -157,6 +158,11 @@ export interface IRoutineDataSource {
         idRoutine: number,
         data: IUpdateRoutineData,
     ): Promise<IRoutineBaseRecord>;
+    hasActiveAssignment(idRoutine: number): Promise<boolean>;
+    // Marca la rutina como inactiva sin borrar sus datos históricos. Las
+    // asignaciones activas pasan a Inactivo y se descartan las solicitudes
+    // pendientes de asignación.
+    deactivateById(idRoutine: number): Promise<void>;
     deleteById(idRoutine: number): Promise<void>;
     // Identificadores de todas las rutinas. Se usa para detectar estructuras
     // huérfanas en MongoDB comparándolos con los documentos almacenados.

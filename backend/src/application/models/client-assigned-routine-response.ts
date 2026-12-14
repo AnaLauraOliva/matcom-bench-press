@@ -14,5 +14,9 @@ export function toClientAssignedRoutineResponse(
     summary: IRoutineSummary,
     assignmentState: AssignmentState,
 ): IClientAssignedRoutineResponse {
-    return { ...toRoutineSummaryResponse(summary), assignmentState };
+    return {
+        ...toRoutineSummaryResponse(summary),
+        assignmentState,
+        active: assignmentState === "Activo",
+    };
 }

@@ -43,6 +43,13 @@ export class PrismaRoutineAssignmentDataSource
     ): Promise<AssignRoutineDataResult> {
         try {
             return await this.prisma.$transaction(async (tx) => {
+                const routine = await tx.routine.findUnique({
+                    where: { idRoutine },
+                    select: { isDeleted: true },
+                });
+                if (routine === null) return "routine-inactive";
+                if (routine.isDeleted) return "routine-inactive";
+
                 const existing = await tx.assignedRoutine.findUnique({
                     where: { idClient_idRoutine: { idClient, idRoutine } },
                     select: { idClient: true },

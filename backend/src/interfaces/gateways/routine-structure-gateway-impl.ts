@@ -103,6 +103,10 @@ export class RoutineStructureGatewayImpl implements IRoutineStructureGateway {
         });
     }
 
+    clearStructure(routineId: number): Promise<void> {
+        return this.datasource.clearByRoutineId(routineId);
+    }
+
     deleteStructure(routineId: number): Promise<void> {
         return this.datasource.deleteByRoutineId(routineId);
     }

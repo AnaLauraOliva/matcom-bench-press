@@ -340,6 +340,8 @@ function routineOrderBy(filters: {
             ];
         case "automaticGeneration":
             return [{ automaticGeneration: sortOrder }, { idRoutine: "desc" }];
+        case "is_deleted":
+            return [{ isDeleted: sortOrder }, { idRoutine: "desc" }];
         // assignmentState y active dependen del cliente que consulta; se
         // resuelven en memoria y sin estado se conserva el orden por fecha.
         case "assignmentState":
@@ -415,6 +417,7 @@ function toBaseRecord(
         ),
         assignedClientsCount: row._count.assignedRoutines,
         automaticGeneration: row.automaticGeneration,
+        isDeleted: row.isDeleted,
         ...(assignmentState !== undefined ? { assignmentState } : {}),
     };
 }
@@ -429,6 +432,7 @@ const routineListSelect = () =>
         cardio: true,
         exercisesNumber: true,
         automaticGeneration: true,
+        isDeleted: true,
         idCreator: true,
 
         creator: {
@@ -507,6 +511,7 @@ const routineBaseSelect = (actorId: number) =>
         cardio: true,
         exercisesNumber: true,
         automaticGeneration: true,
+        isDeleted: true,
         idCreator: true,
 
         creator: {
@@ -666,9 +671,9 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         const { page, limit } = pagination;
         const where = routineWhere(scope);
 
-        // `assignmentState`/`active` solo existen para el cliente asignado y se
-        // calculan tras leer las asignaciones; se ordena el conjunto completo
-        // filtrado y se pagina en memoria.
+        // `assignmentState`/`active` solo existen para el cliente asignado y
+        // se calculan tras leer las asignaciones; se ordena el conjunto
+        // completo filtrado y se pagina en memoria.
         if (
             scope.kind === "assigned" &&
             (pagination.sortBy === "assignmentState" ||
@@ -1169,15 +1174,69 @@ export class PrismaRoutineDataSource implements IRoutineDataSource {
         return toBaseRecord(row);
     }
 
+    async hasActiveAssignment(idRoutine: number): Promise<boolean> {
+        const total = await this.prisma.assignedRoutine.count({
+            where: { idRoutine, state: "Activo" },
+        });
+        return total > 0;
+    }
+
+    async deactivateById(idRoutine: number): Promise<void> {
+        await this.prisma.$transaction([
+            // La rutina se conserva para no perder sesiones, historial y el
+            // progreso de los clientes; solo se marca como eliminada
+            // lógicamente.
+            this.prisma.routine.updateMany({
+                where: { idRoutine },
+                data: { isDeleted: true },
+            }),
+            // Ninguna asignación debe seguir figurando como vigente en una
+            // rutina retirada.
+            this.prisma.assignedRoutine.updateMany({
+                where: { idRoutine, state: "Activo" },
+                data: { state: "Inactivo" },
+            }),
+            // Una rutina inactiva ya no puede recibir solicitudes de
+            // asignación pendientes.
+            this.prisma.assignmentRequest.deleteMany({
+                where: { routineId: idRoutine },
+            }),
+        ]);
+    }
+
     async deleteById(idRoutine: number): Promise<void> {
         await this.prisma.$transaction([
+            // Las sesiones dependen de la asignación cliente-rutina y sus
+            // ejercicios se eliminan en cascada al borrar la sesión.
+            this.prisma.session.deleteMany({ where: { idRoutine } }),
             // Las solicitudes pendientes de asignación dejan de ser válidas
             // cuando la rutina ya no existe.
             this.prisma.assignmentRequest.deleteMany({
                 where: { routineId: idRoutine },
             }),
+            // Solo se llega aquí si ninguna asignación está activa; las
+            // asignaciones históricas (inactivas o completadas) se eliminan
+            // para poder borrar la rutina y conservar la integridad.
+            this.prisma.assignedRoutine.deleteMany({ where: { idRoutine } }),
+            this.prisma.adjustmentRequest.deleteMany({
+                where: { idRoutine },
+            }),
+            this.prisma.isModification.deleteMany({
+                where: {
+                    OR: [
+                        { originalRoutineId: idRoutine },
+                        { modificatedRoutineId: idRoutine },
+                    ],
+                },
+            }),
+            this.prisma.validateRoutine.deleteMany({ where: { idRoutine } }),
+            this.prisma.routineValidationHistory.deleteMany({
+                where: { idRoutine },
+            }),
             this.prisma.includesExercise.deleteMany({ where: { idRoutine } }),
-            this.prisma.routineBelongProgram.deleteMany({ where: { idRoutine } }),
+            this.prisma.routineBelongProgram.deleteMany({
+                where: { idRoutine },
+            }),
             this.prisma.routine.deleteMany({ where: { idRoutine } }),
         ]);
     }
