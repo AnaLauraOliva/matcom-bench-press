@@ -118,6 +118,45 @@ function buildVisibilityWhere(
     }
 }
 
+function sessionOrderBy(
+    filters: ISessionFilters,
+): Prisma.SessionOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "id":
+            return [{ idSession: dir }];
+        case "clientName":
+            return [
+                { assignedRoutine: { client: { user: { name: dir } } } },
+                { idSession: "desc" },
+            ];
+        case "routineName":
+            return [
+                { assignedRoutine: { routine: { name: dir } } },
+                { idSession: "desc" },
+            ];
+        case "durationMinutes":
+            return [{ duration: dir }, { idSession: "desc" }];
+        case "observations":
+            return [{ observations: dir }, { idSession: "desc" }];
+        case "executedExercisesCount":
+            return [
+                { sessionExercises: { _count: dir } },
+                { idSession: "desc" },
+            ];
+        case "totalRoutineExercises":
+            return [{ totalRoutineExercises: dir }, { idSession: "desc" }];
+        case "completionRate":
+            return [{ completionRate: dir }, { idSession: "desc" }];
+        case "date":
+        case undefined:
+            return [{ date: dir }, { idSession: "desc" }];
+        // completedExercisesCount se calcula en memoria.
+        case "completedExercisesCount":
+            return [{ date: "desc" }, { idSession: "desc" }];
+    }
+}
+
 /** Implementación Prisma de persistencia y consulta de sesiones de entrenamiento. */
 export class PrismaTrainingSessionDataSource
     implements ITrainingSessionDataSource
@@ -193,12 +232,43 @@ export class PrismaTrainingSessionDataSource
         }
 
         const where: Prisma.SessionWhereInput = { AND: conditions };
+
+        // completedExercisesCount no se puede ordenar en Prisma; se resuelve
+        // sobre todo el conjunto filtrado y se pagina después.
+        if (filters.sortBy === "completedExercisesCount") {
+            const [total, rows] = await Promise.all([
+                this.prisma.session.count({ where }),
+                this.prisma.session.findMany({
+                    where,
+                    select: sessionSelect,
+                    orderBy: [{ date: "desc" }, { idSession: "desc" }],
+                }),
+            ]);
+            const direction = filters.sortOrder === "desc" ? -1 : 1;
+            const records = rows.map(toRecord).sort((a, b) => {
+                const aCount = a.exercises.filter((e) => e.completed).length;
+                const bCount = b.exercises.filter((e) => e.completed).length;
+                return (
+                    (aCount - bCount) * direction ||
+                    b.date.getTime() - a.date.getTime() ||
+                    b.idSession - a.idSession
+                );
+            });
+            return {
+                items: records.slice(
+                    (filters.page - 1) * filters.limit,
+                    filters.page * filters.limit,
+                ),
+                total,
+            };
+        }
+
         const [total, rows] = await this.prisma.$transaction(async (tx) => {
             const count = await tx.session.count({ where });
             const items = await tx.session.findMany({
                 where,
                 select: sessionSelect,
-                orderBy: [{ date: "desc" }, { idSession: "desc" }],
+                orderBy: sessionOrderBy(filters),
                 skip: (filters.page - 1) * filters.limit,
                 take: filters.limit,
             });

@@ -1,4 +1,7 @@
-import type { IClientFilters } from "../../../application/gateways/client-gateway.js";
+import type {
+    IClientEnrollmentSort,
+    IClientFilters,
+} from "../../../application/gateways/client-gateway.js";
 import type { EnrollmentState } from "../../../domain/entities/enrollment-state.js";
 import type { MemberAccessScope } from "../../../domain/policies/member-access-scope.js";
 import type {
@@ -17,6 +20,27 @@ const enrollmentSelect = {
 } satisfies Prisma.ProgramEnrollmentSelect;
 
 type EnrollmentRow = Prisma.ProgramEnrollmentGetPayload<{ select: typeof enrollmentSelect }>;
+
+function enrollmentOrderBy(
+    order?: IClientEnrollmentSort,
+): Prisma.ProgramEnrollmentOrderByWithRelationInput[] {
+    const dir = order?.sortOrder ?? "asc";
+    switch (order?.sortBy) {
+        case "programId":
+            return [{ idProgram: dir }];
+        case "programObjective":
+            return [{ program: { objective: dir } }, { idProgram: "asc" }];
+        case "programActive":
+            return [{ program: { active: dir } }, { idProgram: "asc" }];
+        case "state":
+            return [{ state: dir }, { idProgram: "asc" }];
+        case "registrationDate":
+            return [{ registrationDate: dir }, { idProgram: "asc" }];
+        case "programName":
+        case undefined:
+            return [{ program: { name: dir } }, { idProgram: "asc" }];
+    }
+}
 
 function toEnrollmentRecord(r: EnrollmentRow): IClientProgramEnrollmentRecord {
     return {
@@ -125,12 +149,13 @@ export class PrismaClientDataSource implements IClientDataSource {
         idClient: number,
         scope: MemberAccessScope,
         state?: EnrollmentState,
+        order?: IClientEnrollmentSort,
     ): Promise<IClientProgramEnrollmentRecord[]> {
         if (scope.kind === "none") return [];
         const rows = await this.prisma.programEnrollment.findMany({
             where: { idClient, ...enrollmentScope(scope), ...(state !== undefined && { state }) },
             select: enrollmentSelect,
-            orderBy: { program: { name: "asc" } },
+            orderBy: enrollmentOrderBy(order),
         });
         return rows.map(toEnrollmentRecord);
     }

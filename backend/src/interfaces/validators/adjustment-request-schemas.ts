@@ -1,5 +1,8 @@
 import { z } from "zod";
 import {
+    ADJUSTMENT_REQUEST_SORT_FIELDS,
+} from "../../application/gateways/adjustment-request-gateway.js";
+import {
     ADJUSTMENT_REQUEST_STATES,
     ADJUSTMENT_REQUEST_TARGET_STATES,
 } from "../../domain/entities/adjustment-request.js";
@@ -33,6 +36,16 @@ export const listAdjustmentRequestsQuerySchema = z
         trainerId: positiveId.optional(),
         dateFrom: isoDateStart.optional(),
         dateTo: isoDateEnd.optional(),
+        sortBy: z
+            .enum(ADJUSTMENT_REQUEST_SORT_FIELDS)
+            .optional()
+            .describe(
+                "Campo de orden: id, clientName, trainerName, routineName, reason, result, state, date o resolvedAt.",
+            ),
+        sortOrder: z
+            .enum(["asc", "desc"])
+            .optional()
+            .describe("Dirección del orden: asc o desc."),
         page: z.coerce.number().int().min(1).default(1),
         limit: z.coerce.number().int().min(1).max(100).default(20),
     })

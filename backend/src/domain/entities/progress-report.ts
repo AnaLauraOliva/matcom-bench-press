@@ -1,3 +1,5 @@
+import type { SortDirection } from "./sort.js";
+
 // Datos del cliente cuyo progreso se consulta.
 export interface IProgressClientInfo {
     readonly id: number;
@@ -61,6 +63,105 @@ export interface IProgressRoutinePoint extends IProgressMetrics {
 export interface IProgressClientPoint extends IProgressMetrics {
     readonly clientId: number;
     readonly clientName: string;
+}
+
+// Campos ordenables de la tabla de programas.
+export const PROGRESS_PROGRAM_SORT_FIELDS = [
+    "programId",
+    "programName",
+    "sessions",
+    "totalMinutes",
+    "averageDurationMinutes",
+    "averageCompletionRate",
+    "completedExercises",
+    "executedExercises",
+    "totalRoutineExercises",
+    "firstSessionDate",
+    "lastSessionDate",
+] as const;
+export type ProgressProgramSortField =
+    (typeof PROGRESS_PROGRAM_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla de rutinas.
+export const PROGRESS_ROUTINE_SORT_FIELDS = [
+    "routineId",
+    "routineName",
+    "sessions",
+    "totalMinutes",
+    "averageDurationMinutes",
+    "averageCompletionRate",
+    "completedExercises",
+    "executedExercises",
+    "totalRoutineExercises",
+    "firstSessionDate",
+    "lastSessionDate",
+] as const;
+export type ProgressRoutineSortField =
+    (typeof PROGRESS_ROUTINE_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla de clientes.
+export const PROGRESS_CLIENT_SORT_FIELDS = [
+    "clientId",
+    "clientName",
+    "sessions",
+    "totalMinutes",
+    "averageDurationMinutes",
+    "averageCompletionRate",
+    "completedExercises",
+    "executedExercises",
+    "totalRoutineExercises",
+    "firstSessionDate",
+    "lastSessionDate",
+] as const;
+export type ProgressClientSortField =
+    (typeof PROGRESS_CLIENT_SORT_FIELDS)[number];
+
+// Campos ordenables de la evolución mensual.
+export const PROGRESS_MONTH_SORT_FIELDS = [
+    "month",
+    "sessions",
+    "totalMinutes",
+    "averageDurationMinutes",
+    "averageCompletionRate",
+    "completedExercises",
+    "executedExercises",
+    "totalRoutineExercises",
+    "firstSessionDate",
+    "lastSessionDate",
+] as const;
+export type ProgressMonthSortField =
+    (typeof PROGRESS_MONTH_SORT_FIELDS)[number];
+
+// Campos ordenables de la tabla de actividad reciente. `id` es el
+// identificador de la sesión en la respuesta.
+export const PROGRESS_SESSION_SORT_FIELDS = [
+    "id",
+    "clientId",
+    "clientName",
+    "routineId",
+    "routineName",
+    "date",
+    "durationMinutes",
+    "completionRate",
+    "executedExercises",
+    "completedExercises",
+    "totalRoutineExercises",
+] as const;
+export type ProgressSessionSortField =
+    (typeof PROGRESS_SESSION_SORT_FIELDS)[number];
+
+// Cada tabla del reporte tiene su propio par de parámetros.
+export interface IProgressReportSort {
+    readonly programSortBy?: ProgressProgramSortField | undefined;
+    readonly programSortOrder?: SortDirection | undefined;
+    readonly routineSortBy?: ProgressRoutineSortField | undefined;
+    readonly routineSortOrder?: SortDirection | undefined;
+    readonly clientSortBy?: ProgressClientSortField | undefined;
+    readonly clientSortOrder?: SortDirection | undefined;
+    readonly monthSortBy?: ProgressMonthSortField | undefined;
+    readonly monthSortOrder?: SortDirection | undefined;
+    readonly sessionSortBy?: ProgressSessionSortField | undefined;
+    readonly sessionSortOrder?: SortDirection | undefined;
 }
 
 // Reporte completo de progreso.

@@ -4,9 +4,11 @@ import {
 } from "../../domain/entities/routine-validation-result.js";
 import {
     INewRoutineData,
+    IPendingRoutineSort,
     IRoutineFilters,
     IRoutineValidationHistoryFilters,
     IUpdateRoutineData,
+    RoutineSortField,
 } from "../../application/gateways/routine-gateway.js";
 import { IProgramGenerationTarget } from "../../domain/entities/routine-generation.js";
 import type { AssignmentState } from "../../domain/entities/assignment-state.js";
@@ -57,6 +59,8 @@ export interface IRoutineEditRecord extends IRoutineBaseRecord {
 export interface IListRoutinesPagination {
     readonly page: number;
     readonly limit: number;
+    readonly sortBy?: RoutineSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 
 export interface IListRoutinesRecordPage {
@@ -126,6 +130,7 @@ export interface IRoutineDataSource {
     findPendingByValidationPermission(
         idTrainer: number,
         pagination: IListRoutinesPagination,
+        order?: IPendingRoutineSort,
     ): Promise<IListPendingRoutinesRecordPage>;
     registerRoutineValidation(
         idRoutine: number,

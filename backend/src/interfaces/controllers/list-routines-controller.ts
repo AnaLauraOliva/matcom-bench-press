@@ -23,7 +23,13 @@ export class ListRoutinesController extends AuthenticatedController {
         if (!query.success) return validationError(query.error);
         const presenter = new ListRoutinesPresenter();
         await this.listRoutines.execute(
-            { actor, page: query.data.page, limit: query.data.limit },
+            {
+                actor,
+                page: query.data.page,
+                limit: query.data.limit,
+                sortBy: query.data.sortBy,
+                sortOrder: query.data.sortOrder,
+            },
             presenter,
         );
         return presenter.getViewModel();

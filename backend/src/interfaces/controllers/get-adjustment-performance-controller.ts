@@ -20,7 +20,26 @@ export class GetAdjustmentPerformanceController extends AuthenticatedController 
         if (!query.success) return validationError(query.error);
 
         const presenter = new GetAdjustmentPerformancePresenter();
-        await this.getAdjustmentPerformance.execute({ actor, filters: query.data }, presenter);
+        await this.getAdjustmentPerformance.execute(
+            {
+                actor,
+                filters: {
+                    programId: query.data.programId,
+                    locationId: query.data.locationId,
+                    state: query.data.state,
+                    dateFrom: query.data.dateFrom,
+                    dateTo: query.data.dateTo,
+                },
+                sort: {
+                    sortBy: query.data.sortBy,
+                    sortOrder: query.data.sortOrder,
+                    locationProgramSortBy: query.data.locationProgramSortBy,
+                    locationProgramSortOrder:
+                        query.data.locationProgramSortOrder,
+                },
+            },
+            presenter,
+        );
         return presenter.getViewModel();
     }
 }

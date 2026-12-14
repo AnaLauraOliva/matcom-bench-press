@@ -1,11 +1,41 @@
 import type {
+    AdjustmentLocationProgramSortField,
+    AdjustmentRowSortField,
     IAdjustedClient,
     IAdjustmentPerformanceReport,
+    IAdjustmentPerformanceSort,
     IClientComparison,
     ILocationProgramComparison,
     ILocationSession,
     PerformanceStatus,
 } from "../entities/adjustment-performance.js";
+import type { SortDirection } from "../entities/sort.js";
+import {
+    compareNullableNumbers,
+    compareNumbers,
+    compareStrings,
+    resolveDirection,
+} from "./sorting.js";
+
+const ASCENDING_BY_DEFAULT = new Set<string>([
+    "clientId",
+    "clientName",
+    "locationId",
+    "locationName",
+    "programId",
+    "programName",
+]);
+
+const STATUS_ORDER: readonly PerformanceStatus[] = [
+    "POR_DEBAJO",
+    "IGUAL",
+    "POR_ENCIMA",
+    "SIN_DATOS",
+];
+
+function statusRank(status: PerformanceStatus): number {
+    return STATUS_ORDER.indexOf(status);
+}
 
 /**
  * Servicio puro. El desempeño es el promedio de completionRate de las sesiones.
@@ -16,6 +46,7 @@ export class AdjustmentPerformanceAnalyzer {
     analyze(
         clients: readonly IAdjustedClient[],
         sessions: readonly ILocationSession[],
+        sort: IAdjustmentPerformanceSort = {},
     ): IAdjustmentPerformanceReport {
         const rows: IClientComparison[] = clients.map((client) => {
             const location = sessions.filter(
@@ -69,8 +100,8 @@ export class AdjustmentPerformanceAnalyzer {
             rows.filter((row) => row.status === status).length;
 
         return {
-            rows,
-            byLocationProgram,
+            rows: sortRows(rows, sort),
+            byLocationProgram: sortLocationPrograms(byLocationProgram, sort),
             summary: {
                 total: rows.length,
                 above: count("POR_ENCIMA"),
@@ -79,6 +110,154 @@ export class AdjustmentPerformanceAnalyzer {
                 noData: count("SIN_DATOS"),
             },
         };
+    }
+}
+
+function sortRows(
+    rows: readonly IClientComparison[],
+    sort: IAdjustmentPerformanceSort,
+): IClientComparison[] {
+    const field = sort.sortBy;
+    if (field === undefined) return [...rows];
+    const direction = resolveDirection(
+        sort.sortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...rows].sort(
+        (a, b) =>
+            compareRowField(field, a, b, direction) ||
+            compareStrings(a.clientName, b.clientName, "asc") ||
+            a.clientId - b.clientId,
+    );
+}
+
+function compareRowField(
+    field: AdjustmentRowSortField,
+    a: IClientComparison,
+    b: IClientComparison,
+    direction: SortDirection,
+): number {
+    switch (field) {
+        case "clientId":
+            return compareNumbers(a.clientId, b.clientId, direction);
+        case "clientName":
+            return compareStrings(a.clientName, b.clientName, direction);
+        case "locationId":
+            return compareNumbers(a.locationId, b.locationId, direction);
+        case "locationName":
+            return compareStrings(a.locationName, b.locationName, direction);
+        case "programId":
+            return compareNumbers(a.programId, b.programId, direction);
+        case "programName":
+            return compareStrings(a.programName, b.programName, direction);
+        case "adjustmentRequests":
+            return compareNumbers(
+                a.adjustmentRequests,
+                b.adjustmentRequests,
+                direction,
+            );
+        case "clientSessions":
+            return compareNumbers(
+                a.clientSessions,
+                b.clientSessions,
+                direction,
+            );
+        case "clientAverage":
+            return compareNullableNumbers(
+                a.clientAverage,
+                b.clientAverage,
+                direction,
+            );
+        case "locationSessions":
+            return compareNumbers(
+                a.locationSessions,
+                b.locationSessions,
+                direction,
+            );
+        case "locationAverage":
+            return compareNullableNumbers(
+                a.locationAverage,
+                b.locationAverage,
+                direction,
+            );
+        case "difference":
+            return compareNullableNumbers(
+                a.difference,
+                b.difference,
+                direction,
+            );
+        case "status":
+            return compareNumbers(
+                statusRank(a.status),
+                statusRank(b.status),
+                direction,
+            );
+        default:
+            return 0;
+    }
+}
+
+function sortLocationPrograms(
+    groups: readonly ILocationProgramComparison[],
+    sort: IAdjustmentPerformanceSort,
+): ILocationProgramComparison[] {
+    const field = sort.locationProgramSortBy;
+    if (field === undefined) return [...groups];
+    const direction = resolveDirection(
+        sort.locationProgramSortOrder,
+        field,
+        ASCENDING_BY_DEFAULT,
+    );
+    return [...groups].sort(
+        (a, b) =>
+            compareLocationProgramField(field, a, b, direction) ||
+            compareStrings(a.locationName, b.locationName, "asc") ||
+            compareStrings(a.programName, b.programName, "asc"),
+    );
+}
+
+function compareLocationProgramField(
+    field: AdjustmentLocationProgramSortField,
+    a: ILocationProgramComparison,
+    b: ILocationProgramComparison,
+    direction: SortDirection,
+): number {
+    switch (field) {
+        case "locationId":
+            return compareNumbers(a.locationId, b.locationId, direction);
+        case "locationName":
+            return compareStrings(a.locationName, b.locationName, direction);
+        case "programId":
+            return compareNumbers(a.programId, b.programId, direction);
+        case "programName":
+            return compareStrings(a.programName, b.programName, direction);
+        case "adjustedClients":
+            return compareNumbers(
+                a.adjustedClients,
+                b.adjustedClients,
+                direction,
+            );
+        case "adjustedAverage":
+            return compareNullableNumbers(
+                a.adjustedAverage,
+                b.adjustedAverage,
+                direction,
+            );
+        case "locationAverage":
+            return compareNullableNumbers(
+                a.locationAverage,
+                b.locationAverage,
+                direction,
+            );
+        case "difference":
+            return compareNullableNumbers(
+                a.difference,
+                b.difference,
+                direction,
+            );
+        default:
+            return 0;
     }
 }
 

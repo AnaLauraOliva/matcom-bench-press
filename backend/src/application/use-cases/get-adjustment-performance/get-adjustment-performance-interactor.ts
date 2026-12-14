@@ -18,7 +18,7 @@ export class GetAdjustmentPerformanceInteractor implements IGetAdjustmentPerform
     ) {}
 
     async execute(
-        { actor, filters }: IGetAdjustmentPerformanceRequest,
+        { actor, filters, sort }: IGetAdjustmentPerformanceRequest,
         output: IGetAdjustmentPerformanceOutputBoundary,
     ): Promise<void> {
         if (!this.policy.canView(actor.role)) {
@@ -46,6 +46,6 @@ export class GetAdjustmentPerformanceInteractor implements IGetAdjustmentPerform
             filters,
         );
 
-        output.presentSuccess(this.analyzer.analyze(clients, sessions));
+        output.presentSuccess(this.analyzer.analyze(clients, sessions, sort ?? {}));
     }
 }

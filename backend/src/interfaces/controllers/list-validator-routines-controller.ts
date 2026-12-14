@@ -37,6 +37,7 @@ export class ListValidatorRoutinesController extends AuthenticatedController {
                     state: query.data.state,
                     dateFrom: query.data.dateFrom,
                     dateTo: query.data.dateTo,
+                    sortBy: query.data.sortBy,
                     sortOrder: query.data.sortOrder,
                     page: query.data.page,
                     limit: query.data.limit,

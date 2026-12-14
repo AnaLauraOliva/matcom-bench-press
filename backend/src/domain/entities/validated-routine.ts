@@ -12,6 +12,16 @@ export function isValidatedState(value: unknown): value is ValidatedState {
 
 export type ValidationSortOrder = "asc" | "desc";
 
+export const VALIDATED_ROUTINE_SORT_FIELDS = [
+    "validationId",
+    "routineName",
+    "state",
+    "date",
+    "observations",
+] as const;
+export type ValidatedRoutineSortField =
+    (typeof VALIDATED_ROUTINE_SORT_FIELDS)[number];
+
 // El revisor (jefe de sala) cuyas validaciones se consultan
 export interface IValidatorInfo {
     readonly id: number;
@@ -38,6 +48,7 @@ export interface IValidatedRoutineRange {
 }
 
 export interface IValidatedRoutineFilters extends IValidatedRoutineRange {
+    readonly sortBy?: ValidatedRoutineSortField | undefined;
     readonly sortOrder: ValidationSortOrder;
     readonly page: number;
     readonly limit: number;

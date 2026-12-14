@@ -1,4 +1,5 @@
 import type { IPerformanceFilters } from "../../../domain/entities/intensity-performance.js";
+import type { IIntensityPerformanceSort } from "../../../domain/entities/intensity-performance.js";
 import type { IUserActor } from "../../../domain/entities/user-actor.js";
 import type { IFailureOutputBoundary } from "../../boundaries/failure-output-boundary.js";
 import type { IIntensityPerformanceResponse } from "../../models/intensity-performance-response.js";
@@ -6,6 +7,7 @@ import type { IIntensityPerformanceResponse } from "../../models/intensity-perfo
 export interface IGetIntensityPerformanceRequest {
     readonly actor: IUserActor;
     readonly filters: IPerformanceFilters;
+    readonly sort?: IIntensityPerformanceSort | undefined;
 }
 
 export interface IGetIntensityPerformanceInputBoundary {

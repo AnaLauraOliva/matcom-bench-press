@@ -21,6 +21,20 @@ export interface INewTrainingSessionData {
     readonly completionRate: number;
 }
 
+export const SESSION_SORT_FIELDS = [
+    "id",
+    "clientName",
+    "routineName",
+    "date",
+    "durationMinutes",
+    "observations",
+    "executedExercisesCount",
+    "completedExercisesCount",
+    "totalRoutineExercises",
+    "completionRate",
+] as const;
+export type SessionSortField = (typeof SESSION_SORT_FIELDS)[number];
+
 /** Filtros y paginación para consultar el historial de sesiones. */
 export interface ISessionFilters {
     readonly clientId?: number;
@@ -28,6 +42,8 @@ export interface ISessionFilters {
     readonly programId?: number;
     readonly dateFrom?: Date;
     readonly dateTo?: Date;
+    readonly sortBy?: SessionSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
     readonly page: number;
     readonly limit: number;
 }

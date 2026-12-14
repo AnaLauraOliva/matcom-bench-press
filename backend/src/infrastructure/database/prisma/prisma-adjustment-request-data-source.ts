@@ -72,6 +72,39 @@ function toRecord(row: AdjustmentRequestRow): IAdjustmentRequestRecord {
     };
 }
 
+function adjustmentRequestOrderBy(
+    filters: IAdjustmentRequestFilters,
+): Prisma.AdjustmentRequestOrderByWithRelationInput[] {
+    const dir = filters.sortOrder ?? "desc";
+    switch (filters.sortBy) {
+        case "id":
+            return [{ idRequest: dir }];
+        case "clientName":
+            return [
+                { client: { user: { name: dir } } },
+                { idRequest: "desc" },
+            ];
+        case "trainerName":
+            return [
+                { trainer: { user: { name: dir } } },
+                { idRequest: "desc" },
+            ];
+        case "routineName":
+            return [{ routine: { name: dir } }, { idRequest: "desc" }];
+        case "reason":
+            return [{ reason: dir }, { idRequest: "desc" }];
+        case "result":
+            return [{ result: dir }, { idRequest: "desc" }];
+        case "state":
+            return [{ state: dir }, { idRequest: "desc" }];
+        case "resolvedAt":
+            return [{ resolvedAt: dir }, { idRequest: "desc" }];
+        case "date":
+        case undefined:
+            return [{ date: dir }, { idRequest: "desc" }];
+    }
+}
+
 function clampResolvedDate(resolvedAt: Date, createdAt: Date): Date {
     return resolvedAt.getTime() < createdAt.getTime() ? createdAt : resolvedAt;
 }
@@ -265,7 +298,7 @@ export class PrismaAdjustmentRequestDataSource
             const items = await tx.adjustmentRequest.findMany({
                 where,
                 select: adjustmentRequestSelect,
-                orderBy: [{ date: "desc" }, { idRequest: "desc" }],
+                orderBy: adjustmentRequestOrderBy(filters),
                 skip: (filters.page - 1) * filters.limit,
                 take: filters.limit,
             });

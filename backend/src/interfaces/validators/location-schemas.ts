@@ -1,4 +1,7 @@
 import z from "zod";
+import {
+    LOCATION_MANAGE_SORT_FIELDS,
+} from "../../application/gateways/location-gateway.js";
 
 export const locationIdParamsSchema = z.object({
     id: z.coerce.number().int().positive(),
@@ -29,6 +32,14 @@ export const updateLocationBodySchema = z
 
 export const listLocationQuerySchema = z.object({
     search: z.string().trim().min(1).max(100).optional(),
+    sortBy: z
+        .enum(LOCATION_MANAGE_SORT_FIELDS)
+        .optional()
+        .describe("Campo de orden: idLocation, name, address o clientsCount."),
+    sortOrder: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe("Dirección del orden: asc o desc."),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
 });

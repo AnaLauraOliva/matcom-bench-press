@@ -1,4 +1,7 @@
-import type { IClientFilters } from "../../application/gateways/client-gateway.js";
+import type {
+    IClientEnrollmentSort,
+    IClientFilters,
+} from "../../application/gateways/client-gateway.js";
 import type { ClientGender } from "../../domain/entities/client-summary.js";
 import type { EnrollmentState } from "../../domain/entities/enrollment-state.js";
 import type { MemberAccessScope } from "../../domain/policies/member-access-scope.js";
@@ -30,7 +33,7 @@ export interface IClientProgramEnrollmentRecord extends IClientEnrollmentRecord 
 export interface IClientDataSource {
     findMany(scope: MemberAccessScope, filters: IClientFilters): Promise<{ records: IClientRecord[]; total: number }>;
     exists(idClient: number): Promise<boolean>;
-    findEnrollments(idClient: number, scope: MemberAccessScope, state?: EnrollmentState): Promise<IClientProgramEnrollmentRecord[]>;
+    findEnrollments(idClient: number, scope: MemberAccessScope, state?: EnrollmentState, order?: IClientEnrollmentSort): Promise<IClientProgramEnrollmentRecord[]>;
     findEnrollment(idClient: number, idProgram: number): Promise<IClientProgramEnrollmentRecord | null>;
     updateEnrollmentState(idClient: number, idProgram: number, state: EnrollmentState): Promise<IClientProgramEnrollmentRecord>;
 }

@@ -17,9 +17,22 @@ export interface ITrainerFilters {
     readonly page: number;
     readonly limit: number;
 }
+export const TRAINER_PROGRAM_SORT_FIELDS = [
+    "programId",
+    "name",
+    "objective",
+    "active",
+    "canGenerate",
+    "canValidate",
+] as const;
+export type TrainerProgramSortField =
+    (typeof TRAINER_PROGRAM_SORT_FIELDS)[number];
+
 export interface ITrainerProgramFilters {
     readonly canGenerate?: boolean | undefined;
     readonly canValidate?: boolean | undefined;
+    readonly sortBy?: TrainerProgramSortField | undefined;
+    readonly sortOrder?: "asc" | "desc" | undefined;
 }
 export interface ITrainerPage {
     readonly items: ITrainerSummary[];
