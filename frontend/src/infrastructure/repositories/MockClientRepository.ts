@@ -20,6 +20,13 @@ const MOCK_LOCATIONS: Location[] = [
   { idLocation: 2, name: 'Sede Este' },
 ]
 
+/** Nombre de los programas demo, para filtrar el reporte por programa. */
+const MOCK_PROGRAM_NAMES: Record<number, string> = {
+  1: 'Hipertrofia inicial',
+  2: 'Resistencia general',
+  3: 'Movilidad y Bienestar',
+}
+
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
   1: [
     {
@@ -306,6 +313,79 @@ export class MockClientRepository implements ClientRepository {
     },
   ]
 
+  /**
+   * Sesiones de demostración de otros clientes, para que el reporte del
+   * entrenador no devuelva siempre las del cliente con sesión mock.
+   */
+  private static readonly SESSIONS_BY_CLIENT: Record<number, WorkoutSession[]> = {
+    15: [
+      {
+        id: 4,
+        routineId: 7,
+        routineName: 'Empuje y tracción',
+        programName: 'Hipertrofia inicial',
+        executedAt: '2026-12-10',
+        durationMinutes: 55,
+        completionRate: 100,
+        overallNotes: 'Control estable en todos los ejercicios.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Alto', completed: true },
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Medio', completed: true },
+        ],
+      },
+      {
+        id: 5,
+        routineId: 1,
+        routineName: 'Fuerza · Tren superior',
+        programName: 'Hipertrofia inicial',
+        executedAt: '2026-12-03',
+        durationMinutes: 60,
+        completionRate: 67,
+        overallNotes: 'Faltó completar la última serie de flexiones.',
+        exerciseResults: [
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Bajo', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Alto', completed: false },
+          { exerciseId: 1, exerciseName: 'Sentadilla', intensity: 'Medio', completed: true },
+        ],
+      },
+    ],
+    16: [
+      {
+        id: 6,
+        routineId: 8,
+        routineName: 'Circuito metabólico',
+        programName: 'Resistencia general',
+        executedAt: '2026-12-08',
+        durationMinutes: 45,
+        completionRate: 100,
+        overallNotes: 'Buen ritmo durante todo el circuito.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 1, exerciseName: 'Sentadilla', intensity: 'Medio', completed: true },
+          { exerciseId: 2, exerciseName: 'Flexiones', intensity: 'Medio', completed: true },
+          { exerciseId: 3, exerciseName: 'Plancha', intensity: 'Bajo', completed: true },
+        ],
+      },
+    ],
+    17: [
+      {
+        id: 7,
+        routineId: 9,
+        routineName: 'Movilidad de cadera',
+        programName: 'Movilidad y Bienestar',
+        executedAt: '2026-12-06',
+        durationMinutes: 30,
+        completionRate: 50,
+        overallNotes: 'Solo completó el calentamiento.',
+        exerciseResults: [
+          { exerciseId: 4, exerciseName: 'Caminata rápida', intensity: 'Bajo', completed: true },
+          { exerciseId: 5, exerciseName: 'Estiramiento de isquiotibiales', intensity: 'Bajo', completed: false },
+        ],
+      },
+    ],
+  }
+
   private adjustmentRequests: RoutineAdjustmentRequest[] = [
     {
       id: 1,
@@ -476,20 +556,19 @@ export class MockClientRepository implements ClientRepository {
   }
 
   async getProgressReport(
-    _idUser: number,
+    idUser: number,
     programId?: number,
     routineId?: number,
   ): Promise<ClientProgressReport> {
+    const sessions =
+      idUser === this.profile.idUser
+        ? this.sessions
+        : (MockClientRepository.SESSIONS_BY_CLIENT[idUser] ?? [])
     const programName = programId
-      ? this.profile.enrolledPrograms.find(
-          (item) => item.programId === programId,
-        )?.programName
+      ? this.profile.enrolledPrograms.find((item) => item.programId === programId)
+          ?.programName ?? MOCK_PROGRAM_NAMES[programId]
       : undefined
 
-    return buildProgressReportFromSessions(
-      this.sessions,
-      programName,
-      routineId,
-    )
+    return buildProgressReportFromSessions(sessions, programName, routineId)
   }
 }
