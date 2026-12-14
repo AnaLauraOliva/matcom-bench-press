@@ -2,14 +2,21 @@ import type {
   ClientGender,
   ClientProfile,
   ClientProgram,
+  EnrollmentRequestType,
   GymProgram,
+  ProgramEnrollmentRequest,
 } from '../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ClientRoutineAssignmentState,
+  ExerciseAbandonmentReport,
   IntensityProgressMetric,
   RoutineAdjustmentRequest,
+  RoutineAssignmentRequestType,
   SessionProgressRow,
   TrainerOption,
   WorkoutSession,
@@ -65,6 +72,28 @@ export type ApiGymProgram = {
   active: boolean
   routineCount: number
   enrolledClientsCount: number
+}
+
+/** Solicitud de inscripción devuelta por `/api/request/training_program`. */
+export type ApiEnrollmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  programId: number
+  programName: string
+  date: string
+  type: EnrollmentRequestType
+}
+
+/** Solicitud de asignación de rutina devuelta por `/api/request/routine_assignment`. */
+export type ApiRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
 }
 
 /** Entrenador elegible devuelto por `GET /api/routines/:id/adjustment-trainers`. */
@@ -145,6 +174,9 @@ export type ApiRoutinePerformanceResponse = {
   }
 }
 
+/** Respuesta de `GET /api/report/exercise-abandonment`. */
+export type ApiExerciseAbandonmentResponse = ExerciseAbandonmentReport
+
 /** Convierte una inscripción del API al modelo de dominio. */
 export function mapClientProgram(
   enrollment: ApiClientProgramEnrollment,
@@ -169,6 +201,39 @@ export function mapGymProgram(program: ApiGymProgram): GymProgram {
     active: program.active,
     routineCount: program.routineCount,
     enrolledClientsCount: program.enrolledClientsCount,
+  }
+}
+
+/** Convierte una solicitud de inscripción a programa. */
+export function mapEnrollmentRequest(
+  request: ApiEnrollmentRequest,
+): ProgramEnrollmentRequest {
+  return {
+    ...request,
+    date: request.date.slice(0, 10),
+  }
+}
+
+/** Convierte una solicitud de asignación de rutina. */
+export function mapRoutineAssignmentRequest(
+  request: ApiRoutineAssignmentRequest,
+): ClientRoutineAssignmentRequest {
+  return {
+    ...request,
+    date: request.date.slice(0, 10),
+  }
+}
+
+/** Convierte un resumen de rutina disponible para solicitar asignación. */
+export function mapAvailableProgramRoutine(
+  summary: ApiRoutineSummary,
+): AvailableProgramRoutine {
+  return {
+    id: summary.id,
+    name: summary.name,
+    date: summary.date.slice(0, 10),
+    creatorName: summary.creatorName,
+    programNames: summary.programNames,
   }
 }
 
@@ -197,6 +262,7 @@ export function mapClientRoutine(
   detail: ApiRoutineDetail | null,
   creatorSpecialty: string,
   isActive: boolean,
+  assignmentState?: ClientRoutineAssignmentState,
 ): ClientRoutine {
   const mappedSummary = mapRoutine(summary)
   const structure = detail
@@ -215,6 +281,7 @@ export function mapClientRoutine(
     blocks: structure.blocks,
     hasStructure: structure.hasStructure,
     isActive,
+    assignmentState,
   }
 }
 
@@ -323,6 +390,20 @@ export function mapBackendProgressReport(
   }
 }
 
+/** Normaliza las fechas del reporte de abandono de ejercicios. */
+export function mapExerciseAbandonmentReport(
+  report: ApiExerciseAbandonmentResponse,
+): ExerciseAbandonmentReport {
+  return {
+    ...report,
+    generatedAt: report.generatedAt.slice(0, 10),
+    period: {
+      months: report.period.months,
+      cutoffDate: report.period.cutoffDate.slice(0, 10),
+    },
+  }
+}
+
 /**
  * Construye el reporte de progreso en memoria (usado exclusivamente por `MockClientRepository`).
  */
@@ -330,10 +411,14 @@ export function buildProgressReportFromSessions(
   sessions: WorkoutSession[],
   programName?: string,
   routineId?: number,
+  dateFrom?: string,
+  dateTo?: string,
 ): ClientProgressReport {
   const filtered = sessions.filter((session) => {
-    if (programName && session.programName !== programName) return false
+    if (programName && !session.programName.includes(programName)) return false
     if (routineId !== undefined && session.routineId !== routineId) return false
+    if (dateFrom && session.executedAt < dateFrom) return false
+    if (dateTo && session.executedAt > dateTo) return false
     return true
   })
 
