@@ -1,21 +1,33 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 /** Propiedades del modal de lectura de una descripción. */
 type DescriptionDialogProps = {
   title: string
   subtitle: string
-  description: string
+  /** Texto simple; se ignora cuando se pasan `children`. */
+  description?: string
+  /** Contenido enriquecido, por ejemplo una lista de grupos musculares. */
+  children?: ReactNode
+  closeLabel?: string
   onClose: () => void
 }
 
 /**
- * Modal de solo lectura para mostrar el texto completo de una descripción.
+ * Modal de solo lectura para mostrar el texto completo de una descripción o
+ * un contenido propio, como un listado.
  *
  * Usa un `<dialog>` nativo, que retiene el foco, bloquea el fondo y se cierra
  * con Escape, los botones de cierre o un clic fuera del contenido.
  */
-function DescriptionDialog({ title, subtitle, description, onClose }: DescriptionDialogProps) {
+function DescriptionDialog({
+  title,
+  subtitle,
+  description,
+  children,
+  closeLabel = 'Cerrar descripción',
+  onClose,
+}: DescriptionDialogProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -54,7 +66,7 @@ function DescriptionDialog({ title, subtitle, description, onClose }: Descriptio
         <button
           type="button"
           onClick={close}
-          aria-label="Cerrar descripción"
+          aria-label={closeLabel}
           className="rounded-lg p-2 text-[#718783] transition hover:bg-[#f0f5f4]"
         >
           <X size={20} />
@@ -62,9 +74,11 @@ function DescriptionDialog({ title, subtitle, description, onClose }: Descriptio
       </div>
 
       <div className="mt-5 rounded-xl bg-[#f8fbfa] p-4">
-        <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-[#52716d]">
-          {description}
-        </p>
+        {children ?? (
+          <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-[#52716d]">
+            {description}
+          </p>
+        )}
       </div>
 
       <button

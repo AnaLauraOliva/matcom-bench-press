@@ -204,6 +204,8 @@ beforeEach(() => {
 })
 
 describe('ReportsSection', () => {
+  // El caso de uso reenvía también dateFrom/dateTo al repositorio; estas
+  // pruebas no filtran por fecha, así que llegan como undefined.
   it('muestra Progreso de clientes por defecto y la pestaña Reportes como marcador', () => {
     renderSection()
 
@@ -229,7 +231,7 @@ describe('ReportsSection', () => {
     renderSection()
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -247,7 +249,7 @@ describe('ReportsSection', () => {
     renderSection()
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -284,7 +286,7 @@ describe('ReportsSection', () => {
     renderSection()
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -293,7 +295,7 @@ describe('ReportsSection', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Resistencia general' }))
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -302,7 +304,7 @@ describe('ReportsSection', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Circuito metabólico' }))
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8),
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8, undefined, undefined),
     )
   })
 
@@ -310,7 +312,7 @@ describe('ReportsSection', () => {
     renderSection({ clientId: 15, programId: 2, routineId: 8 })
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8),
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8, undefined, undefined),
     )
   })
 
@@ -318,7 +320,7 @@ describe('ReportsSection', () => {
     renderSection()
 
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -326,7 +328,7 @@ describe('ReportsSection', () => {
     )
     fireEvent.click(screen.getByRole('option', { name: 'Resistencia general' }))
     await waitFor(() =>
-      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined),
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined, undefined, undefined),
     )
 
     fireEvent.click(
@@ -337,6 +339,8 @@ describe('ReportsSection', () => {
     await waitFor(() =>
       expect(getProgressReport).toHaveBeenLastCalledWith(
         16,
+        undefined,
+        undefined,
         undefined,
         undefined,
       ),
