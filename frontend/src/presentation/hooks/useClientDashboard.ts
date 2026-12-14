@@ -6,10 +6,12 @@ import { GetClientProgressReport } from '../../application/use-cases/clients/Get
 import { GetClientRoutines } from '../../application/use-cases/clients/GetClientRoutines'
 import { GetClientSessions } from '../../application/use-cases/clients/GetClientSessions'
 import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
+import { GetGymPrograms } from '../../application/use-cases/clients/GetGymPrograms'
 import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
 import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
+import type { GymProgram } from '../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
@@ -38,6 +40,10 @@ export function useClientDashboard(idUser: number) {
   const repository = useMemo(() => createClientRepository(), [])
   const exerciseRepository = useMemo(() => createExerciseRepository(), [])
 
+  const getGymProgramsUseCase = useMemo(
+    () => new GetGymPrograms(repository),
+    [repository],
+  )
   const getRoutinesUseCase = useMemo(
     () => new GetClientRoutines(repository),
     [repository],
@@ -83,6 +89,7 @@ export function useClientDashboard(idUser: number) {
   const { loadProfile } = profileState
 
   const [section, setSection] = useState<ClientSection>('overview')
+  const [gymPrograms, setGymPrograms] = useState<GymProgram[]>([])
   const [routines, setRoutines] = useState<ClientRoutine[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
@@ -128,6 +135,7 @@ export function useClientDashboard(idUser: number) {
 
     Promise.all([
       loadProfile(),
+      getGymProgramsUseCase.execute().catch(() => []),
       getRoutinesUseCase.execute(),
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
@@ -138,6 +146,7 @@ export function useClientDashboard(idUser: number) {
       .then(
         async ([
           ,
+          loadedGymPrograms,
           loadedRoutines,
           loadedRequests,
           loadedSessions,
@@ -146,6 +155,7 @@ export function useClientDashboard(idUser: number) {
           loadedGroups,
         ]) => {
           if (!isMounted) return
+          setGymPrograms(loadedGymPrograms)
           setRoutines(loadedRoutines)
           setAdjustmentRequests(loadedRequests)
           setSessions(loadedSessions)
@@ -185,6 +195,7 @@ export function useClientDashboard(idUser: number) {
     getAdjustmentRequestsUseCase,
     getEligibleTrainersUseCase,
     getExercisesUseCase,
+    getGymProgramsUseCase,
     getMuscleGroupsUseCase,
     getProgressUseCase,
     getRoutinesUseCase,
@@ -280,6 +291,7 @@ export function useClientDashboard(idUser: number) {
   return {
     section,
     setSection,
+    gymPrograms,
     routines,
     activeRoutine,
     exercises,
