@@ -12,14 +12,18 @@ export class LogWorkoutSession {
     this.repository = repository
   }
 
-  /** Valida la duración positiva y la presencia de ejercicios registrados. */
+  /** Valida duración (1-1439 min), fecha no futura y ejercicios registrados. */
   execute(
     idUser: number,
     input: LogWorkoutSessionInput,
   ): Promise<WorkoutSession> {
-    if (!Number.isInteger(input.durationMinutes) || input.durationMinutes <= 0) {
+    if (
+      !Number.isInteger(input.durationMinutes) ||
+      input.durationMinutes <= 0 ||
+      input.durationMinutes >= 1440
+    ) {
       return Promise.reject(
-        new Error('La duración de la sesión debe ser mayor a 0 minutos.'),
+        new Error('La duración debe estar entre 1 y 1439 minutos.'),
       )
     }
     if (input.exerciseResults.length === 0) {
@@ -27,10 +31,22 @@ export class LogWorkoutSession {
         new Error('La sesión debe incluir al menos un ejercicio registrado.'),
       )
     }
+    if (input.date) {
+      const today = new Date().toISOString().slice(0, 10)
+      if (input.date > today) {
+        return Promise.reject(
+          new Error('La fecha de ejecución no puede ser futura.'),
+        )
+      }
+    }
 
     return this.repository.logSession(idUser, {
       ...input,
       overallNotes: input.overallNotes?.trim() || undefined,
+      exerciseResults: input.exerciseResults.map((item) => ({
+        ...item,
+        notes: item.notes?.trim() || undefined,
+      })),
     })
   }
 }
