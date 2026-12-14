@@ -111,7 +111,7 @@ export class ListClientRoutinesInteractor
         // 2.El cliente debe existir (aunque tenga la cuenta desactivada: se ve su historial)
         const client = await this.clients.findById(clientId);
         if (!client) {
-            output.presentFailure(new AssignmentClientNotFoundError(clientId));
+            output.presentFailure(new AssignmentClientNotFoundError());
             return;
         }
 

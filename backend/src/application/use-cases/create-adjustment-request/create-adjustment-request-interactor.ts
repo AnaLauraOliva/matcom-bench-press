@@ -50,11 +50,11 @@ export class CreateAdjustmentRequestInteractor
 
         const client = await this.clients.findById(actor.idUser);
         if (!client) {
-            output.presentFailure(new AssignmentClientNotFoundError(actor.idUser));
+            output.presentFailure(new AssignmentClientNotFoundError());
             return;
         }
         if (!client.isActive) {
-            output.presentFailure(new ClientNotActiveError(actor.idUser));
+            output.presentFailure(new ClientNotActiveError());
             return;
         }
 
@@ -66,7 +66,7 @@ export class CreateAdjustmentRequestInteractor
 
         const assignment = await this.assignments.findOne(routineId, actor.idUser);
         if (!assignment || assignment.state !== "Activo") {
-            output.presentFailure(new RoutineAssignmentNotActiveError(routineId));
+            output.presentFailure(new RoutineAssignmentNotActiveError());
             return;
         }
 
@@ -75,16 +75,16 @@ export class CreateAdjustmentRequestInteractor
             routineId,
         );
         if (!trainer) {
-            output.presentFailure(new TrainerNotFoundError(trainerId));
+            output.presentFailure(new TrainerNotFoundError());
             return;
         }
         if (!trainer.active) {
-            output.presentFailure(new TrainerInactiveError(trainerId));
+            output.presentFailure(new TrainerInactiveError());
             return;
         }
         if (!this.policy.isTrainerEligibleForRoutine(trainer)) {
             output.presentFailure(
-                new TrainerNotEligibleForRoutineError(trainerId, routineId),
+                new TrainerNotEligibleForRoutineError(),
             );
             return;
         }
@@ -104,7 +104,7 @@ export class CreateAdjustmentRequestInteractor
 
         if (result.outcome === "already-open") {
             output.presentFailure(
-                new AdjustmentRequestAlreadyExistsError(routineId),
+                new AdjustmentRequestAlreadyExistsError(),
             );
             return;
         }

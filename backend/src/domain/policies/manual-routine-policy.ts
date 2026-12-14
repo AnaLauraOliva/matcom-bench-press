@@ -87,14 +87,14 @@ export class ManualRoutinePolicy {
         );
         if (notSelected.length > 0) {
             problems.push(
-                `La estructura incluye ejercicios no seleccionados: ${notSelected.join(", ")}.`,
+                `La estructura incluye ejercicios que no fueron seleccionados.`,
             );
         }
 
         const unused = input.exerciseIds.filter((id) => !structureIds.has(id));
         if (unused.length > 0) {
             problems.push(
-                `Los ejercicios seleccionados no aparecen en la estructura: ${unused.join(", ")}.`,
+                `Algunos ejercicios seleccionados no aparecen en la estructura.`,
             );
         }
 

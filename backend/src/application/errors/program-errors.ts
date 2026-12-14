@@ -9,22 +9,22 @@ export class ProgramNameAlreadyExistsError extends ApplicationError {
 
 export class MuscleGroupNotFoundError extends ApplicationError {
     readonly code = "MUSCLE_GROUP_NOT_FOUND";
-    constructor(ids: readonly number[]) {
-        super(`No existen los grupos musculares: ${ids.join(", ")}`);
+    constructor() {
+        super("Uno o más grupos musculares no existen.");
     }
 }
 
 export class TrainerNotFoundError extends ApplicationError {
     readonly code = "TRAINER_NOT_FOUND";
-    constructor(trainerId: number) {
-        super(`No existe el entrenador ${trainerId}`);
+    constructor() {
+        super("No existe el entrenador solicitado.");
     }
 }
 
 export class ClientNotFoundError extends ApplicationError {
     readonly code = "CLIENT_NOT_FOUND";
-    constructor(clientId: number) {
-        super(`No existe el cliente ${clientId}`);
+    constructor() {
+        super("No existe el cliente solicitado.");
     }
 }
 
@@ -37,7 +37,7 @@ export class InvalidProgramPermissionError extends ApplicationError {
 
 export class InactiveProgramError extends ApplicationError {
     readonly code = "PROGRAM_INACTIVE";
-    constructor(programId: number) {
-        super(`El programa ${programId} está inactivo`);
+    constructor() {
+        super("El programa está inactivo.");
     }
 }

@@ -52,7 +52,7 @@ export async function loadManualRoutineSelection(
     if (missingProgramId !== undefined) {
         return {
             ok: false,
-            failure: new ProgramNotFoundError(missingProgramId),
+            failure: new ProgramNotFoundError(),
         };
     }
 
@@ -60,7 +60,7 @@ export async function loadManualRoutineSelection(
     if (inactiveProgram) {
         return {
             ok: false,
-            failure: new InactiveProgramError(inactiveProgram.id),
+            failure: new InactiveProgramError(),
         };
     }
 
@@ -81,7 +81,7 @@ export async function loadManualRoutineSelection(
     if (missingExerciseId !== undefined) {
         return {
             ok: false,
-            failure: new ExerciseNotFoundError(missingExerciseId),
+            failure: new ExerciseNotFoundError(),
         };
     }
 
@@ -94,7 +94,7 @@ export async function loadManualRoutineSelection(
         const exercise = exercisesById.get(id);
         if (exercise === undefined) {
             throw new Error(
-                `El ejercicio ${id} desapareció durante la generación de la rutina.`,
+                "Un ejercicio desapareció durante la generación de la rutina.",
             );
         }
         return exercise;

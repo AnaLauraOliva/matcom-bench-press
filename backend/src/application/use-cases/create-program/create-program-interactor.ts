@@ -29,7 +29,7 @@ export class CreateProgramInteractor implements ICreateProgramInputBoundary {
         }
         const missing = await this.management.findMissingMuscleGroupIds(data.muscleGroupIds);
         if (missing.length > 0) {
-            output.presentFailure(new MuscleGroupNotFoundError(missing));
+            output.presentFailure(new MuscleGroupNotFoundError());
             return;
         }
         const programId = await this.management.createProgram(data);

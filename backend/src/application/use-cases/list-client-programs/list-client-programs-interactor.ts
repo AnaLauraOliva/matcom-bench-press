@@ -26,7 +26,7 @@ export class ListClientProgramsInteractor implements IListClientProgramsInputBou
             return;
         }
         if (!(await this.clients.exists(clientId))) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
         const scope = this.policy.enrollmentScopeFor(actor);

@@ -215,7 +215,7 @@ describe("POST /api/validation/routines/:id/reject", () => {
             response,
             403,
             "VALIDATION_ACCESS_DENIED",
-            `No tienes permiso para validar la rutina ${noPermissionRoutineId}.`,
+            `No tienes permiso para validar la rutina.`,
         );
     });
 
@@ -232,7 +232,7 @@ describe("POST /api/validation/routines/:id/reject", () => {
             response,
             403,
             "VALIDATION_ACCESS_DENIED",
-            `No tienes permiso para validar la rutina ${partialPermissionRoutineId}.`,
+            `No tienes permiso para validar la rutina.`,
         );
     });
 

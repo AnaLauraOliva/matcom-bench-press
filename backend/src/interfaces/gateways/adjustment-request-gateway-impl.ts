@@ -25,7 +25,7 @@ import type {
 function toEntity(record: IAdjustmentRequestRecord): IAdjustmentRequest {
     if (!isAdjustmentRequestState(record.state)) {
         throw new Error(
-            `Estado de solicitud de ajuste desconocido "${record.state}" (solicitud ${record.idRequest}).`,
+            `Estado de solicitud de ajuste desconocido "${record.state}".`,
         );
     }
 

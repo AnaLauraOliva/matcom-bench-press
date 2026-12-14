@@ -2,13 +2,21 @@ import type {
   ClientGender,
   ClientProfile,
   ClientProgram,
+  EnrollmentRequestType,
+  GymProgram,
+  ProgramEnrollmentRequest,
 } from '../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ClientRoutineAssignmentState,
+  ExerciseAbandonmentReport,
   IntensityProgressMetric,
   RoutineAdjustmentRequest,
+  RoutineAssignmentRequestType,
   SessionProgressRow,
   TrainerOption,
   WorkoutSession,
@@ -55,6 +63,39 @@ export type ApiClientProgramEnrollment = {
   registrationDate: string
 }
 
+/** Programa devuelto por `GET /api/programs`. */
+export type ApiGymProgram = {
+  programId: number
+  name: string
+  objective: string
+  description: string
+  active: boolean
+  routineCount: number
+  enrolledClientsCount: number
+}
+
+/** Solicitud de inscripción devuelta por `/api/request/training_program`. */
+export type ApiEnrollmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  programId: number
+  programName: string
+  date: string
+  type: EnrollmentRequestType
+}
+
+/** Solicitud de asignación de rutina devuelta por `/api/request/routine_assignment`. */
+export type ApiRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: RoutineAssignmentRequestType
+}
+
 /** Entrenador elegible devuelto por `GET /api/routines/:id/adjustment-trainers`. */
 export type ApiAdjustmentTrainerOption = {
   trainerId: number
@@ -79,25 +120,62 @@ export type ApiAdjustmentRequest = {
   resolvedAt: string | null
 }
 
-/** Sesión devuelta por el futuro endpoint de sesiones del cliente. */
-export type ApiWorkoutSession = {
+/** Sesión devuelta por `POST /api/sessions` y `GET /api/sessions`. */
+export type ApiTrainingSession = {
   id: number
+  clientId: number
+  clientName: string
   routineId: number
   routineName: string
-  programName: string
-  executedAt: string
+  programs: { id: number; name: string }[]
+  date: string
   durationMinutes: number
-  completionRate: number
-  overallNotes?: string
-  exerciseResults: {
+  observations: string | null
+  exercises: {
     exerciseId: number
     exerciseName: string
-    intensity: ApiIntensityLevel
     completed: boolean
-    completedSets?: number
-    notes?: string
+    notes: string | null
+  }[]
+  executedExercisesCount: number
+  completedExercisesCount: number
+  totalRoutineExercises: number
+  completionRate: number
+}
+
+/** Respuesta de `GET /api/report/progress`. */
+export type ApiProgressReportResponse = {
+  summary: {
+    sessions: number
+    totalMinutes: number
+    averageCompletionRate: number
+  }
+  recentSessions: {
+    id: number
+    routineId: number
+    routineName: string
+    date: string
+    durationMinutes: number
+    completedExercises: number
+    totalRoutineExercises: number
+    completionRate: number
   }[]
 }
+
+/** Respuesta de `GET /api/report/routine-performance`. */
+export type ApiRoutinePerformanceResponse = {
+  summary: {
+    byIntensity: {
+      intensity: ApiIntensityLevel
+      plannedExecutions: number
+      completedExecutions: number
+      completionRate: number | null
+    }[]
+  }
+}
+
+/** Respuesta de `GET /api/report/exercise-abandonment`. */
+export type ApiExerciseAbandonmentResponse = ExerciseAbandonmentReport
 
 /** Convierte una inscripción del API al modelo de dominio. */
 export function mapClientProgram(
@@ -110,6 +188,52 @@ export function mapClientProgram(
     programActive: enrollment.programActive,
     state: enrollment.state,
     registrationDate: enrollment.registrationDate.slice(0, 10),
+  }
+}
+
+/** Convierte un programa del catálogo general al modelo de dominio. */
+export function mapGymProgram(program: ApiGymProgram): GymProgram {
+  return {
+    programId: program.programId,
+    name: program.name,
+    objective: program.objective,
+    description: program.description,
+    active: program.active,
+    routineCount: program.routineCount,
+    enrolledClientsCount: program.enrolledClientsCount,
+  }
+}
+
+/** Convierte una solicitud de inscripción a programa. */
+export function mapEnrollmentRequest(
+  request: ApiEnrollmentRequest,
+): ProgramEnrollmentRequest {
+  return {
+    ...request,
+    date: request.date.slice(0, 10),
+  }
+}
+
+/** Convierte una solicitud de asignación de rutina. */
+export function mapRoutineAssignmentRequest(
+  request: ApiRoutineAssignmentRequest,
+): ClientRoutineAssignmentRequest {
+  return {
+    ...request,
+    date: request.date.slice(0, 10),
+  }
+}
+
+/** Convierte un resumen de rutina disponible para solicitar asignación. */
+export function mapAvailableProgramRoutine(
+  summary: ApiRoutineSummary,
+): AvailableProgramRoutine {
+  return {
+    id: summary.id,
+    name: summary.name,
+    date: summary.date.slice(0, 10),
+    creatorName: summary.creatorName,
+    programNames: summary.programNames,
   }
 }
 
@@ -138,6 +262,7 @@ export function mapClientRoutine(
   detail: ApiRoutineDetail | null,
   creatorSpecialty: string,
   isActive: boolean,
+  assignmentState?: ClientRoutineAssignmentState,
 ): ClientRoutine {
   const mappedSummary = mapRoutine(summary)
   const structure = detail
@@ -156,6 +281,7 @@ export function mapClientRoutine(
     blocks: structure.blocks,
     hasStructure: structure.hasStructure,
     isActive,
+    assignmentState,
   }
 }
 
@@ -191,36 +317,108 @@ export function mapAdjustmentRequest(
   }
 }
 
-/** Convierte una sesión del API al dominio. */
-export function mapWorkoutSession(session: ApiWorkoutSession): WorkoutSession {
+/** Convierte una sesión de `ITrainingSessionResponse` al dominio del cliente. */
+export function mapTrainingSession(
+  session: ApiTrainingSession,
+): WorkoutSession {
   return {
     id: session.id,
     routineId: session.routineId,
     routineName: session.routineName,
-    programName: session.programName,
-    executedAt: session.executedAt.slice(0, 10),
+    programName:
+      session.programs.map((program) => program.name).join(', ') ||
+      'Programa asignado',
+    executedAt: session.date.slice(0, 10),
     durationMinutes: session.durationMinutes,
-    completionRate: session.completionRate,
-    overallNotes: session.overallNotes,
-    exerciseResults: session.exerciseResults.map((result) => ({
-      ...result,
-      intensity: intensityFromApi[result.intensity],
+    completionRate: Math.round(session.completionRate),
+    overallNotes: session.observations ?? undefined,
+    exerciseResults: session.exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      exerciseName: exercise.exerciseName,
+      intensity: 'Medio',
+      completed: exercise.completed,
+      notes: exercise.notes ?? undefined,
     })),
   }
 }
 
 /**
- * Construye el reporte de progreso a partir de una lista de sesiones.
- * Admite filtrado opcional por nombre de programa y/o identificador de rutina.
+ * Combina la respuesta de `/api/report/progress` y `/api/report/routine-performance`
+ * en la entidad `ClientProgressReport`.
+ */
+export function mapBackendProgressReport(
+  progress: ApiProgressReportResponse,
+  routinePerformance: ApiRoutinePerformanceResponse,
+  routineProgramsById: ReadonlyMap<number, string>,
+): ClientProgressReport {
+  const byIntensityMap = new Map(
+    routinePerformance.summary.byIntensity.map((item) => [
+      intensityFromApi[item.intensity],
+      item,
+    ]),
+  )
+
+  const byIntensity: IntensityProgressMetric[] = INTENSITY_ORDER.map(
+    (level) => {
+      const entry = byIntensityMap.get(level)
+      return {
+        intensity: level,
+        totalExercises: entry?.plannedExecutions ?? 0,
+        completedExercises: entry?.completedExecutions ?? 0,
+        completionRate: Math.round(entry?.completionRate ?? 0),
+      }
+    },
+  )
+
+  const history: SessionProgressRow[] = progress.recentSessions.map((row) => ({
+    sessionId: row.id,
+    executedAt: row.date.slice(0, 10),
+    routineName: row.routineName,
+    programName: routineProgramsById.get(row.routineId) ?? 'Programa asignado',
+    durationMinutes: row.durationMinutes,
+    completedCount: row.completedExercises,
+    totalCount: row.totalRoutineExercises,
+    completionRate: Math.round(row.completionRate),
+  }))
+
+  return {
+    totalSessions: progress.summary.sessions,
+    averageCompletionRate: Math.round(progress.summary.averageCompletionRate),
+    totalMinutes: progress.summary.totalMinutes,
+    byIntensity,
+    history,
+  }
+}
+
+/** Normaliza las fechas del reporte de abandono de ejercicios. */
+export function mapExerciseAbandonmentReport(
+  report: ApiExerciseAbandonmentResponse,
+): ExerciseAbandonmentReport {
+  return {
+    ...report,
+    generatedAt: report.generatedAt.slice(0, 10),
+    period: {
+      months: report.period.months,
+      cutoffDate: report.period.cutoffDate.slice(0, 10),
+    },
+  }
+}
+
+/**
+ * Construye el reporte de progreso en memoria (usado exclusivamente por `MockClientRepository`).
  */
 export function buildProgressReportFromSessions(
   sessions: WorkoutSession[],
   programName?: string,
   routineId?: number,
+  dateFrom?: string,
+  dateTo?: string,
 ): ClientProgressReport {
   const filtered = sessions.filter((session) => {
-    if (programName && session.programName !== programName) return false
+    if (programName && !session.programName.includes(programName)) return false
     if (routineId !== undefined && session.routineId !== routineId) return false
+    if (dateFrom && session.executedAt < dateFrom) return false
+    if (dateTo && session.executedAt > dateTo) return false
     return true
   })
 

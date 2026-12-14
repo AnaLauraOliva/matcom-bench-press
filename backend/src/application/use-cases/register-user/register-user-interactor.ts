@@ -27,7 +27,7 @@ export class RegisterUserInteractor implements IRegisterUserInputBoundary {
         }
 
         if ( data.role === 'CLIENT' && !(await this.locations.existsById(data.idLocation))){
-            output.presentFailure(new InvalidLocationError(data.idLocation));
+            output.presentFailure(new InvalidLocationError());
             return;
         }
 

@@ -15,9 +15,9 @@ export class EnrollmentRequestAccessDeniedError extends ApplicationError {
 export class EnrollmentRequestAlreadyExistsError extends ApplicationError {
     readonly code = "ENROLLMENT_REQUEST_ALREADY_EXISTS";
 
-    constructor(clientId: number, programId: number) {
+    constructor() {
         super(
-            `El cliente ${clientId} ya tiene una solicitud pendiente para el programa ${programId}.`,
+            "El cliente ya tiene una solicitud pendiente para el programa.",
         );
     }
 }
@@ -26,14 +26,8 @@ export class EnrollmentRequestAlreadyExistsError extends ApplicationError {
 export class EnrollmentRequestNotFoundError extends ApplicationError {
     readonly code = "ENROLLMENT_REQUEST_NOT_FOUND";
 
-    constructor(id: number);
-    constructor(clientId: number, programId: number);
-    constructor(id: number, programId?: number) {
-        super(
-            programId === undefined
-                ? `No existe la solicitud de inscripción con id ${id}.`
-                : `No existe una solicitud pendiente del cliente ${id} para el programa ${programId}.`,
-        );
+    constructor() {
+        super("No existe la solicitud de inscripción solicitada.");
     }
 }
 

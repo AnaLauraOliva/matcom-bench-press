@@ -53,7 +53,7 @@ export class UpdateUserInteractor implements IUpdateUserInputBoundary {
             changes.idLocation !== undefined &&
             !(await this.locations.existsById(changes.idLocation))
         ) {
-            output.presentFailure(new InvalidLocationError(changes.idLocation));
+            output.presentFailure(new InvalidLocationError());
             return;
         }
 
@@ -70,7 +70,7 @@ export class UpdateUserInteractor implements IUpdateUserInputBoundary {
         try {
             const updated = await this.users.updateById(targetUserId, update);
             if (!updated) {
-                output.presentFailure(new UserNotFoundError(targetUserId));
+                output.presentFailure(new UserNotFoundError());
                 return;
             }
         } catch (error) {
@@ -88,7 +88,7 @@ export class UpdateUserInteractor implements IUpdateUserInputBoundary {
         // y no solo los campos que se acaban de escribir.
         const profile = await this.profiles.findProfileById(targetUserId);
         if (!profile) {
-            output.presentFailure(new UserNotFoundError(targetUserId));
+            output.presentFailure(new UserNotFoundError());
             return;
         }
 

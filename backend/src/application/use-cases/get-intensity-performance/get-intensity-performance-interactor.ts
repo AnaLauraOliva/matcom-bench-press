@@ -35,8 +35,8 @@ export class GetIntensityPerformanceInteractor implements IGetIntensityPerforman
             const exists = await this.performance.programExists(filters.programId);
             output.presentFailure(
                 exists
-                    ? new ProgramAccessDeniedError(filters.programId)
-                    : new ProgramNotFoundError(filters.programId),
+                    ? new ProgramAccessDeniedError()
+                    : new ProgramNotFoundError(),
             );
             return;
         }

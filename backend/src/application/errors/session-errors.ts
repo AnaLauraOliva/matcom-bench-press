@@ -13,17 +13,17 @@ export class SessionAccessDeniedError extends ApplicationError {
 /** Error cuando no existe la sesión solicitada. */
 export class SessionNotFoundError extends ApplicationError {
     readonly code = "SESSION_NOT_FOUND";
-    constructor(sessionId: number) {
-        super(`No existe la sesión de entrenamiento con id ${sessionId}.`);
+    constructor() {
+        super("No existe la sesión de entrenamiento solicitada.");
     }
 }
 
 /** Error cuando la rutina no está asignada en estado Activo al cliente. */
 export class SessionRoutineNotActiveError extends ApplicationError {
     readonly code = "ROUTINE_ASSIGNMENT_NOT_ACTIVE";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `La rutina ${routineId} no está asignada en estado Activo para registrar una sesión.`,
+            "La rutina no está asignada en estado Activo para registrar una sesión.",
         );
     }
 }

@@ -31,7 +31,7 @@ export class GetRoutineInteractor implements IGetRoutineInputBoundary {
         let structure = null;
         // En caso de que estructura vacía deba lanzar un error quitar el comentario y quitar el if que no está comentado
         /*if (!request.includeBlocks){
-            output.presentFailure(new RoutineNotFoundError(request.routineId))
+            output.presentFailure(new RoutineNotFoundError())
         }*/
         if (request.includeBlocks) {
             structure = await this.structures.findStructureByRoutineId(

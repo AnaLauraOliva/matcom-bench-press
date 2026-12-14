@@ -40,23 +40,23 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
 
         const target = await this.routines.findByIdWithAccess(actor, routineId);
         if (target === null) {
-            output.presentFailure(new RoutineNotFoundError(routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
 
         switch (target.routine.validation.status) {
             case "Aprobada":
-                output.presentFailure(new RoutineAlreadyAcceptedError(routineId));
+                output.presentFailure(new RoutineAlreadyAcceptedError());
                 return;
             case "Rechazada":
-                output.presentFailure(new RoutineAlreadyRejectedError(routineId));
+                output.presentFailure(new RoutineAlreadyRejectedError());
                 return;
         }
 
         if (!target.facts.hasValidationPermissionInAllPrograms) {
             output.presentFailure(
                 new ValidationAccessDeniedError(
-                    `No tienes permiso para validar la rutina ${routineId}.`,
+                    "No tienes permiso para validar la rutina.",
                 ),
             );
             return;
@@ -68,7 +68,7 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
             await this.routineStructures.findStructureByRoutineId(routineId);
         if (structure === null) {
             output.presentFailure(
-                new RoutineStructureNotFoundError(routineId),
+                new RoutineStructureNotFoundError(),
             );
             return;
         }
@@ -80,12 +80,12 @@ export class AcceptRoutineInteractor implements IAcceptRoutineInputBoundary {
             "",
         );
         if (result.outcome === "not_found") {
-            output.presentFailure(new RoutineNotFoundError(routineId));
+            output.presentFailure(new RoutineNotFoundError());
             return;
         }
         // Se validó en lo que se mandaba la petición
         if (result.outcome === "already_validated" || result.routine === null) {
-            output.presentFailure(new RoutineAlreadyValidatedError(routineId));
+            output.presentFailure(new RoutineAlreadyValidatedError());
             return;
         }
 

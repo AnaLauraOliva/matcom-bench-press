@@ -15,8 +15,8 @@ export class RoutineCreationRequestAccessDeniedError extends ApplicationError {
 export class RoutineCreationRequestNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_CREATION_REQUEST_NOT_FOUND";
 
-    constructor(id: number) {
-        super(`No existe la solicitud de creación de rutina con id ${id}.`);
+    constructor() {
+        super("No existe la solicitud de creación de rutina solicitada.");
     }
 }
 
@@ -24,9 +24,9 @@ export class RoutineCreationRequestNotFoundError extends ApplicationError {
 export class RoutineCreationRequestInvalidTransitionError extends ApplicationError {
     readonly code = "ROUTINE_CREATION_REQUEST_INVALID_TRANSITION";
 
-    constructor(id: number) {
+    constructor() {
         super(
-            `La solicitud de creación de rutina ${id} ya fue resuelta; solo se pueden gestionar solicitudes pendientes.`,
+            "La solicitud de creación de rutina ya fue resuelta; solo se pueden gestionar solicitudes pendientes.",
         );
     }
 }

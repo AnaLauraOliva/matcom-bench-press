@@ -24,7 +24,7 @@ export class GetSessionInteractor implements IGetSessionInputBoundary {
     ): Promise<void> {
         const found = await this.sessions.findByIdWithAccess(actor, sessionId);
         if (!found) {
-            output.presentFailure(new SessionNotFoundError(sessionId));
+            output.presentFailure(new SessionNotFoundError());
             return;
         }
 

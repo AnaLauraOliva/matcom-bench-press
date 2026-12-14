@@ -49,23 +49,23 @@ export class CreateEnrollmentRequestInteractor
         }
 
         if (!(await this.requests.isActiveClient(clientId))) {
-            output.presentFailure(new ClientNotFoundError(clientId));
+            output.presentFailure(new ClientNotFoundError());
             return;
         }
 
         const program = await this.requests.findProgram(programId);
         if (program === null) {
-            output.presentFailure(new ProgramNotFoundError(programId));
+            output.presentFailure(new ProgramNotFoundError());
             return;
         }
         if (!program.active) {
-            output.presentFailure(new InactiveProgramError(programId));
+            output.presentFailure(new InactiveProgramError());
             return;
         }
 
         if (await this.requests.exists(clientId, programId)) {
             output.presentFailure(
-                new EnrollmentRequestAlreadyExistsError(clientId, programId),
+                new EnrollmentRequestAlreadyExistsError(),
             );
             return;
         }
@@ -78,7 +78,7 @@ export class CreateEnrollmentRequestInteractor
         );
         if (created === null) {
             output.presentFailure(
-                new EnrollmentRequestAlreadyExistsError(clientId, programId),
+                new EnrollmentRequestAlreadyExistsError(),
             );
             return;
         }

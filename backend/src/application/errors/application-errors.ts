@@ -58,8 +58,8 @@ export class PhoneAlreadyExistsError extends ApplicationError {
 export class UserNotFoundError extends ApplicationError {
     readonly code = "USER_NOT_FOUND";
 
-    constructor(id: number) {
-        super(`No existe el usuario con id ${id}`);
+    constructor() {
+        super("No existe el usuario solicitado.");
     }
 }
 
@@ -97,16 +97,16 @@ export class LastAdminError extends ApplicationError {
 export class RoutineNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_NOT_FOUND";
 
-    constructor(idRoutine: number) {
-        super(`No existe la rutina con el id ${idRoutine}.`);
+    constructor() {
+        super("No existe la rutina solicitada.");
     }
 }
 
 export class RoutineAccessDeniedError extends ApplicationError {
     readonly code = "ROUTINE_ACCESS_DENIED";
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `El usuario no tiene permiso para consultar la rutina ${routineId}.`,
+            "El usuario no tiene permiso para consultar la rutina solicitada.",
         );
     }
 }
@@ -114,9 +114,9 @@ export class RoutineAccessDeniedError extends ApplicationError {
 export class RoutineStructureNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_STRUCTURE_NOT_FOUND";
 
-    constructor(routineId: number) {
+    constructor() {
         super(
-            `La rutina con id ${routineId} no tiene estructura registrada y no puede aprobarse.`,
+            "La rutina no tiene estructura registrada y no puede aprobarse.",
         );
     }
 }
@@ -124,21 +124,15 @@ export class RoutineStructureNotFoundError extends ApplicationError {
 
 export class ProgramNotFoundError extends ApplicationError {
     readonly code = "PROGRAM_NOT_FOUND";
-    constructor(programId: number) {
-        super(`No existe el programa con id ${programId}.`);
+    constructor() {
+        super("No existe el programa solicitado.");
     }
 }
 
 export class ProgramAccessDeniedError extends ApplicationError {
     readonly code = "PROGRAM_ACCESS_DENIED";
-    constructor(programId: number);
-    constructor();
-    constructor(programId?: number) {
-        super(
-            programId === undefined
-                ? "El usuario no tiene permiso para consultar programas."
-                : `El usuario no tiene permiso para consultar el programa ${programId}.`,
-        );
+    constructor() {
+        super("El usuario no tiene permiso para consultar programas.");
     }
 }
 
@@ -153,22 +147,22 @@ export class ValidationAccessDeniedError extends ApplicationError {
 
 export class RoutineAlreadyAcceptedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_ACCEPTED";
-    constructor(idRoutine: number) {
-        super(`La rutina ${idRoutine} ya fue aceptada.`);
+    constructor() {
+        super("La rutina ya fue aceptada.");
     }
 }
 
 export class RoutineAlreadyRejectedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_REJECTED";
-    constructor(idRoutine: number) {
-        super(`La rutina ${idRoutine} ya fue rechazada.`);
+    constructor() {
+        super("La rutina ya fue rechazada.");
     }
 }
 
 export class RoutineAlreadyValidatedError extends ApplicationError {
     readonly code = "ROUTINE_ALREADY_VALIDATED";
-    constructor(idRoutine: number) {
-        super(`La rutina ${idRoutine} ya tiene una validación registrada.`);
+    constructor() {
+        super("La rutina ya tiene una validación registrada.");
     }
 }
 
@@ -243,23 +237,23 @@ export class LocationAlreadyExistsError extends ApplicationError {
 
 export class LocationInUseError extends ApplicationError {
     readonly code = "LOCATION_IN_USE";
-    constructor(locationId: number){
-        super(`La sede con id ${locationId} tiene clientes aún, resuelve los conflictos y vuelve a intentar.`)
+    constructor(){
+        super("La sede tiene clientes todavía; resuelve los conflictos y vuelve a intentar.")
     }
 }
 
 // La sede referenciada por los datos de un usuario no existe.
 export class InvalidLocationError extends ApplicationError {
     readonly code = "INVALID_LOCATION";
-    constructor(idLocation: number) {
-        super(`La sede con el ID ${idLocation} no fue encontrada.`);
+    constructor() {
+        super("La sede solicitada no fue encontrada.");
     }
 }
 
 // La sede solicitada en una operación de administración no existe.
 export class LocationNotFoundError extends ApplicationError {
     readonly code = "LOCATION_NOT_FOUND";
-    constructor(idLocation: number) {
-        super(`La sede con el ID ${idLocation} no fue encontrada.`);
+    constructor() {
+        super("La sede solicitada no fue encontrada.");
     }
 }

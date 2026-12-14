@@ -57,7 +57,7 @@ export class GetRoutinePerformanceInteractor
         if (filters.programId !== undefined) {
             const programExists = await this.gateway.programExists(filters.programId);
             if (!programExists) {
-                output.presentFailure(new ProgramNotFoundError(filters.programId));
+                output.presentFailure(new ProgramNotFoundError());
                 return;
             }
             if (scope.kind === "programs") {
@@ -66,7 +66,7 @@ export class GetRoutinePerformanceInteractor
                     filters.programId,
                 );
                 if (!hasAccess) {
-                    output.presentFailure(new ProgramAccessDeniedError(filters.programId));
+                    output.presentFailure(new ProgramAccessDeniedError());
                     return;
                 }
             }
@@ -78,11 +78,11 @@ export class GetRoutinePerformanceInteractor
                 filters.routineId,
             );
             if (!routineAccess.exists) {
-                output.presentFailure(new RoutineNotFoundError(filters.routineId));
+                output.presentFailure(new RoutineNotFoundError());
                 return;
             }
             if (!this.routinePolicy.canAccess(actor, routineAccess.facts)) {
-                output.presentFailure(new RoutineAccessDeniedError(filters.routineId));
+                output.presentFailure(new RoutineAccessDeniedError());
                 return;
             }
         }
@@ -90,7 +90,7 @@ export class GetRoutinePerformanceInteractor
         if (clientId !== undefined) {
             const clientExists = await this.gateway.clientExistsInScope(scope, clientId);
             if (!clientExists) {
-                output.presentFailure(new ClientNotFoundError(clientId));
+                output.presentFailure(new ClientNotFoundError());
                 return;
             }
         }

@@ -28,13 +28,13 @@ export class ProgramAccessChecker {
         if (!found) {
             return {
                 granted: false,
-                failure: new ProgramNotFoundError(programId),
+                failure: new ProgramNotFoundError(),
             };
         }
         if (!this.policy.canAccess(actor, found.facts)) {
             return {
                 granted: false,
-                failure: new ProgramAccessDeniedError(programId),
+                failure: new ProgramAccessDeniedError(),
             };
         }
         return { granted: true, program: found.program };

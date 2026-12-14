@@ -5,6 +5,7 @@ import ClientExercisesSection from '../components/client/ClientExercisesSection'
 import ClientLayout from '../components/client/ClientLayout'
 import ClientOverview from '../components/client/ClientOverview'
 import ClientProfileSection from '../components/client/ClientProfileSection'
+import ClientProgramsSection from '../components/client/ClientProgramsSection'
 import ClientRoutines from '../components/client/ClientRoutines'
 import ClientSessions from '../components/client/ClientSessions'
 import type { ClientSection } from '../components/client/clientNavigation'
@@ -18,10 +19,15 @@ const PAGE_TITLES: Record<
     description:
       'Consulta tu rutina activa, tu progreso reciente y tus programas vigentes.',
   },
+  programs: {
+    title: 'Programas de entrenamiento',
+    description:
+      'Consulta los programas disponibles en el gimnasio, filtra tus inscripciones y gestiona solicitudes.',
+  },
   routines: {
     title: 'Mis rutinas',
     description:
-      'Revisa los bloques de entrenamiento en tiempo real o solicita un ajuste a un entrenador.',
+      'Revisa los bloques de entrenamiento en tiempo real, solicita nuevas rutinas o pide un ajuste.',
   },
   exercises: {
     title: 'Banco de ejercicios',
@@ -36,7 +42,7 @@ const PAGE_TITLES: Record<
   profile: {
     title: 'Mi perfil',
     description:
-      'Administra tus datos personales, sede y programas de entrenamiento inscritos.',
+      'Administra tus datos personales, sede, contraseña y programas inscritos.',
   },
 }
 
@@ -51,25 +57,39 @@ function ClientPage() {
   const {
     section,
     setSection,
+    gymPrograms,
+    enrollmentRequests,
     routines,
     activeRoutine,
+    availableRoutinesByProgram,
+    routineAssignmentRequests,
     exercises,
     muscleGroups,
     trainersByRoutine,
     loadTrainersForRoutine,
+    loadAvailableRoutinesForProgram,
     adjustmentRequests,
     sessions,
     progressReport,
+    abandonmentReport,
     selectedProgramId,
     selectedRoutineId,
+    selectedDateFrom,
+    selectedDateTo,
     isLoading,
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
+    isSubmittingProgramRequest,
+    isSubmittingRoutineRequest,
     filterProgress,
     logSession,
     requestAdjustment,
     cancelAdjustment,
+    requestProgramChange,
+    cancelEnrollmentRequest,
+    requestRoutineAssignment,
+    cancelRoutineAssignmentRequest,
     profileState,
   } = useClientDashboard(userId)
 
@@ -131,13 +151,31 @@ function ClientPage() {
             />
           )}
 
+          {section === 'programs' && (
+            <ClientProgramsSection
+              gymPrograms={gymPrograms}
+              enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
+              enrollmentRequests={enrollmentRequests}
+              isSubmittingRequest={isSubmittingProgramRequest}
+              onRequestProgramChange={requestProgramChange}
+              onCancelEnrollmentRequest={cancelEnrollmentRequest}
+            />
+          )}
+
           {section === 'routines' && (
             <ClientRoutines
               routines={routines}
+              enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
+              availableRoutinesByProgram={availableRoutinesByProgram}
+              routineAssignmentRequests={routineAssignmentRequests}
               trainersByRoutine={trainersByRoutine}
               adjustmentRequests={adjustmentRequests}
               isSubmittingAdjustment={isSubmittingAdjustment}
+              isSubmittingRoutineRequest={isSubmittingRoutineRequest}
               onLoadTrainersForRoutine={loadTrainersForRoutine}
+              onLoadAvailableRoutines={loadAvailableRoutinesForProgram}
+              onRequestRoutineAssignment={requestRoutineAssignment}
+              onCancelRoutineAssignment={cancelRoutineAssignmentRequest}
               onRequestAdjustment={requestAdjustment}
               onCancelAdjustment={cancelAdjustment}
               onGoToSessions={() => setSection('sessions')}
@@ -158,8 +196,11 @@ function ClientPage() {
               sessions={sessions}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
               progressReport={progressReport}
+              abandonmentReport={abandonmentReport}
               selectedProgramId={selectedProgramId}
               selectedRoutineId={selectedRoutineId}
+              selectedDateFrom={selectedDateFrom}
+              selectedDateTo={selectedDateTo}
               isLoggingSession={isLoggingSession}
               onLogSession={logSession}
               onFilterProgress={filterProgress}
