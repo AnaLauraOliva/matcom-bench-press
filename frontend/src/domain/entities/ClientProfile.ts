@@ -16,6 +16,17 @@ export type ClientProgram = {
   registrationDate: string
 }
 
+/** Programa del catálogo general del gimnasio (`GET /api/programs`). */
+export type GymProgram = {
+  programId: number
+  name: string
+  objective: string
+  description: string
+  active: boolean
+  routineCount: number
+  enrolledClientsCount: number
+}
+
 /** Perfil completo del cliente obtenido desde `GET /api/users/:id`. */
 export type ClientProfile = {
   idUser: number
@@ -33,7 +44,10 @@ export type ClientProfile = {
 /** Campos editables del perfil enviados a `PATCH /api/users/:id`. */
 export type UpdateClientProfileInput = {
   name: string
+  email: string
   phone: string
   age: number
+  gender: ClientGender
   idLocation: number
+  password?: string
 }
