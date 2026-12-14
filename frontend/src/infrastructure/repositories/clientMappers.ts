@@ -136,13 +136,20 @@ export function mapClientProfile(
 export function mapClientRoutine(
   summary: ApiRoutineSummary,
   detail: ApiRoutineDetail | null,
-  creatorSpecialty: string,
-  isActive: boolean,
+  creatorSpecialty?: string,
+  isActive?: boolean,
 ): ClientRoutine {
   const mappedSummary = mapRoutine(summary)
   const structure = detail
     ? mapRoutineStructure(detail)
     : { blocks: [], hasStructure: false }
+
+  const assignmentState = summary.assignmentState ?? detail?.assignmentState
+  const resolvedActive =
+    isActive ??
+    summary.active ??
+    detail?.active ??
+    (assignmentState !== undefined ? assignmentState === 'Activo' : false)
 
   return {
     id: mappedSummary.id,
@@ -150,12 +157,14 @@ export function mapClientRoutine(
     date: mappedSummary.date.slice(0, 10),
     idCreator: mappedSummary.idCreator,
     creatorName: mappedSummary.creatorName,
-    creatorSpecialty,
+    creatorSpecialty:
+      creatorSpecialty ?? summary.creatorSpecialty ?? detail?.creatorSpecialty ?? '',
     programNames: mappedSummary.programNames,
     validationStatus: mappedSummary.validationStatus,
     blocks: structure.blocks,
     hasStructure: structure.hasStructure,
-    isActive,
+    assignmentState,
+    isActive: resolvedActive,
   }
 }
 

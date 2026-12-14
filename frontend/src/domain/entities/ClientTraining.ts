@@ -4,6 +4,9 @@ import type {
   RoutineValidationStatus,
 } from './Routine'
 
+/** Estados posibles de asignación de una rutina al cliente. */
+export type RoutineAssignmentState = 'Activo' | 'Inactivo' | 'Completado'
+
 /** Rutina asignada al cliente junto con su estructura de bloques opcional. */
 export type ClientRoutine = {
   id: number
@@ -16,6 +19,7 @@ export type ClientRoutine = {
   validationStatus: RoutineValidationStatus
   blocks: RoutineStructureBlock[]
   hasStructure: boolean
+  assignmentState?: RoutineAssignmentState
   isActive: boolean
 }
 

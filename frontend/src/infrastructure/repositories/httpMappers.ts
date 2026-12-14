@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseType, IntensityLevel, MuscleGroup } from '../../domain/entities/Exercise'
 import type { RoutineAssignmentRequestType } from '../../domain/entities/ClientAssignment'
+import type { RoutineAssignmentState } from '../../domain/entities/ClientTraining'
 import type {
   AdjustmentRequestState,
   RoutineAdjustmentRequest,
@@ -133,6 +134,9 @@ export type ApiRoutineSummary = {
   creatorName: string
   programNames: string[]
   assignedClientsCount: number
+  creatorSpecialty?: string
+  assignmentState?: RoutineAssignmentState
+  active?: boolean
   validation: {
     status: RoutineValidationStatus
     observations?: string | null
