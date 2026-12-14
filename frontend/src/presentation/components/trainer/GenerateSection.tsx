@@ -15,6 +15,7 @@ import type { GeneratedRoutine } from '../../../domain/entities/GeneratedRoutine
 import { INTENSITY_LEVELS } from '../../../domain/entities/Exercise'
 import { GenerateRoutine } from '../../../application/use-cases/routines/GenerateRoutine'
 import { createGenerateRoutinePort } from '../../../infrastructure/repositories/generateRoutineFactory'
+import { getApiErrorMessage } from '../../utils/apiErrorMessage'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
 import ScrollArea from '../common/ScrollArea'
@@ -140,8 +141,8 @@ function GenerateSection({
       })
       setGeneratedRoutine(routine)
       onGenerated?.()
-    } catch {
-      setGenerateError('No se pudo generar la rutina.')
+    } catch (error) {
+      setGenerateError(getApiErrorMessage(error, 'No se pudo generar la rutina.'))
     } finally {
       setGenerating(false)
     }
