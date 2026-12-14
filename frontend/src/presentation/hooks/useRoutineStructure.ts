@@ -10,6 +10,7 @@ export type SelectedRoutineStructure = {
   routineId: number
   routineName: string
   creatorName: string
+  date: string
   structure: RoutineStructure | null
   error: boolean
 }
@@ -26,6 +27,7 @@ export function useRoutineStructure() {
       routineId: routine.id,
       routineName: routine.name,
       creatorName: routine.creatorName,
+      date: routine.date,
       structure: null,
       error: false,
     })

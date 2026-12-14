@@ -45,7 +45,8 @@ export class MockAdjustmentRequestRepository implements AdjustmentRequestReposit
     if (request) request.state = state
   }
 
-  async applyAdjustment(requestId: number, _newRoutineId: number): Promise<void> {
+  async applyAdjustment(requestId: number, newRoutineId: number): Promise<void> {
+    void newRoutineId
     const request = REQUESTS.find((item) => item.id === requestId)
     if (request) request.state = 'Aplicado'
   }

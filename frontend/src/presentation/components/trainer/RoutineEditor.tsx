@@ -451,13 +451,17 @@ function RoutineEditor({
     else if (!open && dialog.open) dialog.close()
   }, [open])
 
+  const resetMuscleGroups = useCallback(() => {
+    setProgramMuscleGroups([])
+    setMuscleGroupsError(false)
+  }, [])
+
   // Los programas de la rutina no cambian durante la edición; se consultan una
   // vez para mostrar sus grupos musculares obligatorios.
   useEffect(() => {
     const programIds = draft?.programIds ?? []
     if (programIds.length === 0) {
-      setProgramMuscleGroups([])
-      setMuscleGroupsError(false)
+      setTimeout(resetMuscleGroups, 0)
       return
     }
 
@@ -488,7 +492,7 @@ function RoutineEditor({
     return () => {
       cancelled = true
     }
-  }, [draft?.programIds, programs])
+  }, [draft?.programIds, programs, resetMuscleGroups])
 
   const close = () => {
     dialogRef.current?.close()

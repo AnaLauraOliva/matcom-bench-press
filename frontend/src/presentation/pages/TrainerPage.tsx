@@ -231,7 +231,8 @@ function TrainerPage() {
           input.routineId,
         )
         setAdjustmentRequestMap((current) => {
-          const { [input.routineId]: _removed, ...rest } = current
+          const rest = { ...current }
+          delete rest[input.routineId]
           return rest
         })
       }
