@@ -16,6 +16,13 @@ export class HttpAdjustmentRequestRepository implements AdjustmentRequestReposit
     await apiClient.patch(`/adjustment-requests/${requestId}`, { state })
   }
 
+  async applyAdjustment(requestId: number, newRoutineId: number): Promise<void> {
+    await apiClient.patch(`/adjustment-requests/${requestId}`, {
+      state: 'Aplicado',
+      newRoutineId,
+    })
+  }
+
   async getRequests(trainerId: number): Promise<RoutineAdjustmentRequest[]> {
     // shortcut: se lee una sola página; paginar si un entrenador acumula más de 100 solicitudes.
     const response = await apiClient.get<ApiAdjustmentRequestPage>('/adjustment-requests', {

@@ -45,6 +45,11 @@ export class MockAdjustmentRequestRepository implements AdjustmentRequestReposit
     if (request) request.state = state
   }
 
+  async applyAdjustment(requestId: number, _newRoutineId: number): Promise<void> {
+    const request = REQUESTS.find((item) => item.id === requestId)
+    if (request) request.state = 'Aplicado'
+  }
+
   // shortcut: el mock no distingue destinatario; devuelve las mismas solicitudes demo a cualquier entrenador.
   async getRequests(): Promise<RoutineAdjustmentRequest[]> {
     return REQUESTS

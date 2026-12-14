@@ -32,12 +32,14 @@ class StubRepository implements AdjustmentRequestRepository {
   }
 
   async updateState(): Promise<void> {}
+
+  async applyAdjustment(): Promise<void> {}
 }
 
 const TRAINER_ID = 13
 
 describe('GetOpenAdjustmentRequests', () => {
-  it('conserva solo las solicitudes pendientes y en revisión', async () => {
+  it('conserva solo las solicitudes pendientes', async () => {
     const repository = new StubRepository([
       request(1, 'Pendiente'),
       request(2, 'En revisión'),
@@ -48,6 +50,6 @@ describe('GetOpenAdjustmentRequests', () => {
 
     const requests = await new GetOpenAdjustmentRequests(repository).execute(TRAINER_ID)
 
-    expect(requests.map((item) => item.id)).toEqual([1, 2])
+    expect(requests.map((item) => item.id)).toEqual([1])
   })
 })

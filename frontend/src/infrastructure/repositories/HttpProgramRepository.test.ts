@@ -73,4 +73,20 @@ describe('HttpProgramRepository', () => {
     expect(programs.every((program) => !program.canGenerate && !program.canValidate)).toBe(true)
     expect(get).not.toHaveBeenCalledWith(expect.stringContaining('/trainers/'))
   })
+
+  it('obtiene los grupos musculares del detalle del programa', async () => {
+    get.mockResolvedValueOnce({
+      data: {
+        program: {
+          ...apiPrograms[0],
+          muscleGroups: [{ groupId: 1, name: 'Pectorales' }],
+        },
+      },
+    })
+
+    const groups = await new HttpProgramRepository().getMuscleGroups(1)
+
+    expect(get).toHaveBeenCalledWith('/programs/1')
+    expect(groups).toEqual([{ id: 1, name: 'Pectorales' }])
+  })
 })

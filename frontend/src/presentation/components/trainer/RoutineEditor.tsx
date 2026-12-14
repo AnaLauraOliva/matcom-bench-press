@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import { Plus, Save, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from 'lucide-react'
 
-import type { Exercise } from '../../../domain/entities/Exercise'
+import type { Exercise, MuscleGroup } from '../../../domain/entities/Exercise'
 import type {
   ManualRoutineBlock,
   ManualRoutineBlockExercise,
@@ -17,9 +17,15 @@ import type {
 import type { AdjustmentRequestState } from '../../../domain/entities/RoutineAdjustmentRequest'
 import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
 import { createAdjustmentRequestRepository } from '../../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
+import { createProgramRepository } from '../../../infrastructure/repositories/programRepositoryFactory'
 import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
+import { getApiErrorMessage } from '../../utils/apiErrorMessage'
+
+import CustomSelect from '../common/CustomSelect'
+import NumberField from '../common/NumberField'
 
 const routineRepository = createRoutineRepository()
+const programRepository = createProgramRepository()
 
 const BLOCK_TYPES: RoutineBlockType[] = [
   'Calentamiento',
@@ -44,6 +50,12 @@ type EditableBlock = {
   rest: string
   exercises: EditableExercise[]
   blocks: EditableBlock[]
+}
+
+/** Grupos musculares que un programa de la rutina debe cubrir. */
+type ProgramMuscleGroups = {
+  programName: string
+  groups: MuscleGroup[]
 }
 
 type RoutineEditorProps = {
@@ -134,26 +146,6 @@ function collectExerciseIds(blocks: readonly EditableBlock[]): number[] {
   return [...ids]
 }
 
-function NullableNumberField({
-  value,
-  onChange,
-  className = 'w-full',
-}: {
-  value: string
-  onChange: (value: string) => void
-  className?: string
-}) {
-  return (
-    <input
-      type="number"
-      min="0"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className={`${className} rounded-xl border border-[#dce8e7] px-3 py-2 text-sm outline-none focus:border-[#00a699]`}
-    />
-  )
-}
-
 type EditableBlockRowProps = {
   block: EditableBlock
   exercises: Exercise[]
@@ -169,6 +161,10 @@ type EditableBlockRowProps = {
   onChangeExerciseRepetitions: (exerciseId: string, value: string) => void
   onChangeExerciseTime: (exerciseId: string, value: string) => void
   onRemoveExercise: (exerciseInstanceId: string) => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  canMoveUp: boolean
+  canMoveDown: boolean
   children: ReactNode
 }
 
@@ -188,6 +184,10 @@ function EditableBlockRow({
   onChangeExerciseRepetitions,
   onChangeExerciseTime,
   onRemoveExercise,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
   children,
 }: EditableBlockRowProps) {
   const [addExerciseValue, setAddExerciseValue] = useState('')
@@ -211,34 +211,44 @@ function EditableBlockRow({
   return (
     <section className="mt-4 rounded-2xl border border-[#cce8e2] bg-[#f0faf7] p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-[#315652]">{block.type}</span>
-          <span className="text-xs font-bold uppercase tracking-wider text-[#91a29f]">
-            bloque
-          </span>
+        <div className="w-40">
+          <CustomSelect
+            value={block.type}
+            options={BLOCK_TYPES.map((type) => ({ value: type, label: type }))}
+            placeholder="Tipo de bloque"
+            onChange={(value) => onChangeType(value as RoutineBlockType)}
+            ariaLabel="Tipo de bloque"
+          />
         </div>
 
-        <select
-          value={block.type}
-          onChange={(event) => onChangeType(event.target.value as RoutineBlockType)}
-          disabled={block.exercises.length > 0 || block.blocks.length > 0}
-          className="rounded-xl border border-[#dce8e7] bg-white px-3 py-2 text-sm outline-none focus:border-[#00a699] disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {BLOCK_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-
-        <button
-          type="button"
-          onClick={onRemoveBlock}
-          aria-label="Eliminar bloque"
-          className="rounded-lg p-2 text-[#b3c1bf] transition hover:bg-[#f7faf9] hover:text-rose-700"
-        >
-          <Trash2 size={17} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onMoveUp}
+            disabled={!canMoveUp}
+            aria-label="Subir bloque"
+            className="rounded-lg p-2 text-[#b3c1bf] transition hover:bg-[#f7faf9] hover:text-[#00645d] disabled:cursor-not-allowed disabled:text-[#dbe5e3] disabled:hover:bg-transparent"
+          >
+            <ArrowUp size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={onMoveDown}
+            disabled={!canMoveDown}
+            aria-label="Bajar bloque"
+            className="rounded-lg p-2 text-[#b3c1bf] transition hover:bg-[#f7faf9] hover:text-[#00645d] disabled:cursor-not-allowed disabled:text-[#dbe5e3] disabled:hover:bg-transparent"
+          >
+            <ArrowDown size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={onRemoveBlock}
+            aria-label="Eliminar bloque"
+            className="rounded-lg p-2 text-[#b3c1bf] transition hover:bg-[#f7faf9] hover:text-rose-700"
+          >
+            <Trash2 size={17} />
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4 text-sm">
@@ -246,22 +256,34 @@ function EditableBlockRow({
           <label className="mb-1 block text-xs font-semibold text-[#52716d]">
             Duración (segundos)
           </label>
-          <NullableNumberField value={block.duration} onChange={onChangeDuration} />
+          <NumberField
+            value={block.duration}
+            onChange={onChangeDuration}
+            min={0}
+            max={9999}
+          />
         </div>
         <div className="col-span-4 sm:col-span-1">
           <label className="mb-1 block text-xs font-semibold text-[#52716d]">
             Repeticiones
           </label>
-          <NullableNumberField
+          <NumberField
             value={block.repetitions}
             onChange={onChangeRepetitions}
+            min={0}
+            max={9999}
           />
         </div>
         <div className="col-span-4 sm:col-span-1">
           <label className="mb-1 block text-xs font-semibold text-[#52716d]">
             Descanso (segundos)
           </label>
-          <NullableNumberField value={block.rest} onChange={onChangeRest} />
+          <NumberField
+            value={block.rest}
+            onChange={onChangeRest}
+            min={0}
+            max={9999}
+          />
         </div>
       </div>
 
@@ -273,23 +295,24 @@ function EditableBlockRow({
         >
           <Plus size={14} /> Sub-bloque
         </button>
-        <select
-          value={addExerciseValue}
-          onChange={(event) => setAddExerciseValue(event.target.value)}
-          disabled={availableExercises.length === 0}
-          className="rounded-xl border border-[#dce8e7] bg-white px-3 py-2 text-sm outline-none focus:border-[#00a699] disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <option value="">Añadir ejercicio</option>
-          {availableExercises.map((exercise) => (
-            <option key={exercise.id} value={String(exercise.id)}>
-              {exercise.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-48">
+          <CustomSelect
+            value={addExerciseValue}
+            options={availableExercises.map((exercise) => ({
+              value: String(exercise.id),
+              label: exercise.name,
+            }))}
+            placeholder="Elegir ejercicio"
+            onChange={setAddExerciseValue}
+            disabled={availableExercises.length === 0}
+            ariaLabel="Seleccionar ejercicio para añadir"
+          />
+        </div>
         <button
           type="button"
           onClick={handleAddExercise}
           disabled={!addExerciseValue || availableExercises.length === 0}
+          aria-label="Añadir ejercicio"
           className="rounded-lg border border-[#dce8e7] bg-white px-3 py-2 text-xs font-semibold text-[#008d82] transition hover:bg-[#eaf6f4] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Plus size={14} />
@@ -308,46 +331,46 @@ function EditableBlockRow({
                   key={exercise.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#edf2f1] bg-white px-3 py-2"
                 >
-                  <select
-                    value={String(exercise.exerciseId)}
-                    onChange={(event) =>
-                      onChangeExercise(exercise.id, Number(event.target.value))
-                    }
-                    className="min-w-[140px] rounded-xl border border-[#dce8e7] bg-white px-3 py-2 text-sm outline-none focus:border-[#00a699]"
-                  >
-                    <option value="">Seleccionar ejercicio</option>
-                    {exercises.map((exerciseOption) => (
-                      <option
-                        key={exerciseOption.id}
-                        value={String(exerciseOption.id)}
-                      >
-                        {exerciseOption.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="grid grid-cols-3 gap-2">
-                    <label className="w-20">
+                  <div className="w-44">
+                    <CustomSelect
+                      value={String(exercise.exerciseId)}
+                      options={exercises.map((exerciseOption) => ({
+                        value: String(exerciseOption.id),
+                        label: exerciseOption.name,
+                      }))}
+                      placeholder="Seleccionar ejercicio"
+                      onChange={(value) =>
+                        onChangeExercise(exercise.id, Number(value))
+                      }
+                      ariaLabel="Ejercicio del bloque"
+                    />
+                  </div>
+                  <div className="grid w-full grid-cols-3 gap-2 sm:w-auto sm:flex-1">
+                    <label className="min-w-0">
                       <span className="mb-1 block text-[10px] font-semibold text-[#718783]">Series</span>
-                      <NullableNumberField
+                      <NumberField
                         value={exercise.sets}
                         onChange={(value) => onChangeExerciseSets(exercise.id, value)}
-                        className="w-full"
+                        min={1}
+                        max={9999}
                       />
                     </label>
-                    <label className="w-20">
+                    <label className="min-w-0">
                       <span className="mb-1 block text-[10px] font-semibold text-[#718783]">Reps.</span>
-                      <NullableNumberField
+                      <NumberField
                         value={exercise.repetitions}
                         onChange={(value) => onChangeExerciseRepetitions(exercise.id, value)}
-                        className="w-full"
+                        min={1}
+                        max={9999}
                       />
                     </label>
-                    <label className="w-20">
+                    <label className="min-w-0">
                       <span className="mb-1 block text-[10px] font-semibold text-[#718783]">Tiempo (s)</span>
-                      <NullableNumberField
+                      <NumberField
                         value={exercise.time}
                         onChange={(value) => onChangeExerciseTime(exercise.id, value)}
-                        className="w-full"
+                        min={1}
+                        max={9999}
                       />
                     </label>
                   </div>
@@ -418,6 +441,8 @@ function RoutineEditor({
   const [saving, setSaving] = useState(false)
   const [createdRoutineId, setCreatedRoutineId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [programMuscleGroups, setProgramMuscleGroups] = useState<ProgramMuscleGroups[]>([])
+  const [muscleGroupsError, setMuscleGroupsError] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -425,6 +450,45 @@ function RoutineEditor({
     if (open && !dialog.open) dialog.showModal()
     else if (!open && dialog.open) dialog.close()
   }, [open])
+
+  // Los programas de la rutina no cambian durante la edición; se consultan una
+  // vez para mostrar sus grupos musculares obligatorios.
+  useEffect(() => {
+    const programIds = draft?.programIds ?? []
+    if (programIds.length === 0) {
+      setProgramMuscleGroups([])
+      setMuscleGroupsError(false)
+      return
+    }
+
+    let cancelled = false
+    Promise.all(
+      programIds.map(async (programId) => {
+        const program = programs.find((item) => item.id === programId)
+        if (!program) return null
+        return {
+          programName: program.name,
+          groups: await programRepository.getMuscleGroups(programId),
+        }
+      }),
+    )
+      .then((entries) => {
+        if (cancelled) return
+        setProgramMuscleGroups(
+          entries.filter((entry): entry is ProgramMuscleGroups => entry !== null),
+        )
+        setMuscleGroupsError(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setProgramMuscleGroups([])
+        setMuscleGroupsError(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [draft?.programIds, programs])
 
   const close = () => {
     dialogRef.current?.close()
@@ -511,6 +575,25 @@ function RoutineEditor({
           .filter((block) => block.id !== blockId)
           .map((block) => ({ ...block, blocks: filterBlocks(block.blocks) }))
       return { ...current, blocks: filterBlocks(current.blocks) }
+    })
+  }, [])
+
+  /** Intercambia un bloque con su hermano anterior o siguiente. */
+  const moveBlock = useCallback((blockId: string, direction: -1 | 1) => {
+    setDraft((current) => {
+      if (!current) return current
+      const walk = (blocks: EditableBlock[]): EditableBlock[] => {
+        const index = blocks.findIndex((block) => block.id === blockId)
+        if (index >= 0) {
+          const target = index + direction
+          if (target < 0 || target >= blocks.length) return blocks
+          const next = [...blocks]
+          ;[next[index], next[target]] = [next[target], next[index]]
+          return next
+        }
+        return blocks.map((block) => ({ ...block, blocks: walk(block.blocks) }))
+      }
+      return { ...current, blocks: walk(current.blocks) }
     })
   }, [])
 
@@ -606,11 +689,15 @@ function RoutineEditor({
       }
       onSave?.(routineId)
       close()
-    } catch {
+    } catch (error) {
+      const message = getApiErrorMessage(
+        error,
+        'No se pudo guardar la rutina. Inténtalo de nuevo.',
+      )
       setError(
         createdRoutineId !== null || routineCreatedInThisAttempt
-          ? 'La rutina ya se creó, pero no se pudo actualizar la solicitud. Vuelve a guardar para reintentar sin duplicar la rutina.'
-          : 'No se pudo guardar la rutina. Inténtalo de nuevo.',
+          ? `La rutina ya se creó, pero no se pudo actualizar la solicitud: ${message} Vuelve a guardar para reintentar sin duplicar la rutina.`
+          : message,
       )
     } finally {
       setSaving(false)
@@ -627,7 +714,11 @@ function RoutineEditor({
     mode === 'edit' ? 'Guardar cambios' : 'Crear rutina ajustada'
 
   /** Renderiza recursivamente los bloques, vinculando cada uno a sus handlers por id. */
-  const renderBlock = (block: EditableBlock): ReactElement => {
+  const renderBlock = (
+    block: EditableBlock,
+    index: number,
+    siblings: number,
+  ): ReactElement => {
     return (
       <EditableBlockRow
         key={block.id}
@@ -661,8 +752,14 @@ function RoutineEditor({
           updateExercise(id, (e) => ({ ...e, time: value }))
         }
         onRemoveExercise={(exerciseInstanceId) => removeExerciseFromBlock(exerciseInstanceId)}
+        onMoveUp={() => moveBlock(block.id, -1)}
+        onMoveDown={() => moveBlock(block.id, 1)}
+        canMoveUp={index > 0}
+        canMoveDown={index < siblings - 1}
       >
-        {block.blocks.map(renderBlock)}
+        {block.blocks.map((nested, nestedIndex) =>
+          renderBlock(nested, nestedIndex, block.blocks.length),
+        )}
       </EditableBlockRow>
     )
   }
@@ -716,8 +813,10 @@ function RoutineEditor({
           />
         </label>
 
-        <div className="space-y-2">
-          <span className="text-sm font-semibold text-[#52716d]">Programas</span>
+        <div>
+          <span className="mb-3 block text-sm font-semibold text-[#52716d]">
+            Programas
+          </span>
           <div className="flex flex-wrap gap-2">
             {selectedPrograms.map((program) => (
               <span
@@ -728,6 +827,30 @@ function RoutineEditor({
               </span>
             ))}
           </div>
+
+          {muscleGroupsError ? (
+            <p className="mt-4 text-xs text-rose-700">
+              No se pudieron cargar los grupos musculares de los programas.
+            </p>
+          ) : (
+            programMuscleGroups.length > 0 && (
+              <div className="mt-6 space-y-1">
+                <span className="text-sm font-semibold text-[#52716d]">
+                  Grupos musculares a cubrir
+                </span>
+                {programMuscleGroups.map(({ programName, groups }) => (
+                  <p key={programName} className="text-xs text-[#658c85]">
+                    <span className="font-semibold text-[#52716d]">
+                      {programName}:
+                    </span>{' '}
+                    {groups.length > 0
+                      ? groups.map((group) => group.name).join(', ')
+                      : 'sin grupos definidos'}
+                  </p>
+                ))}
+              </div>
+            )
+          )}
         </div>
 
         <section className="pt-2">
@@ -745,7 +868,9 @@ function RoutineEditor({
           </div>
 
           <div className="space-y-3">
-            {draft.blocks.map(renderBlock)}
+            {draft.blocks.map((block, index) =>
+              renderBlock(block, index, draft.blocks.length),
+            )}
           </div>
         </section>
       </div>

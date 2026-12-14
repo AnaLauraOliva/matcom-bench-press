@@ -68,8 +68,9 @@ const rejectRoutineAssignmentRequest = new RejectRoutineAssignmentRequest(
   routineAssignmentRepository,
 )
 const assignRoutine = new AssignRoutine(routineAssignmentRepository)
+const adjustmentRequestRepository = createAdjustmentRequestRepository()
 const getOpenAdjustmentRequests = new GetOpenAdjustmentRequests(
-  createAdjustmentRequestRepository(),
+  adjustmentRequestRepository,
 )
 
 /**
@@ -92,6 +93,7 @@ function TrainerPage() {
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
   const [routineRequests, setRoutineRequests] = useState<RoutineAssignmentRequest[]>([])
   const [adjustmentRequests, setAdjustmentRequests] = useState<RoutineAdjustmentRequest[]>([])
+  const [adjustmentRequestMap, setAdjustmentRequestMap] = useState<Record<number, number>>({})
 
   const pendingRoutines = pendingRoutinesToValidate(routines, programs)
 
@@ -211,10 +213,31 @@ function TrainerPage() {
           ? {
               ...routine,
               validationStatus: input.decision === 'approve' ? 'Aprobada' : 'Rechazada',
+              validationObservations:
+                input.decision === 'reject' ? input.observations : null,
             }
           : routine,
       ),
     )
+
+    // Si se aprueba una rutina que nació de una solicitud de ajuste, se aplica
+    // la solicitud: pasa a Aplicado, registra Es_Modificacion y reemplaza la
+    // asignación vieja por la nueva rutina.
+    if (input.decision === 'approve') {
+      const adjustmentRequestId = adjustmentRequestMap[input.routineId]
+      if (adjustmentRequestId !== undefined) {
+        await adjustmentRequestRepository.applyAdjustment(
+          adjustmentRequestId,
+          input.routineId,
+        )
+        setAdjustmentRequestMap((current) => {
+          const { [input.routineId]: _removed, ...rest } = current
+          return rest
+        })
+      }
+    }
+
+    await refreshAdjustmentRequests()
   }
 
   /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
@@ -230,8 +253,30 @@ function TrainerPage() {
     setAdjustmentRequests(adjustmentRequestList)
   }
 
+  /** Vuelve a cargar solo las solicitudes de ajuste, para que una solicitud
+   *  aplicada al aprobar la rutina ajustada deje de aparecer en Correcciones. */
+  const refreshAdjustmentRequests = async () => {
+    const adjustmentRequestList = await getOpenAdjustmentRequests.execute(
+      session?.user.idUser ?? 0,
+    )
+    setAdjustmentRequests(adjustmentRequestList)
+  }
+
   const handleCorrectionSaved = async () => {
     await refreshAfterGenerate()
+  }
+
+  /** Registra el vínculo entre una rutina ajustada recién creada y la
+   *  solicitud de ajuste que la originó, para poder aplicar la solicitud
+   *  cuando la rutina se apruebe. */
+  const registerAdjustmentMapping = (
+    routineId: number,
+    adjustmentRequestId: number,
+  ) => {
+    setAdjustmentRequestMap((current) => ({
+      ...current,
+      [routineId]: adjustmentRequestId,
+    }))
   }
 
   /** Asigna la rutina, retira la solicitud y actualiza su inscripción. */
@@ -424,6 +469,7 @@ function TrainerPage() {
                     programs={programs}
                     exercises={exercises ?? []}
                     onCorrect={handleCorrectionSaved}
+                    onAdjustmentMappingSaved={registerAdjustmentMapping}
                   />
                 )}
 

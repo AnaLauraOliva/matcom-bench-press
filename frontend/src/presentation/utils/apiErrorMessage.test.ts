@@ -14,6 +14,26 @@ describe('mensaje de error del API', () => {
     expect(getApiErrorMessage(error, FALLBACK)).toBe('La rutina 7 ya fue validada.')
   })
 
+  it('añade el detalle de los campos inválidos', () => {
+    const error = {
+      isAxiosError: true,
+      response: {
+        data: {
+          error: {
+            message: 'Los datos enviados no son válidos.',
+            details: [
+              { field: 'structure.blocks.0.exercises.0.sets', message: 'Too small' },
+            ],
+          },
+        },
+      },
+    }
+
+    expect(getApiErrorMessage(error, FALLBACK)).toBe(
+      'Los datos enviados no son válidos. structure.blocks.0.exercises.0.sets: Too small',
+    )
+  })
+
   it('usa el mensaje de un error local y un texto de reserva como último recurso', () => {
     expect(getApiErrorMessage(new Error('Las observaciones son obligatorias.'), FALLBACK)).toBe(
       'Las observaciones son obligatorias.',

@@ -4,9 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise } from '../../../domain/entities/Exercise'
 import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
 
-const { create: createMock, update: updateMock } = vi.hoisted(() => ({
+const {
+  create: createMock,
+  update: updateMock,
+  getMuscleGroups: getMuscleGroupsMock,
+} = vi.hoisted(() => ({
   create: vi.fn().mockResolvedValue(99),
   update: vi.fn().mockResolvedValue(undefined),
+  getMuscleGroups: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('../../../infrastructure/repositories/routineRepositoryFactory', () => ({
@@ -15,6 +20,12 @@ vi.mock('../../../infrastructure/repositories/routineRepositoryFactory', () => (
     updateManualRoutine: updateMock,
     getAll: vi.fn().mockResolvedValue([]),
     getStructure: vi.fn().mockResolvedValue({ blocks: [], hasStructure: false }),
+  })),
+}))
+
+vi.mock('../../../infrastructure/repositories/programRepositoryFactory', () => ({
+  createProgramRepository: vi.fn(() => ({
+    getMuscleGroups: getMuscleGroupsMock,
   })),
 }))
 
@@ -37,6 +48,7 @@ afterEach(() => {
   cleanup()
   createMock.mockClear()
   updateMock.mockClear()
+  getMuscleGroupsMock.mockClear()
   showModalSpy.mockClear()
   closeSpy.mockClear()
 })
@@ -141,17 +153,11 @@ describe('RoutineEditor', () => {
     expect(createMock).not.toHaveBeenCalled()
 
     // Añadir un ejercicio al bloque.
-    const addExerciseSelect = screen
-      .getAllByRole('combobox')
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options).some(
-          (o) => o.text === 'Añadir ejercicio',
-        ),
-      ) as HTMLSelectElement
-    expect(addExerciseSelect).toBeInTheDocument()
-    fireEvent.change(addExerciseSelect, { target: { value: '1' } })
-    const addButton = addExerciseSelect.nextElementSibling as HTMLButtonElement
-    fireEvent.click(addButton)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Seleccionar ejercicio para añadir' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Press de banca' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir ejercicio' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Crear rutina ajustada' }))
 
@@ -182,15 +188,11 @@ describe('RoutineEditor', () => {
       target: { value: 'Rutina corregida' },
     })
 
-    const addExerciseSelect = screen
-      .getAllByRole('combobox')
-      .find((el) =>
-        Array.from((el as HTMLSelectElement).options).some(
-          (o) => o.text === 'Añadir ejercicio',
-        ),
-      ) as HTMLSelectElement
-    fireEvent.change(addExerciseSelect, { target: { value: '2' } })
-    fireEvent.click(addExerciseSelect.nextElementSibling as HTMLButtonElement)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Seleccionar ejercicio para añadir' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Curl de bíceps' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir ejercicio' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -200,5 +202,165 @@ describe('RoutineEditor', () => {
     expect(input.name).toBe('Rutina corregida')
     expect(input.programIds).toEqual([2])
     expect(onSave).toHaveBeenCalledWith(7)
+  })
+
+  it('muestra el mensaje del backend cuando falla el guardado', async () => {
+    updateMock.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        data: {
+          error: {
+            message:
+              'Los ejercicios cubren 2 de 5 grupos musculares del programa "Hipertrofia inicial".',
+          },
+        },
+      },
+    })
+
+    await renderEditor({
+      mode: 'edit',
+      routine: {
+        id: 9,
+        name: 'Rutina existente',
+        programNames: ['Hipertrofia inicial'],
+      },
+    })
+
+    await waitFor(() => screen.getByLabelText(/Nombre de la rutina/i))
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Seleccionar ejercicio para añadir' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Press de banca' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir ejercicio' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Los ejercicios cubren 2 de 5 grupos musculares',
+      ),
+    )
+  })
+
+  it('muestra los grupos musculares que deben cubrir los programas', async () => {
+    getMuscleGroupsMock.mockResolvedValueOnce([{ id: 1, name: 'Pectorales' }])
+
+    await renderEditor({
+      mode: 'edit',
+      routine: {
+        id: 10,
+        name: 'Rutina existente',
+        programNames: ['Hipertrofia inicial'],
+      },
+    })
+
+    await waitFor(() =>
+      expect(screen.getByText('Grupos musculares a cubrir')).toBeInTheDocument(),
+    )
+    expect(screen.getByText(/Pectorales/)).toBeInTheDocument()
+    expect(getMuscleGroupsMock).toHaveBeenCalledWith(1)
+  })
+
+  it('permite cambiar el tipo de un bloque existente con ejercicios', async () => {
+    await renderEditor({
+      mode: 'edit',
+      routine: {
+        id: 11,
+        name: 'Rutina existente',
+        programNames: ['Hipertrofia inicial'],
+      },
+      structure: {
+        hasStructure: true,
+        blocks: [
+          {
+            type: 'Serie',
+            order: 1,
+            duration: null,
+            repetitions: 3,
+            rest: null,
+            exercises: [
+              {
+                exerciseId: 1,
+                exerciseName: 'Press de banca',
+                order: 1,
+                sets: 3,
+                repetitions: 10,
+                time: null,
+                intensity: 'Medio',
+              },
+            ],
+            blocks: [],
+          },
+        ],
+      },
+    })
+
+    await waitFor(() => screen.getByLabelText(/Nombre de la rutina/i))
+
+    const typeSelect = screen.getByRole('button', { name: 'Tipo de bloque' })
+    expect(typeSelect).not.toBeDisabled()
+
+    fireEvent.click(typeSelect)
+    fireEvent.click(screen.getByRole('option', { name: 'Circuito' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    const [, input] = updateMock.mock.calls[0]
+    expect(input.structure.blocks[0].type).toBe('Circuito')
+  })
+
+  it('permite reordenar los bloques y guarda el nuevo orden', async () => {
+    await renderEditor({
+      mode: 'edit',
+      routine: {
+        id: 8,
+        name: 'Rutina existente',
+        programNames: ['Hipertrofia inicial'],
+      },
+      structure: {
+        hasStructure: true,
+        blocks: [
+          {
+            type: 'Calentamiento',
+            order: 1,
+            duration: 5,
+            repetitions: null,
+            rest: null,
+            exercises: [],
+            blocks: [],
+          },
+          {
+            type: 'Serie',
+            order: 2,
+            duration: null,
+            repetitions: 3,
+            rest: null,
+            exercises: [
+              {
+                exerciseId: 1,
+                exerciseName: 'Press de banca',
+                order: 1,
+                sets: 3,
+                repetitions: 10,
+                time: null,
+                intensity: 'Medio',
+              },
+            ],
+            blocks: [],
+          },
+        ],
+      },
+    })
+
+    await waitFor(() => screen.getByLabelText(/Nombre de la rutina/i))
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bajar bloque' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalled())
+    const [, input] = updateMock.mock.calls[0]
+    expect(
+      input.structure.blocks.map((block: { type: string }) => block.type),
+    ).toEqual(['Serie', 'Calentamiento'])
   })
 })

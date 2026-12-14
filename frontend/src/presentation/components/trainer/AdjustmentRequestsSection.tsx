@@ -36,6 +36,7 @@ function AdjustmentRequestsSection({
   routines,
   exercises,
   onAdjusted,
+  onAdjustmentMappingSaved,
 }: {
   requests: RoutineAdjustmentRequest[]
   enrollments: ClientProgramEnrollment[]
@@ -43,6 +44,9 @@ function AdjustmentRequestsSection({
   routines: RoutineSummary[]
   exercises: Exercise[]
   onAdjusted?: () => void
+  /** Se invoca cuando se guarda una rutina ajustada, con el id de la nueva
+   *  rutina y el id de la solicitud de ajuste que la originó. */
+  onAdjustmentMappingSaved?: (routineId: number, adjustmentRequestId: number) => void
 }) {
   const { selected, open, close } = useRoutineStructure()
   const [reasonRow, setReasonRow] = useState<AdjustmentRequestRow | null>(null)
@@ -217,10 +221,13 @@ function AdjustmentRequestsSection({
             setEditingRow(null)
             setEditingStructure(null)
           }}
-          onSave={() => {
+          onSave={(routineId) => {
             setEditingRow(null)
             setEditingStructure(null)
             onAdjusted?.()
+            if (editingRow && onAdjustmentMappingSaved) {
+              onAdjustmentMappingSaved(routineId, editingRow.id)
+            }
           }}
         />
       )}

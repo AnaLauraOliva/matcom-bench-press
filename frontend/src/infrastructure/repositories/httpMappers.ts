@@ -74,6 +74,17 @@ export type ApiTrainerPrograms = {
   programs: ApiTrainerProgram[]
 }
 
+/** Grupo muscular del detalle de un programa (GET /programs/:id). */
+export type ApiProgramMuscleGroup = {
+  groupId: number
+  name: string
+}
+
+/** Detalle de un programa devuelto por GET /programs/:id. */
+export type ApiProgramDetail = ApiProgram & {
+  muscleGroups: ApiProgramMuscleGroup[]
+}
+
 /** Página de programas devuelta por GET /programs. */
 export type ApiProgramPage = {
   programs: ApiProgram[]

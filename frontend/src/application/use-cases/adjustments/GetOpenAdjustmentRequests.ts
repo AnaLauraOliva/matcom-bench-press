@@ -1,13 +1,12 @@
-import {
-  isOpenAdjustmentRequest,
-  type RoutineAdjustmentRequest,
-} from '../../../domain/entities/RoutineAdjustmentRequest'
+import type { RoutineAdjustmentRequest } from '../../../domain/entities/RoutineAdjustmentRequest'
 import type { AdjustmentRequestRepository } from '../../ports/AdjustmentRequestRepository'
 
 /**
- * Obtiene las solicitudes de ajuste del entrenador que siguen abiertas.
+ * Obtiene las solicitudes de ajuste del entrenador que aún están pendientes
+ * de atender.
  *
- * Las resueltas y canceladas no se muestran en la lista de trabajo.
+ * Las de `En revisión`, `Aplicado`, `Rechazado` y `Cancelada` no se muestran:
+ * ya están siendo atendidas o quedaron resueltas.
  */
 export class GetOpenAdjustmentRequests {
   private readonly repository: AdjustmentRequestRepository
@@ -18,6 +17,6 @@ export class GetOpenAdjustmentRequests {
 
   async execute(trainerId: number): Promise<RoutineAdjustmentRequest[]> {
     const requests = await this.repository.getRequests(trainerId)
-    return requests.filter(isOpenAdjustmentRequest)
+    return requests.filter((request) => request.state === 'Pendiente')
   }
 }

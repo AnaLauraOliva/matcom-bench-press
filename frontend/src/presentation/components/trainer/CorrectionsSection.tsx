@@ -29,6 +29,7 @@ function CorrectionsSection({
   programs,
   exercises,
   onCorrect,
+  onAdjustmentMappingSaved,
 }: {
   routines: RoutineSummary[]
   creatorId: number
@@ -38,6 +39,9 @@ function CorrectionsSection({
   exercises: Exercise[]
   /** Se invoca cuando el entrenador termina de corregir una rutina rechazada. */
   onCorrect?: () => void
+  /** Se invoca cuando se guarda una rutina ajustada, con el id de la nueva
+   *  rutina y el id de la solicitud de ajuste que la originó. */
+  onAdjustmentMappingSaved?: (routineId: number, adjustmentRequestId: number) => void
 }) {
   const [activeTab, setActiveTab] = useState<CorrectionTab>('rejected')
 
@@ -79,6 +83,7 @@ function CorrectionsSection({
           routines={routines}
           exercises={exercises}
           onAdjusted={onCorrect}
+          onAdjustmentMappingSaved={onAdjustmentMappingSaved}
         />
       </div>
     </div>

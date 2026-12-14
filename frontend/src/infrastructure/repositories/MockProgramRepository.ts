@@ -1,8 +1,31 @@
 import type { ProgramRepository } from '../../application/ports/ProgramRepository'
+import type { MuscleGroup } from '../../domain/entities/Exercise'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
+
+const PROGRAM_MUSCLE_GROUPS: Record<number, MuscleGroup[]> = {
+  1: [
+    { id: 1, name: 'Pecho' },
+    { id: 2, name: 'Espalda' },
+    { id: 7, name: 'Cuádriceps' },
+  ],
+  2: [
+    { id: 7, name: 'Cuádriceps' },
+    { id: 9, name: 'Glúteos' },
+    { id: 10, name: 'Pantorrillas' },
+  ],
+  3: [
+    { id: 2, name: 'Espalda' },
+    { id: 3, name: 'Hombros' },
+    { id: 8, name: 'Isquiotibiales' },
+  ],
+}
 
 /** Devuelve programas de demostración, con permisos variados, sin backend. */
 export class MockProgramRepository implements ProgramRepository {
+  async getMuscleGroups(programId: number): Promise<MuscleGroup[]> {
+    return (PROGRAM_MUSCLE_GROUPS[programId] ?? []).map((group) => ({ ...group }))
+  }
+
   async getAll(): Promise<TrainingProgramSummary[]> {
     return [
       {

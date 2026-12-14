@@ -1,4 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AuthSession } from '../../application/dtos/auth'
@@ -60,9 +67,9 @@ describe('TrainerPage', () => {
 
     const corrections = await findCorrectionsNav()
 
-    // 3 solicitudes de ajuste abiertas + 1 rutina rechazada propia.
+    // 2 solicitudes de ajuste pendientes + 1 rutina rechazada propia.
     await waitFor(() =>
-      expect(within(corrections).getByText('4')).toBeInTheDocument(),
+      expect(within(corrections).getByText('3')).toBeInTheDocument(),
     )
     expect(
       screen.getAllByRole('button', { name: /Validar rutinas/ }).length,
@@ -75,10 +82,50 @@ describe('TrainerPage', () => {
     const corrections = await findCorrectionsNav()
 
     await waitFor(() =>
-      expect(within(corrections).getByText('4')).toBeInTheDocument(),
+      expect(within(corrections).getByText('3')).toBeInTheDocument(),
     )
     expect(
       screen.queryAllByRole('button', { name: /Validar rutinas/ }),
     ).toHaveLength(0)
+  })
+
+  it('muestra las observaciones de una rutina recién rechazada sin recargar', async () => {
+    await renderPage({
+      ...SESSION,
+      user: { ...SESSION.user, idUser: 3, name: 'Carlos Pérez' },
+    })
+
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: /Validar rutinas/ }))[0],
+    )
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Validar Fuerza · Tren inferior',
+      }),
+    )
+
+    fireEvent.change(
+      await screen.findByLabelText('Observaciones para el entrenador'),
+      { target: { value: 'Añadir movilidad de cadera.' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Rechazar',
+      }),
+    )
+
+    await screen.findByText(/fue rechazada y devuelta al entrenador/)
+
+    fireEvent.click(await findCorrectionsNav())
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Leer las observaciones de Fuerza · Tren inferior',
+      }),
+    )
+
+    expect(
+      await screen.findByText('Añadir movilidad de cadera.'),
+    ).toBeInTheDocument()
   })
 })

@@ -1,9 +1,11 @@
 import apiClient from '../http/apiClient'
 import type { ProgramRepository } from '../../application/ports/ProgramRepository'
+import type { MuscleGroup } from '../../domain/entities/Exercise'
 import type { TrainingProgramSummary } from '../../domain/entities/TrainingProgram'
 import {
   mapProgram,
   type ApiProgram,
+  type ApiProgramDetail,
   type ApiProgramPage,
   type ApiTrainerPrograms,
 } from './httpMappers'
@@ -33,6 +35,17 @@ export class HttpProgramRepository implements ProgramRepository {
     return programs.map((program) =>
       mapProgram(program, permissionsById.get(program.programId)),
     )
+  }
+
+  async getMuscleGroups(programId: number): Promise<MuscleGroup[]> {
+    const { program } = await apiClient
+      .get<{ program: ApiProgramDetail }>(`/programs/${programId}`)
+      .then((response) => response.data)
+
+    return program.muscleGroups.map((group) => ({
+      id: group.groupId,
+      name: group.name,
+    }))
   }
 
   private async fetchAllPrograms(): Promise<ApiProgram[]> {
