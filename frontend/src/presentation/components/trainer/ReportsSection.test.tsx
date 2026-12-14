@@ -1,0 +1,342 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { ClientProgramEnrollment } from '../../../domain/entities/ClientAssignment'
+import type { ClientProgressReport } from '../../../domain/entities/ClientTraining'
+import type { RoutineSummary } from '../../../domain/entities/Routine'
+import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
+
+const { getProgressReport } = vi.hoisted(() => ({
+  getProgressReport: vi.fn(),
+}))
+
+vi.mock('../../../infrastructure/repositories/clientRepositoryFactory', () => ({
+  createClientRepository: () => ({ getProgressReport }),
+}))
+
+import ReportsSection from './ReportsSection'
+
+const PROGRAM: TrainingProgramSummary = {
+  id: 1,
+  name: 'Hipertrofia inicial',
+  active: true,
+  objective: '',
+  description: '',
+  enrolledClientsCount: 0,
+  routineCount: 0,
+  canGenerate: true,
+  canValidate: true,
+}
+
+const OTHER_PROGRAM: TrainingProgramSummary = {
+  ...PROGRAM,
+  id: 2,
+  name: 'Resistencia general',
+  canGenerate: false,
+}
+
+const UNATTENDED_PROGRAM: TrainingProgramSummary = {
+  ...PROGRAM,
+  id: 4,
+  name: 'Preparación deportiva',
+  canGenerate: false,
+  canValidate: false,
+}
+
+const ROUTINES: RoutineSummary[] = [
+  {
+    id: 1,
+    name: 'Fuerza · Tren superior',
+    date: '2026-12-09',
+    idCreator: 3,
+    creatorName: 'Carlos Pérez',
+    programNames: ['Hipertrofia inicial'],
+    assignedClientsCount: 1,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 7,
+    name: 'Empuje y tracción',
+    date: '2026-12-06',
+    idCreator: 3,
+    creatorName: 'Carlos Pérez',
+    programNames: ['Hipertrofia inicial'],
+    assignedClientsCount: 1,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 8,
+    name: 'Circuito metabólico',
+    date: '2026-12-05',
+    idCreator: 4,
+    creatorName: 'Ana Rodríguez',
+    programNames: ['Resistencia general'],
+    assignedClientsCount: 1,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 4,
+    name: 'Rutina no atendida',
+    date: '2026-12-04',
+    idCreator: 5,
+    creatorName: 'Otra Entrenadora',
+    programNames: ['Preparación deportiva'],
+    assignedClientsCount: 1,
+    validationStatus: 'Aprobada',
+  },
+  {
+    id: 9,
+    name: 'Movilidad de cadera',
+    date: '2026-12-04',
+    idCreator: 2,
+    creatorName: 'María González',
+    programNames: ['Movilidad y Bienestar'],
+    assignedClientsCount: 1,
+    validationStatus: 'Aprobada',
+  },
+]
+
+const ENROLLMENTS: ClientProgramEnrollment[] = [
+  {
+    clientId: 15,
+    clientName: 'Ana Pérez',
+    locationName: 'Sede Centro',
+    programId: 1,
+    programName: 'Hipertrofia inicial',
+    enrollmentDate: '2026-09-20',
+    state: 'Activo',
+    routines: [
+      { id: 1, idCreator: 3, assignmentState: 'Activo' },
+      { id: 7, idCreator: 3, assignmentState: 'Completado' },
+    ],
+  },
+  {
+    clientId: 15,
+    clientName: 'Ana Pérez',
+    locationName: 'Sede Centro',
+    programId: 2,
+    programName: 'Resistencia general',
+    enrollmentDate: '2026-10-01',
+    state: 'Activo',
+    routines: [{ id: 8, idCreator: 4, assignmentState: 'Activo' }],
+  },
+  {
+    clientId: 15,
+    clientName: 'Ana Pérez',
+    locationName: 'Sede Centro',
+    programId: 4,
+    programName: 'Preparación deportiva',
+    enrollmentDate: '2026-10-02',
+    state: 'Activo',
+    routines: [{ id: 4, idCreator: 5, assignmentState: 'Activo' }],
+  },
+  {
+    clientId: 16,
+    clientName: 'Luis Martín',
+    locationName: 'Sede Norte',
+    programId: 2,
+    programName: 'Resistencia general',
+    enrollmentDate: '2026-10-03',
+    state: 'Activo',
+    routines: [{ id: 8, idCreator: 4, assignmentState: 'Activo' }],
+  },
+  {
+    clientId: 17,
+    clientName: 'Carmen López',
+    locationName: 'Sede Sur',
+    programId: 4,
+    programName: 'Preparación deportiva',
+    enrollmentDate: '2026-10-04',
+    state: 'Activo',
+    routines: [{ id: 9, idCreator: 2, assignmentState: 'Activo' }],
+  },
+]
+
+const REPORT: ClientProgressReport = {
+  totalSessions: 1,
+  averageCompletionRate: 67,
+  totalMinutes: 45,
+  byIntensity: [
+    { intensity: 'Alto', totalExercises: 1, completedExercises: 1, completionRate: 100 },
+    { intensity: 'Medio', totalExercises: 1, completedExercises: 0, completionRate: 0 },
+    { intensity: 'Bajo', totalExercises: 1, completedExercises: 1, completionRate: 100 },
+  ],
+  history: [
+    {
+      sessionId: 4,
+      executedAt: '2026-12-05',
+      routineName: 'Empuje y tracción',
+      programName: 'Hipertrofia inicial',
+      durationMinutes: 45,
+      completedCount: 2,
+      totalCount: 3,
+      completionRate: 67,
+    },
+  ],
+}
+
+function renderSection() {
+  render(
+    <ReportsSection
+      enrollments={ENROLLMENTS}
+      programs={[PROGRAM, OTHER_PROGRAM, UNATTENDED_PROGRAM]}
+      routines={ROUTINES}
+    />,
+  )
+}
+
+afterEach(cleanup)
+
+beforeEach(() => {
+  getProgressReport.mockReset()
+  getProgressReport.mockResolvedValue(REPORT)
+})
+
+describe('ReportsSection', () => {
+  it('muestra Progreso de clientes por defecto y la pestaña Reportes como marcador', () => {
+    renderSection()
+
+    expect(
+      screen.getByRole('tab', { name: 'Progreso de clientes' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(
+      screen.getByRole('tabpanel', { name: 'Progreso de clientes' }),
+    ).toBeVisible()
+    expect(document.getElementById('reports-panel-reports')).not.toBeVisible()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reportes' }))
+
+    expect(
+      screen.getByRole('tabpanel', { name: 'Reportes' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Reportes generales' }),
+    ).toBeInTheDocument()
+  })
+
+  it('solo ofrece clientes inscritos en programas que atiende el entrenador', async () => {
+    renderSection()
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cliente del reporte de progreso' }),
+    )
+
+    expect(screen.getByRole('option', { name: 'Ana Pérez' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Luis Martín' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: 'Carmen López' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('limita los filtros a programas atendidos y rutinas asignadas en ellos', async () => {
+    renderSection()
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
+    )
+    expect(
+      screen.getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'Resistencia general' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
+    )
+    expect(
+      screen.getByRole('option', { name: 'Fuerza · Tren superior' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'Empuje y tracción' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'Circuito metabólico' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: 'Rutina no atendida' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('solicita el reporte con el cliente y los filtros elegidos', async () => {
+    renderSection()
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Resistencia general' }))
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por rutina' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Circuito metabólico' }))
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, 8),
+    )
+  })
+
+  it('reinicia los filtros al cambiar de cliente', async () => {
+    renderSection()
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, undefined, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Resistencia general' }))
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenCalledWith(15, 2, undefined),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cliente del reporte de progreso' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Luis Martín' }))
+
+    await waitFor(() =>
+      expect(getProgressReport).toHaveBeenLastCalledWith(
+        16,
+        undefined,
+        undefined,
+      ),
+    )
+  })
+
+  it('muestra un aviso si no se puede cargar el reporte', async () => {
+    getProgressReport.mockRejectedValueOnce(new Error('Sin conexión'))
+
+    renderSection()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo cargar el reporte de progreso.',
+    )
+  })
+})
