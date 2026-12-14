@@ -2,9 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
-  AvailableProgramRoutine,
   ClientRoutine,
-  ClientRoutineAssignmentRequest,
   RoutineAdjustmentRequest,
   TrainerOption,
 } from '../../../domain/entities/ClientTraining'
@@ -28,7 +26,6 @@ const ROUTINES: ClientRoutine[] = [
     hasStructure: true,
     assignmentState: 'Activo',
     isActive: true,
-    assignmentState: 'Activo',
     blocks: [
       {
         type: 'Circuito',
@@ -73,7 +70,6 @@ const ROUTINES: ClientRoutine[] = [
     hasStructure: true,
     assignmentState: 'Completado',
     isActive: false,
-    assignmentState: 'Completado',
     blocks: [],
   },
 ]
@@ -87,22 +83,20 @@ const TRAINERS: Record<number, TrainerOption[]> = {
       isHeadTrainer: false,
     },
   ],
-}
-
-const AVAILABLE_ROUTINES: Record<number, AvailableProgramRoutine[]> = {
-  1: [
+  2: [
     {
-      id: 4,
-      name: 'Fuerza tren inferior',
-      date: '2026-12-09',
-      creatorName: 'Satoru Gojo',
-      programNames: ['Hipertrofia inicial'],
+      trainerId: 8,
+      name: 'Escanor Lion',
+      specialty: 'Movilidad',
+      isHeadTrainer: false,
     },
   ],
 }
 
 describe('ClientRoutines', () => {
-  it('muestra estado de asignación, bloques anidados y permite enviar solicitud de ajuste', async () => {
+  it('renderiza bloques anidados, exporta la rutina a PDF y envía solicitud de ajuste', async () => {
+    const onLoadTrainersForRoutine = vi.fn().mockResolvedValue(TRAINERS[2])
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
     const onRequestAdjustment = vi.fn().mockResolvedValue({
       id: 10,
       clientId: 9,
@@ -124,7 +118,7 @@ describe('ClientRoutines', () => {
         trainersByRoutine={TRAINERS}
         adjustmentRequests={[]}
         isSubmittingAdjustment={false}
-        onLoadTrainersForRoutine={vi.fn()}
+        onLoadTrainersForRoutine={onLoadTrainersForRoutine}
         onRequestAdjustment={onRequestAdjustment}
         onCancelAdjustment={vi.fn()}
         onGoToSessions={vi.fn()}
@@ -132,15 +126,22 @@ describe('ClientRoutines', () => {
     )
 
     expect(screen.getByText('Circuito · Bloque 1')).toBeInTheDocument()
+    expect(screen.getByText('Serie · Bloque 1')).toBeInTheDocument()
     expect(screen.getByText('Press de banca')).toBeInTheDocument()
-    expect(screen.getByText('Activa')).toBeInTheDocument()
 
-    // Formulario de ajuste
+    // Exportar rutina a PDF.
+    fireEvent.click(
+      screen.getByRole('button', { name: /Exportar rutina a PDF/i }),
+    )
+    expect(printSpy).toHaveBeenCalledTimes(1)
+
+    // Solicitud de ajuste.
     fireEvent.click(screen.getByText('Selecciona un entrenador'))
     fireEvent.click(screen.getByRole('option', { name: /Anthony Stark/i }))
-    fireEvent.change(screen.getByPlaceholderText(/Siento demasiada carga/i), {
-      target: { value: 'Bajar carga' },
-    })
+    fireEvent.change(
+      screen.getByPlaceholderText(/Siento demasiada carga/i),
+      { target: { value: 'Bajar carga' } },
+    )
     fireEvent.click(screen.getByRole('button', { name: /Enviar solicitud/i }))
 
     await waitFor(() => {
@@ -150,55 +151,58 @@ describe('ClientRoutines', () => {
         reason: 'Bajar carga',
       })
     })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resistencia básica' }))
+    expect(onLoadTrainersForRoutine).toHaveBeenCalledWith(2)
   })
 
-  it('permite solicitar una nueva rutina aprobada de sus programas activos', async () => {
-    const onRequestRoutineAssignment = vi.fn().mockResolvedValue({
-      id: 201,
+  it('bloquea nueva solicitud si ya existe una abierta y permite cancelarla', async () => {
+    const openRequest: RoutineAdjustmentRequest = {
+      id: 5,
       clientId: 9,
       clientName: 'Light',
-      routineId: 4,
-      routineName: 'Fuerza tren inferior',
-      date: '2026-12-14',
-      type: 'ASIGNAR',
-    } satisfies ClientRoutineAssignmentRequest)
+      trainerId: 7,
+      trainerName: 'Anthony Stark',
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      reason: 'Molestia en hombro',
+      result: null,
+      state: 'Pendiente',
+      date: '2026-12-11',
+      resolvedAt: null,
+    }
+    const onCancelAdjustment = vi.fn().mockResolvedValue({
+      ...openRequest,
+      state: 'Cancelada',
+    })
 
     render(
       <ClientRoutines
         routines={ROUTINES}
-        enrolledPrograms={[
-          {
-            programId: 1,
-            programName: 'Hipertrofia inicial',
-            programObjective: 'Fuerza',
-            programActive: true,
-            state: 'Activo',
-            registrationDate: '2026-10-01',
-          },
-        ]}
-        availableRoutinesByProgram={AVAILABLE_ROUTINES}
-        routineAssignmentRequests={[]}
         trainersByRoutine={TRAINERS}
-        adjustmentRequests={[]}
+        adjustmentRequests={[openRequest]}
         isSubmittingAdjustment={false}
         onLoadTrainersForRoutine={vi.fn()}
-        onLoadAvailableRoutines={vi.fn().mockResolvedValue(AVAILABLE_ROUTINES[1])}
-        onRequestRoutineAssignment={onRequestRoutineAssignment}
-        onCancelRoutineAssignment={vi.fn()}
         onRequestAdjustment={vi.fn()}
-        onCancelAdjustment={vi.fn()}
+        onCancelAdjustment={onCancelAdjustment}
         onGoToSessions={vi.fn()}
       />,
     )
 
-    fireEvent.click(screen.getByText('Elige uno de tus programas'))
-    fireEvent.click(screen.getByRole('option', { name: 'Hipertrofia inicial' }))
+    expect(
+      screen.getByText(/Ya tienes una solicitud abierta para esta rutina/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Enviar solicitud/i }),
+    ).toBeDisabled()
 
-    expect(screen.getByText('Fuerza tren inferior')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Solicitar asignación/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar solicitud/i }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Sí, cancelar solicitud/i }),
+    )
 
     await waitFor(() => {
-      expect(onRequestRoutineAssignment).toHaveBeenCalledWith(4)
+      expect(onCancelAdjustment).toHaveBeenCalledWith(5)
     })
   })
 
