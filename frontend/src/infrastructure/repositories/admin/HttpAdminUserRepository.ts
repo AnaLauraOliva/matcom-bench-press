@@ -1,6 +1,10 @@
-import apiClient from '../../http/apiClient'
+import apiClient, { AUTH_OPT_IN_HEADER } from '../../http/apiClient'
 import type { AdminUserRepository } from '../../../application/ports/AdminUserRepository'
-import type { AdminUser, ManagedUserRole } from '../../../domain/entities/AdminUser'
+import type {
+  AdminUser,
+  CreateAdminUserInput,
+  ManagedUserRole,
+} from '../../../domain/entities/AdminUser'
 import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 
 const PAGE_LIMIT = 100
@@ -64,8 +68,8 @@ function mapUser(item: ApiUserItem): AdminUser {
 /**
  * Adaptador HTTP del panel de administración.
  *
- * Consume el listado unificado `GET /api/users` junto con `DELETE /api/users/:id`
- * y `PATCH /api/users/:id/deactivate`.
+ * Consume `GET /api/users`, `POST /api/auth/register` (con sesión de admin),
+ * `DELETE /api/users/:id` y `PATCH /api/users/:id/deactivate`.
  */
 export class HttpAdminUserRepository implements AdminUserRepository {
   async getAll(): Promise<AdminUser[]> {
@@ -77,6 +81,20 @@ export class HttpAdminUserRepository implements AdminUserRepository {
         .sort((left, right) => left.name.localeCompare(right.name, 'es'))
     } catch (error) {
       throw extractApiError(error, 'No se pudo cargar la lista de usuarios.')
+    }
+  }
+
+  async createUser(input: CreateAdminUserInput): Promise<AdminUser> {
+    try {
+      const response = await apiClient.post<{ user: ApiUserItem }>(
+        '/auth/register',
+        input,
+        { headers: { [AUTH_OPT_IN_HEADER]: 'true' } },
+      )
+
+      return mapUser(response.data.user)
+    } catch (error) {
+      throw extractApiError(error, 'No se pudo crear el usuario.')
     }
   }
 

@@ -10,14 +10,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AdminUser } from '../../../domain/entities/AdminUser'
 
-const { getAll, deleteUser, deactivateUser } = vi.hoisted(() => ({
-  getAll: vi.fn(),
-  deleteUser: vi.fn(),
-  deactivateUser: vi.fn(),
-}))
+const { getAll, createUser, deleteUser, deactivateUser, getLocations } =
+  vi.hoisted(() => ({
+    getAll: vi.fn(),
+    createUser: vi.fn(),
+    deleteUser: vi.fn(),
+    deactivateUser: vi.fn(),
+    getLocations: vi.fn(),
+  }))
 
 vi.mock('../../../infrastructure/repositories/admin/adminUserRepositoryFactory', () => ({
-  createAdminUserRepository: () => ({ getAll, deleteUser, deactivateUser }),
+  createAdminUserRepository: () => ({
+    getAll,
+    createUser,
+    deleteUser,
+    deactivateUser,
+  }),
+}))
+
+vi.mock('../../../infrastructure/repositories/locations/locationRepositoryFactory', () => ({
+  createLocationRepository: () => ({
+    getAll: getLocations,
+  }),
 }))
 
 import UsersSection from './UsersSection'
@@ -72,8 +86,13 @@ function rowFor(name: string): HTMLElement {
 describe('UsersSection', () => {
   beforeEach(() => {
     getAll.mockReset().mockResolvedValue(USERS.map((user) => ({ ...user })))
+    createUser.mockReset()
     deleteUser.mockReset().mockResolvedValue(undefined)
     deactivateUser.mockReset().mockResolvedValue(undefined)
+    getLocations.mockReset().mockResolvedValue([
+      { idLocation: 1, name: 'Sede Centro' },
+      { idLocation: 2, name: 'Sede Norte' },
+    ])
   })
 
   afterEach(cleanup)
@@ -117,6 +136,116 @@ describe('UsersSection', () => {
     expect(screen.getByText('Diana Martínez')).toBeInTheDocument()
     expect(screen.queryByText('Ana Pérez')).not.toBeInTheDocument()
     expect(screen.queryByText('Carlos Pérez')).not.toBeInTheDocument()
+  })
+
+  it('crea un entrenador nuevo desde el modal y lo añade a la tabla', async () => {
+    createUser.mockResolvedValue({
+      idUser: 20,
+      name: 'Baki Hanma',
+      email: 'baki@gym.test',
+      phone: '55509988',
+      role: 'TRAINER',
+      active: true,
+      registerDate: '2026-12-15',
+    })
+
+    render(<UsersSection currentUserId={1} />)
+    await screen.findByText('Carlos Pérez')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo usuario' }))
+    const dialog = screen.getByRole('dialog')
+
+    fireEvent.change(within(dialog).getByLabelText(/Nombre completo/i), {
+      target: { value: 'Baki Hanma' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Correo electrónico/i), {
+      target: { value: 'baki@gym.test' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Teléfono/i), {
+      target: { value: '55509988' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/^Contraseña$/i), {
+      target: { value: 'Password123!' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Especialidad/i), {
+      target: { value: 'Fuerza funcional' },
+    })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear usuario' }))
+
+    await waitFor(() =>
+      expect(createUser).toHaveBeenCalledWith({
+        name: 'Baki Hanma',
+        email: 'baki@gym.test',
+        phone: '55509988',
+        password: 'Password123!',
+        role: 'TRAINER',
+        specialty: 'Fuerza funcional',
+      }),
+    )
+
+    expect(await screen.findByText('Baki Hanma')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Usuario «Baki Hanma» creado correctamente.',
+    )
+  })
+
+  it('permite crear un cliente cargando las sedes y muestra errores del backend', async () => {
+    createUser.mockRejectedValueOnce(
+      new Error('Ya existe un usuario registrado con ese email.'),
+    )
+
+    render(<UsersSection currentUserId={1} />)
+    await screen.findByText('Carlos Pérez')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo usuario' }))
+    const dialog = screen.getByRole('dialog')
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Rol del nuevo usuario' }),
+    )
+    fireEvent.click(within(dialog).getByRole('option', { name: 'Cliente' }))
+
+    expect(await within(dialog).findByRole('button', { name: 'Sede del nuevo usuario' })).toBeEnabled()
+
+    fireEvent.change(within(dialog).getByLabelText(/Nombre completo/i), {
+      target: { value: 'Elena Castro' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Correo electrónico/i), {
+      target: { value: 'elena@gym.test' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Teléfono/i), {
+      target: { value: '55507766' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/^Contraseña$/i), {
+      target: { value: 'Password123!' },
+    })
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Género del nuevo usuario' }),
+    )
+    fireEvent.click(within(dialog).getByRole('option', { name: 'Femenino' }))
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Sede del nuevo usuario' }),
+    )
+    fireEvent.click(within(dialog).getByRole('option', { name: 'Sede Norte' }))
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear usuario' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Ya existe un usuario registrado con ese email.',
+    )
+    expect(createUser).toHaveBeenCalledWith({
+      name: 'Elena Castro',
+      email: 'elena@gym.test',
+      phone: '55507766',
+      password: 'Password123!',
+      role: 'CLIENT',
+      age: 25,
+      gender: 'FEMENINO',
+      idLocation: 2,
+    })
   })
 
   it('elimina una cuenta tras confirmarlo y la quita de la lista', async () => {

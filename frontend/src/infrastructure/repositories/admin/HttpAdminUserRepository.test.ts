@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
+  post: vi.fn(),
   delete: vi.fn(),
   patch: vi.fn(),
 }))
 
-vi.mock('../../http/apiClient', () => ({ default: api }))
+vi.mock('../../http/apiClient', () => ({
+  default: api,
+  AUTH_OPT_IN_HEADER: 'X-Use-Auth',
+}))
 
 import { HttpAdminUserRepository } from './HttpAdminUserRepository'
 
@@ -58,6 +62,7 @@ const USERS_PAGE = {
 describe('HttpAdminUserRepository', () => {
   beforeEach(() => {
     api.get.mockReset()
+    api.post.mockReset()
     api.delete.mockReset()
     api.patch.mockReset()
   })
@@ -127,6 +132,53 @@ describe('HttpAdminUserRepository', () => {
     expect(users).toHaveLength(4)
   })
 
+  it('crea un usuario enviando el opt-in de autenticación en /auth/register', async () => {
+    api.post.mockResolvedValue({
+      data: {
+        user: {
+          idUser: 21,
+          name: 'Nuevo Entrenador',
+          email: 'nuevo@gym.test',
+          phone: '55501234',
+          role: 'TRAINER',
+          active: true,
+          registerDate: '2026-12-15T00:00:00.000Z',
+        },
+      },
+    })
+
+    const created = await new HttpAdminUserRepository().createUser({
+      name: 'Nuevo Entrenador',
+      email: 'nuevo@gym.test',
+      phone: '55501234',
+      password: 'Password123!',
+      role: 'TRAINER',
+      specialty: 'Fuerza',
+    })
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/auth/register',
+      {
+        name: 'Nuevo Entrenador',
+        email: 'nuevo@gym.test',
+        phone: '55501234',
+        password: 'Password123!',
+        role: 'TRAINER',
+        specialty: 'Fuerza',
+      },
+      { headers: { 'X-Use-Auth': 'true' } },
+    )
+    expect(created).toEqual({
+      idUser: 21,
+      name: 'Nuevo Entrenador',
+      email: 'nuevo@gym.test',
+      phone: '55501234',
+      role: 'TRAINER',
+      active: true,
+      registerDate: '2026-12-15',
+    })
+  })
+
   it('elimina y desactiva usando los endpoints del backend', async () => {
     const repository = new HttpAdminUserRepository()
 
@@ -137,10 +189,23 @@ describe('HttpAdminUserRepository', () => {
     expect(api.patch).toHaveBeenCalledWith('/users/6/deactivate')
   })
 
-  it('propaga el mensaje del backend cuando falla una acción', async () => {
+  it('propaga el mensaje del backend cuando falla crear o desactivar', async () => {
+    api.post.mockRejectedValue(
+      apiError('Ya existe un usuario registrado con ese email.'),
+    )
     api.patch.mockRejectedValue(
       apiError('Debe existir al menos un administrador activo.'),
     )
+
+    await expect(
+      new HttpAdminUserRepository().createUser({
+        name: 'Admin',
+        email: 'repetido@gym.test',
+        phone: '55501111',
+        password: 'Password123!',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow('Ya existe un usuario registrado con ese email.')
 
     await expect(
       new HttpAdminUserRepository().deactivateUser(4),

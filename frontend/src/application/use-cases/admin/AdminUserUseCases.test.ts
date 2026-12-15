@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AdminUserRepository } from '../../ports/AdminUserRepository'
-import type { AdminUser } from '../../../domain/entities/AdminUser'
+import type {
+  AdminUser,
+  CreateAdminUserInput,
+} from '../../../domain/entities/AdminUser'
+import { CreateAdminUser } from './CreateAdminUser'
 import { DeleteAdminUser } from './DeleteAdminUser'
 import { DeactivateAdminUser } from './DeactivateAdminUser'
 import { GetAdminUsers } from './GetAdminUsers'
@@ -20,6 +24,9 @@ const CLIENT: AdminUser = {
 function createRepository() {
   return {
     getAll: vi.fn<() => Promise<AdminUser[]>>().mockResolvedValue([CLIENT]),
+    createUser: vi
+      .fn<(input: CreateAdminUserInput) => Promise<AdminUser>>()
+      .mockResolvedValue(CLIENT),
     deleteUser: vi.fn<(id: number) => Promise<void>>().mockResolvedValue(undefined),
     deactivateUser: vi
       .fn<(id: number) => Promise<void>>()
@@ -35,6 +42,98 @@ describe('Casos de uso de administración de usuarios', () => {
 
     expect(users).toEqual([CLIENT])
     expect(repository.getAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('valida y normaliza los campos al crear usuarios según el rol', async () => {
+    const repository = createRepository()
+    const createUseCase = new CreateAdminUser(repository)
+
+    await expect(
+      createUseCase.execute({
+        name: '  ',
+        email: 'admin@gym.test',
+        phone: '55501010',
+        password: 'Password123!',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow('El nombre es obligatorio')
+
+    await expect(
+      createUseCase.execute({
+        name: 'Satoru',
+        email: 'sin-arroba',
+        phone: '55501010',
+        password: 'Password123!',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow('correo electrónico no es válido')
+
+    await expect(
+      createUseCase.execute({
+        name: 'Satoru',
+        email: 'satoru@gym.test',
+        phone: '55501010',
+        password: 'corta',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow('entre 8 y 72 caracteres')
+
+    await expect(
+      createUseCase.execute({
+        name: 'Carlos',
+        email: 'carlos@gym.test',
+        phone: '55501011',
+        password: 'Password123!',
+        role: 'TRAINER',
+        specialty: '   ',
+      }),
+    ).rejects.toThrow('La especialidad es obligatoria')
+
+    await expect(
+      createUseCase.execute({
+        name: 'Ana',
+        email: 'ana@gym.test',
+        phone: '55501012',
+        password: 'Password123!',
+        role: 'CLIENT',
+        age: 0,
+        gender: 'FEMENINO',
+        idLocation: 1,
+      }),
+    ).rejects.toThrow('entre 1 y 120 años')
+
+    await expect(
+      createUseCase.execute({
+        name: 'Ana',
+        email: 'ana@gym.test',
+        phone: '55501012',
+        password: 'Password123!',
+        role: 'CLIENT',
+        age: 24,
+        gender: 'FEMENINO',
+        idLocation: 0,
+      }),
+    ).rejects.toThrow('sede válida')
+
+    expect(repository.createUser).not.toHaveBeenCalled()
+
+    await createUseCase.execute({
+      name: '  Carlos Pérez  ',
+      email: '  CARLOS@GYM.TEST ',
+      phone: ' 55501011 ',
+      password: 'Password123!',
+      role: 'HEAD_TRAINER',
+      specialty: '  Fuerza e hipertrofia  ',
+    })
+
+    expect(repository.createUser).toHaveBeenCalledWith({
+      name: 'Carlos Pérez',
+      email: 'carlos@gym.test',
+      phone: '55501011',
+      password: 'Password123!',
+      role: 'HEAD_TRAINER',
+      specialty: 'Fuerza e hipertrofia',
+    })
   })
 
   it('elimina la cuenta indicada', async () => {

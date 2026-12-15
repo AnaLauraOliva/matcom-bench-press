@@ -1,13 +1,16 @@
-import type { AdminUser } from '../../domain/entities/AdminUser'
+import type { AdminUser, CreateAdminUserInput } from '../../domain/entities/AdminUser'
 
 /** Consultas del módulo de administración sobre los usuarios gestionables. */
 export interface AdminUserQueryRepository {
-  /** Lista clientes, entrenadores y jefes de sala del gimnasio. */
+  /** Lista administradores, clientes, entrenadores y jefes de sala del gimnasio. */
   getAll(): Promise<AdminUser[]>
 }
 
 /** Comandos del módulo de administración sobre los usuarios gestionables. */
 export interface AdminUserCommandRepository {
+  /** Registra una cuenta nueva del rol indicado desde el panel de administración. */
+  createUser(input: CreateAdminUserInput): Promise<AdminUser>
+
   /** Elimina la cuenta (borrado lógico y anonimización en el backend). */
   deleteUser(idUser: number): Promise<void>
 

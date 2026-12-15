@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
+import { UserPlus } from 'lucide-react'
 
+import { CreateAdminUser } from '../../../application/use-cases/admin/CreateAdminUser'
 import { DeleteAdminUser } from '../../../application/use-cases/admin/DeleteAdminUser'
 import { DeactivateAdminUser } from '../../../application/use-cases/admin/DeactivateAdminUser'
 import { GetAdminUsers } from '../../../application/use-cases/admin/GetAdminUsers'
+import { GetLocations } from '../../../application/use-cases/location/GetLocations'
 import type {
   AdminUser,
+  CreateAdminUserInput,
   ManagedUserRole,
 } from '../../../domain/entities/AdminUser'
+import type { Location } from '../../../domain/entities/Location'
 import { createAdminUserRepository } from '../../../infrastructure/repositories/admin/adminUserRepositoryFactory'
+import { createLocationRepository } from '../../../infrastructure/repositories/locations/locationRepositoryFactory'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
 import SectionCard from '../common/SectionCard'
+import CreateUserDialog from './CreateUserDialog'
 
 const repository = createAdminUserRepository()
+const locationRepository = createLocationRepository()
 const getAdminUsers = new GetAdminUsers(repository)
+const createAdminUser = new CreateAdminUser(repository)
 const deleteAdminUser = new DeleteAdminUser(repository)
 const deactivateAdminUser = new DeactivateAdminUser(repository)
+const getLocations = new GetLocations(locationRepository)
 
 const ROLE_LABELS: Record<ManagedUserRole, string> = {
   ADMIN: 'Administrador',
@@ -52,8 +62,9 @@ function describeError(error: unknown, fallback: string): string {
 /**
  * Lista de usuarios gestionables del panel de administración.
  *
- * Permite buscar y filtrar, desactivar cuentas y eliminarlas. La propia cuenta
- * se muestra bloqueada para que el administrador no se deje sin acceso.
+ * Permite buscar y filtrar, crear nuevas cuentas de cualquier rol, desactivar
+ * cuentas y eliminarlas. La propia cuenta se muestra bloqueada para que el
+ * administrador no se deje sin acceso.
  */
 function UsersSection({ currentUserId }: { currentUserId: number }) {
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -64,7 +75,15 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
+  const [locations, setLocations] = useState<Location[]>([])
+  const [isLoadingLocations, setIsLoadingLocations] = useState(false)
+  const [locationsError, setLocationsError] = useState<string | null>(null)
 
   useEffect(() => {
     let isActive = true
@@ -105,11 +124,57 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
     })
   }, [users, search, roleFilter, statusFilter])
 
+  function openCreateDialog() {
+    setCreateError(null)
+    setActionSuccess(null)
+    setCreateOpen(true)
+
+    if (locations.length === 0 && !isLoadingLocations) {
+      setIsLoadingLocations(true)
+      setLocationsError(null)
+      getLocations
+        .execute()
+        .then((loaded) => {
+          setLocations(loaded)
+        })
+        .catch((error) => {
+          setLocationsError(
+            describeError(error, 'No se pudieron cargar las sedes.'),
+          )
+        })
+        .finally(() => {
+          setIsLoadingLocations(false)
+        })
+    }
+  }
+
+  async function handleCreateUser(input: CreateAdminUserInput) {
+    if (isCreating) return
+    setIsCreating(true)
+    setCreateError(null)
+
+    try {
+      const created = await createAdminUser.execute(input)
+      setUsers((current) =>
+        [...current, created].sort((left, right) =>
+          left.name.localeCompare(right.name, 'es'),
+        ),
+      )
+      setCreateOpen(false)
+      setActionSuccess(`Usuario «${created.name}» creado correctamente.`)
+    } catch (error) {
+      setCreateError(describeError(error, 'No se pudo crear el usuario.'))
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
   async function confirmAction() {
     if (!pending || isBusy) return
 
     setIsBusy(true)
     setActionError(null)
+    setActionSuccess(null)
 
     const { user, type } = pending
 
@@ -157,7 +222,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
   return (
     <div className="space-y-5">
       <SectionCard>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:items-end">
           <div>
             <label
               htmlFor="admin-user-search"
@@ -202,6 +267,15 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
               />
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={openCreateDialog}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00645d]"
+          >
+            <UserPlus size={16} />
+            Nuevo usuario
+          </button>
         </div>
       </SectionCard>
 
@@ -220,6 +294,15 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
           className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {actionError}
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+        >
+          {actionSuccess}
         </div>
       )}
 
@@ -334,6 +417,21 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
           </div>
         )}
       </SectionCard>
+
+      {createOpen && (
+        <CreateUserDialog
+          locations={locations}
+          isLoadingLocations={isLoadingLocations}
+          locationsError={locationsError}
+          isSubmitting={isCreating}
+          errorMessage={createError}
+          onCreate={handleCreateUser}
+          onClose={() => {
+            setCreateOpen(false)
+            setCreateError(null)
+          }}
+        />
+      )}
 
       {pending && (
         <ConfirmDialog

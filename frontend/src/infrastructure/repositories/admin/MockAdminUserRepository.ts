@@ -1,5 +1,8 @@
 import type { AdminUserRepository } from '../../../application/ports/AdminUserRepository'
-import type { AdminUser } from '../../../domain/entities/AdminUser'
+import type {
+  AdminUser,
+  CreateAdminUserInput,
+} from '../../../domain/entities/AdminUser'
 
 /** Repositorio en memoria usado por pruebas y por `VITE_USE_MOCK=true`. */
 export class MockAdminUserRepository implements AdminUserRepository {
@@ -53,6 +56,35 @@ export class MockAdminUserRepository implements AdminUserRepository {
 
   async getAll(): Promise<AdminUser[]> {
     return [...this.users]
+  }
+
+  async createUser(input: CreateAdminUserInput): Promise<AdminUser> {
+    if (
+      this.users.some(
+        (user) => user.email.toLowerCase() === input.email.toLowerCase(),
+      )
+    ) {
+      throw new Error('Ya existe un usuario registrado con ese email.')
+    }
+
+    if (this.users.some((user) => user.phone === input.phone)) {
+      throw new Error(
+        'Ya existe un usuario registrado con ese número telefónico.',
+      )
+    }
+
+    const created: AdminUser = {
+      idUser: Math.max(0, ...this.users.map((user) => user.idUser)) + 1,
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      role: input.role,
+      active: true,
+      registerDate: new Date().toISOString().slice(0, 10),
+    }
+
+    this.users = [...this.users, created]
+    return created
   }
 
   async deleteUser(idUser: number): Promise<void> {
