@@ -5,12 +5,13 @@ import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
 import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
-import ClientProgressReportView from '../common/ClientProgressReportView'
+import { ClientProgressReportView } from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
 import { extractRoutineExercises } from './routineBlockStrategies'
@@ -21,8 +22,11 @@ type ClientSessionsProps = {
   sessions: WorkoutSession[]
   enrolledPrograms: ClientProgram[]
   progressReport: ClientProgressReport | null
+  abandonmentReport?: ExerciseAbandonmentReport | null
   selectedProgramId?: number
   selectedRoutineId?: number
+  selectedDateFrom?: string
+  selectedDateTo?: string
   isLoggingSession: boolean
   onLogSession: (input: LogWorkoutSessionInput) => Promise<WorkoutSession>
   onFilterProgress: (filters: ProgressFilters) => Promise<void>
@@ -31,7 +35,7 @@ type ClientSessionsProps = {
 type SessionsTab = 'log' | 'reports'
 
 /**
- * Gestiona el registro de sesiones ejecutadas ante una rutina asignada
+ * Gestiona el registro de sesiones ejecutadas ante una rutina asignada activa
  * y delega la pestaña de reportes al componente compartido `ClientProgressReportView`.
  */
 function ClientSessions({
@@ -48,8 +52,12 @@ function ClientSessions({
 }: ClientSessionsProps) {
   const [activeTab, setActiveTab] = useState<SessionsTab>('log')
 
-  const defaultRoutineId =
-    routines.find((routine) => routine.isActive)?.id ?? routines[0]?.id ?? 0
+  const activeRoutines = useMemo(
+    () => routines.filter((routine) => routine.isActive),
+    [routines],
+  )
+
+  const defaultRoutineId = activeRoutines[0]?.id ?? 0
   const [routineId, setRoutineId] = useState<string>(
     defaultRoutineId ? String(defaultRoutineId) : '',
   )
@@ -61,11 +69,10 @@ function ClientSessions({
 
   const selectedRoutine = useMemo(
     () =>
-      routines.find((item) => String(item.id) === routineId) ??
-      routines.find((item) => item.isActive) ??
-      routines[0] ??
+      activeRoutines.find((item) => String(item.id) === routineId) ??
+      activeRoutines[0] ??
       null,
-    [routineId, routines],
+    [activeRoutines, routineId],
   )
 
   const routineExercises = useMemo(
@@ -172,14 +179,14 @@ function ClientSessions({
                   Registrar sesión ejecutada
                 </h2>
                 <p className="mt-0.5 text-xs text-[#91a29f]">
-                  Marca los ejercicios completados de tu rutina
+                  Marca los ejercicios completados de tu rutina activa
                 </p>
               </div>
             </div>
 
             {!selectedRoutine ? (
               <p className="py-8 text-center text-sm text-[#91a29f]">
-                No tienes rutinas asignadas para registrar sesiones.
+                No tienes rutinas en estado Activo para registrar sesiones.
               </p>
             ) : (
               <form onSubmit={handleLogSubmit} className="space-y-5">
@@ -189,11 +196,9 @@ function ClientSessions({
                     <CustomSelect
                       value={String(selectedRoutine.id)}
                       placeholder="Selecciona una rutina"
-                      options={routines.map((item) => ({
+                      options={activeRoutines.map((item) => ({
                         value: String(item.id),
-                        label: item.isActive
-                          ? `${item.name} (Activa)`
-                          : item.name,
+                        label: `${item.name} (Activa)`,
                       }))}
                       onChange={(value) => {
                         setRoutineId(value)
@@ -207,6 +212,8 @@ function ClientSessions({
                     <NumberField
                       name="durationMinutes"
                       value={durationMinutes}
+                      min={1}
+                      max={1439}
                       onChange={setDurationMinutes}
                     />
                   </label>
@@ -267,7 +274,7 @@ function ClientSessions({
                   Notas de la sesión (opcional)
                   <textarea
                     rows={3}
-                    maxLength={250}
+                    maxLength={1000}
                     value={overallNotes}
                     onChange={(event) => setOverallNotes(event.target.value)}
                     placeholder="Sensaciones, fatiga, pesos utilizados o comentarios..."

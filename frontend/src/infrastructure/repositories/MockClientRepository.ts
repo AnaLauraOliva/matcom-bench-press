@@ -1,57 +1,28 @@
 import type { ClientRepository } from '../../application/ports/ClientRepository'
 import type {
   ClientProfile,
-  GymProgram,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type { GymProgram } from '../../domain/entities/ClientProfile'
 import type { Location } from '../../domain/entities/Location'
+import type { ProgramEnrollmentRequest } from '../../domain/entities/ClientProfile'
 import { buildProgressReportFromSessions } from './clientMappers'
 
 const MOCK_LOCATIONS: Location[] = [
   { idLocation: 1, name: 'Sede Centro' },
   { idLocation: 2, name: 'Sede Este' },
-]
-
-const MOCK_GYM_PROGRAMS: GymProgram[] = [
-  {
-    programId: 1,
-    name: 'Hipertrofia inicial',
-    objective: 'Aumentar fuerza y masa muscular con progresión gradual',
-    description:
-      'Programa orientado a principiantes que desean desarrollar su musculatura mediante ejercicios de fuerza básicos y progresión controlada.',
-    active: true,
-    routineCount: 1,
-    enrolledClientsCount: 1,
-  },
-  {
-    programId: 2,
-    name: 'Resistencia general',
-    objective: 'Mejorar capacidad cardiovascular y resistencia muscular',
-    description:
-      'Programa centrado en actividades aeróbicas continuas y ejercicios de tonificación para elevar la resistencia física general.',
-    active: true,
-    routineCount: 2,
-    enrolledClientsCount: 2,
-  },
-  {
-    programId: 3,
-    name: 'Movilidad y Bienestar',
-    objective: 'Mejorar movilidad articular y flexibilidad',
-    description:
-      'Programa basado en estiramientos y movilidad articular para prevenir lesiones y mejorar la postura.',
-    active: true,
-    routineCount: 1,
-    enrolledClientsCount: 1,
-  },
 ]
 
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
@@ -127,6 +98,7 @@ export class MockClientRepository implements ClientRepository {
       programNames: ['Hipertrofia inicial', 'Resistencia general'],
       validationStatus: 'Aprobada',
       hasStructure: true,
+      assignmentState: 'Activo',
       isActive: true,
       blocks: [
         {
@@ -235,6 +207,7 @@ export class MockClientRepository implements ClientRepository {
       programNames: ['Resistencia general'],
       validationStatus: 'Aprobada',
       hasStructure: true,
+      assignmentState: 'Inactivo',
       isActive: false,
       blocks: [
         {
@@ -366,10 +339,6 @@ export class MockClientRepository implements ClientRepository {
     }
   }
 
-  async getGymPrograms(): Promise<GymProgram[]> {
-    return MOCK_GYM_PROGRAMS.map((program) => ({ ...program }))
-  }
-
   async updateProfile(
     _idUser: number,
     input: UpdateClientProfileInput,
@@ -381,10 +350,8 @@ export class MockClientRepository implements ClientRepository {
     this.profile = {
       ...this.profile,
       name: input.name,
-      email: input.email,
       phone: input.phone,
       age: input.age,
-      gender: input.gender,
       location,
     }
 
@@ -426,6 +393,12 @@ export class MockClientRepository implements ClientRepository {
     }
 
     const routine = this.routines.find((item) => item.id === input.routineId)
+    if (routine && !routine.isActive) {
+      throw new Error(
+        `La rutina ${routine.id} no está asignada en estado Activo para solicitar un ajuste.`,
+      )
+    }
+
     const eligible = await this.getEligibleTrainersForRoutine(input.routineId)
     const trainer = eligible.find((item) => item.trainerId === input.trainerId)
 
@@ -491,6 +464,11 @@ export class MockClientRepository implements ClientRepository {
     if (!routine) {
       throw new Error('La rutina seleccionada no existe.')
     }
+    if (!routine.isActive) {
+      throw new Error(
+        `La rutina ${routine.id} no está asignada en estado Activo para registrar una sesión.`,
+      )
+    }
 
     const completedCount = input.exerciseResults.filter(
       (item) => item.completed,
@@ -531,5 +509,63 @@ export class MockClientRepository implements ClientRepository {
       programName,
       routineId,
     )
+  }
+
+  async getGymPrograms(): Promise<GymProgram[]> {
+    return []
+  }
+
+  async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
+    return []
+  }
+
+  async getAvailableRoutinesForProgram(
+    _programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    return []
+  }
+
+  async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
+    return []
+  }
+
+  async requestProgramEnrollment(
+    _clientId: number,
+    _programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async requestProgramStateChange(
+    _clientId: number,
+    _programId: number,
+    _state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async cancelEnrollmentRequest(_requestId: number): Promise<void> {
+    // No-op en mock.
+  }
+
+  async requestRoutineAssignment(
+    _clientId: number,
+    _routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async cancelRoutineAssignmentRequest(_requestId: number): Promise<void> {
+    // No-op en mock.
+  }
+
+  async getExerciseAbandonmentReport(
+    _programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    return {
+      period: { cutoffDate: new Date().toISOString().slice(0, 10) },
+      summary: { abandonmentRate: 0 },
+      exercises: [],
+    }
   }
 }

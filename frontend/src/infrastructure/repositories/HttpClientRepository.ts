@@ -1,76 +1,79 @@
-import axios from 'axios'
-
 import apiClient from '../http/apiClient'
 import type { ClientRepository } from '../../application/ports/ClientRepository'
 import type {
   ClientProfile,
-  GymProgram,
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
-import type {
-  ApiRoutineDetail,
-  ApiRoutinePage,
-  ApiRoutineSummary,
-} from './httpMappers'
+import type { GymProgram } from '../../domain/entities/ClientProfile'
+import type { IntensityLevel } from '../../domain/entities/Exercise'
+import type { ProgramEnrollmentRequest } from '../../domain/entities/ClientProfile'
+import type { RoutineStructureBlock } from '../../domain/entities/Routine'
+import { getApiErrorMessage } from '../../presentation/utils/apiErrorMessage'
+import type { ApiRoutineDetail, ApiRoutinePage } from './httpMappers'
 import {
   mapAdjustmentRequest,
-  mapBackendProgressReport,
   mapClientProfile,
+  mapClientProgressReport,
   mapClientRoutine,
-  mapGymProgram,
   mapTrainerOption,
   mapTrainingSession,
   type ApiAdjustmentRequest,
   type ApiAdjustmentTrainerOption,
   type ApiClientProgramEnrollment,
   type ApiClientUserDetails,
-  type ApiGymProgram,
-  type ApiProgressReportResponse,
-  type ApiRoutinePerformanceResponse,
+  type ApiProgressReport,
+  type ApiRoutinePerformanceReport,
   type ApiTrainingSession,
+  type ApiTrainingSessionPage,
 } from './clientMappers'
 
-type ApiClientRoutineSummary = ApiRoutineSummary & {
-  creatorSpecialty?: string
-  assignmentState?: 'Activo' | 'Inactivo' | 'Completado'
-  active?: boolean
-}
-
-type ApiClientRoutinePage = Omit<ApiRoutinePage, 'routines'> & {
-  routines: ApiClientRoutineSummary[]
-}
+const PAGE_SIZE = 100
+const PROGRESS_RECENT_LIMIT = 50
 
 function extractApiError(error: unknown, fallback: string): Error {
-  if (axios.isAxiosError(error)) {
-    const apiMessage = (
-      error.response?.data as { error?: { message?: string } } | undefined
-    )?.error?.message
-    if (apiMessage) return new Error(apiMessage)
+  return new Error(getApiErrorMessage(error, fallback))
+}
+
+function collectIntensitiesFromBlocks(
+  blocks: readonly RoutineStructureBlock[],
+  target: Map<number, IntensityLevel>,
+): void {
+  for (const block of blocks) {
+    for (const exercise of block.exercises) {
+      if (!target.has(exercise.exerciseId)) {
+        target.set(exercise.exerciseId, exercise.intensity)
+      }
+    }
+    if (block.blocks.length > 0) {
+      collectIntensitiesFromBlocks(block.blocks, target)
+    }
   }
-  return error instanceof Error ? error : new Error(fallback)
 }
 
 /**
- * Adaptador HTTP conectado 100% a los endpoints reales del backend:
+ * Adaptador HTTP conectado a los endpoints reales del backend:
  * - GET/PATCH /api/users/:id y PATCH /api/users/:id/deactivate
- * - GET /api/clients/:id/programs y GET /api/programs
- * - GET /api/routines (con `active` / `assignmentState`) y GET /api/routines/:id?blocks=true
+ * - GET /api/clients/:id/programs
+ * - GET /api/routines y GET /api/routines/:id?blocks=true
  * - GET /api/routines/:id/adjustment-trainers
  * - GET/POST /api/adjustment-requests y PATCH /api/adjustment-requests/:id
- * - POST /api/sessions y GET /api/sessions
+ * - GET/POST /api/sessions
  * - GET /api/report/progress y GET /api/report/routine-performance
  */
 export class HttpClientRepository implements ClientRepository {
-  private routineProgramsById = new Map<number, string>()
+  private cachedRoutines: ClientRoutine[] = []
 
   async getProfileById(idUser: number): Promise<ClientProfile> {
     try {
@@ -90,41 +93,13 @@ export class HttpClientRepository implements ClientRepository {
     }
   }
 
-  async getGymPrograms(): Promise<GymProgram[]> {
-    try {
-      const response = await apiClient.get<{ programs: ApiGymProgram[] }>(
-        '/programs',
-        { params: { page: 1, limit: 100 } },
-      )
-      return response.data.programs.map(mapGymProgram)
-    } catch (error) {
-      throw extractApiError(
-        error,
-        'No se pudieron cargar los programas del gimnasio.',
-      )
-    }
-  }
-
   async updateProfile(
     idUser: number,
     input: UpdateClientProfileInput,
   ): Promise<ClientProfile> {
     try {
-      const payload = {
-        name: input.name,
-        email: input.email,
-        phone: input.phone,
-        age: input.age,
-        gender: input.gender,
-        idLocation: input.idLocation,
-        ...(input.password ? { password: input.password } : {}),
-      }
-
       const [userResponse, programsResponse] = await Promise.all([
-        apiClient.patch<{ user: ApiClientUserDetails }>(
-          `/users/${idUser}`,
-          payload,
-        ),
+        apiClient.patch<{ user: ApiClientUserDetails }>(`/users/${idUser}`, input),
         apiClient.get<{ enrollments: ApiClientProgramEnrollment[] }>(
           `/clients/${idUser}/programs`,
         ),
@@ -149,12 +124,27 @@ export class HttpClientRepository implements ClientRepository {
 
   async getRoutines(): Promise<ClientRoutine[]> {
     try {
-      const pageResponse = await apiClient.get<ApiClientRoutinePage>(
-        '/routines',
-        { params: { page: 1, limit: 100 } },
+      const firstPage = await apiClient
+        .get<ApiRoutinePage>('/routines', {
+          params: { page: 1, limit: PAGE_SIZE },
+        })
+        .then((response) => response.data)
+
+      const remainingPages = await Promise.all(
+        Array.from(
+          { length: Math.max(0, firstPage.totalPages - 1) },
+          (_, index) =>
+            apiClient
+              .get<ApiRoutinePage>('/routines', {
+                params: { page: index + 2, limit: PAGE_SIZE },
+              })
+              .then((response) => response.data),
+        ),
       )
 
-      const summaries = pageResponse.data.routines
+      const summaries = [firstPage, ...remainingPages].flatMap(
+        (page) => page.routines,
+      )
       const details = await Promise.all(
         summaries.map((routine) =>
           apiClient
@@ -166,27 +156,11 @@ export class HttpClientRepository implements ClientRepository {
         ),
       )
 
-      const mapped = summaries.map((summary, index) => {
-        const isActive =
-          summary.active ??
-          (summary.assignmentState !== undefined
-            ? summary.assignmentState === 'Activo'
-            : index === 0)
-
-        return mapClientRoutine(
-          summary,
-          details[index] ?? null,
-          summary.creatorSpecialty ?? '',
-          isActive,
-        )
-      })
-
-      this.routineProgramsById = new Map(
-        mapped.map((routine) => [
-          routine.id,
-          routine.programNames.join(', ') || 'Programa asignado',
-        ]),
+      const mapped = summaries.map((summary, index) =>
+        mapClientRoutine(summary, details[index] ?? null),
       )
+
+      this.cachedRoutines = mapped
       return mapped
     } catch (error) {
       throw extractApiError(error, 'No se pudieron cargar tus rutinas asignadas.')
@@ -214,7 +188,7 @@ export class HttpClientRepository implements ClientRepository {
     try {
       const response = await apiClient.get<{ items: ApiAdjustmentRequest[] }>(
         '/adjustment-requests',
-        { params: { page: 1, limit: 100 } },
+        { params: { page: 1, limit: PAGE_SIZE } },
       )
       return response.data.items.map(mapAdjustmentRequest)
     } catch (error) {
@@ -262,13 +236,30 @@ export class HttpClientRepository implements ClientRepository {
 
   async getSessions(idUser: number): Promise<WorkoutSession[]> {
     try {
-      const response = await apiClient.get<{ items: ApiTrainingSession[] }>(
-        '/sessions',
-        { params: { clientId: idUser, page: 1, limit: 100 } },
+      const firstPage = await apiClient
+        .get<ApiTrainingSessionPage>('/sessions', {
+          params: { clientId: idUser, page: 1, limit: PAGE_SIZE },
+        })
+        .then((response) => response.data)
+
+      const remainingPages = await Promise.all(
+        Array.from(
+          { length: Math.max(0, firstPage.totalPages - 1) },
+          (_, index) =>
+            apiClient
+              .get<ApiTrainingSessionPage>('/sessions', {
+                params: { clientId: idUser, page: index + 2, limit: PAGE_SIZE },
+              })
+              .then((response) => response.data),
+        ),
       )
-      return response.data.items.map(mapTrainingSession)
+
+      const intensityByExerciseId = this.buildExerciseIntensityMap()
+      return [firstPage, ...remainingPages]
+        .flatMap((page) => page.items)
+        .map((session) => mapTrainingSession(session, intensityByExerciseId))
     } catch (error) {
-      throw extractApiError(error, 'No se pudieron cargar tus sesiones.')
+      throw extractApiError(error, 'No se pudieron cargar las sesiones.')
     }
   }
 
@@ -277,20 +268,28 @@ export class HttpClientRepository implements ClientRepository {
     input: LogWorkoutSessionInput,
   ): Promise<WorkoutSession> {
     try {
+      const observations = input.overallNotes?.trim()
       const response = await apiClient.post<{ session: ApiTrainingSession }>(
         '/sessions',
         {
           routineId: input.routineId,
           durationMinutes: input.durationMinutes,
-          ...(input.overallNotes ? { observations: input.overallNotes } : {}),
-          exercises: input.exerciseResults.map((result) => ({
-            exerciseId: result.exerciseId,
-            completed: result.completed,
-            ...(result.notes ? { notes: result.notes } : {}),
-          })),
+          ...(observations ? { observations } : {}),
+          exercises: input.exerciseResults.map((result) => {
+            const notes = result.notes?.trim()
+            return {
+              exerciseId: result.exerciseId,
+              completed: result.completed,
+              ...(notes ? { notes } : {}),
+            }
+          }),
         },
       )
-      return mapTrainingSession(response.data.session)
+
+      return mapTrainingSession(
+        response.data.session,
+        this.buildExerciseIntensityMap(),
+      )
     } catch (error) {
       throw extractApiError(error, 'No se pudo registrar la sesión.')
     }
@@ -302,29 +301,98 @@ export class HttpClientRepository implements ClientRepository {
     routineId?: number,
   ): Promise<ClientProgressReport> {
     try {
-      const sharedParams = {
+      const commonParams = {
         clientId: idUser,
         ...(programId !== undefined ? { programId } : {}),
         ...(routineId !== undefined ? { routineId } : {}),
       }
 
-      const [progressResponse, performanceResponse] = await Promise.all([
-        apiClient.get<ApiProgressReportResponse>('/report/progress', {
-          params: { ...sharedParams, recentLimit: 50 },
+      const [progressRes, performanceRes, sessionsRes] = await Promise.all([
+        apiClient.get<ApiProgressReport>('/report/progress', {
+          params: { ...commonParams, recentLimit: PROGRESS_RECENT_LIMIT },
         }),
-        apiClient.get<ApiRoutinePerformanceResponse>(
+        apiClient.get<ApiRoutinePerformanceReport>(
           '/report/routine-performance',
-          { params: sharedParams },
+          { params: commonParams },
         ),
+        apiClient
+          .get<ApiTrainingSessionPage>('/sessions', {
+            params: { ...commonParams, page: 1, limit: PROGRESS_RECENT_LIMIT },
+          })
+          .then((response) => response.data.items)
+          .catch(() => []),
       ])
 
-      return mapBackendProgressReport(
-        progressResponse.data,
-        performanceResponse.data,
-        this.routineProgramsById,
+      return mapClientProgressReport(
+        progressRes.data,
+        performanceRes.data,
+        sessionsRes,
+        programId,
       )
     } catch (error) {
       throw extractApiError(error, 'No se pudo cargar el reporte de progreso.')
     }
+  }
+
+  private buildExerciseIntensityMap(): Map<number, IntensityLevel> {
+    const intensities = new Map<number, IntensityLevel>()
+    for (const routine of this.cachedRoutines) {
+      collectIntensitiesFromBlocks(routine.blocks, intensities)
+    }
+    return intensities
+  }
+
+  async getGymPrograms(): Promise<GymProgram[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getAvailableRoutinesForProgram(
+    _programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestProgramEnrollment(
+    _clientId: number,
+    _programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestProgramStateChange(
+    _clientId: number,
+    _programId: number,
+    _state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async cancelEnrollmentRequest(_requestId: number): Promise<void> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestRoutineAssignment(
+    _clientId: number,
+    _routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async cancelRoutineAssignmentRequest(_requestId: number): Promise<void> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getExerciseAbandonmentReport(
+    _programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    throw new Error('No implementado en HttpClientRepository.')
   }
 }

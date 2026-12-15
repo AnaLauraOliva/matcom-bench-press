@@ -446,6 +446,7 @@ export const openApiDocument = {
                     "assignedClientsCount",
                     "creatorSpecialty",
                     "automaticGeneration",
+                    "is_deleted",
                     "validation",
                 ],
                 properties: {
@@ -468,6 +469,11 @@ export const openApiDocument = {
                         type: "boolean",
                         description:
                             "true si la rutina se generó automáticamente; false si se creó manualmente.",
+                    },
+                    is_deleted: {
+                        type: "boolean",
+                        description:
+                            "true si la rutina aprobada fue eliminada lógicamente. Se conserva para no perder el progreso, su estructura de MongoDB queda vacía y no admite operaciones ni puede reactivarse.",
                     },
                     validation: {
                         $ref: "#/components/schemas/RoutineValidation",

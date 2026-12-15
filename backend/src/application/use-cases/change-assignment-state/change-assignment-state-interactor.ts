@@ -44,8 +44,13 @@ export class ChangeAssignmentStateInteractor
             return;
         }
 
-        // 2.Puede ver la rutina?
-        const access = await this.accessChecker.check(actor, routineId);
+        // 2.Puede ver la rutina y no está eliminada lógicamente? Una rutina
+        //   admite cambios de asignación ni puede reactivarse.
+        const access = await this.accessChecker.checkUsable(
+            actor,
+            routineId,
+            "cambiar una asignación",
+        );
         if (!access.granted) {
             output.presentFailure(access.failure);
             return;

@@ -64,7 +64,11 @@ export class RegisterSessionInteractor implements IRegisterSessionInputBoundary 
             return;
         }
 
-        const access = await this.routineAccessChecker.check(actor, routineId);
+        const access = await this.routineAccessChecker.checkUsable(
+            actor,
+            routineId,
+            "registrar una sesión",
+        );
         if (!access.granted) {
             output.presentFailure(access.failure);
             return;

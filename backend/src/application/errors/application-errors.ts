@@ -111,6 +111,36 @@ export class RoutineAccessDeniedError extends ApplicationError {
     }
 }
 
+// El actor existe y la rutina también, pero no cumple las reglas para
+// eliminarla (no es el creador, ni un jefe de sala con validación en todos los
+// programas, ni un administrador).
+export class RoutineDeleteAccessDeniedError extends ApplicationError {
+    readonly code = "ROUTINE_ACCESS_DENIED";
+    constructor() {
+        super("No tienes permiso para eliminar la rutina solicitada.");
+    }
+}
+
+// Una rutina con asignaciones activas no puede eliminarse físicamente: el
+// cliente podría estar ejecutándola o tenerla como su rutina vigente.
+export class RoutineInUseError extends ApplicationError {
+    readonly code = "ROUTINE_IN_USE";
+    constructor() {
+        super(
+            "La rutina tiene asignaciones activas y no se puede eliminar.",
+        );
+    }
+}
+
+// La rutina existe pero fue eliminada lógicamente. Las rutinas aprobadas se
+// conservan así para no perder el progreso y no pueden usarse ni reactivarse.
+export class RoutineInactiveError extends ApplicationError {
+    readonly code = "ROUTINE_INACTIVE";
+    constructor(action = "operar con") {
+        super(`La rutina está eliminada lógicamente y no se puede ${action}.`);
+    }
+}
+
 export class RoutineStructureNotFoundError extends ApplicationError {
     readonly code = "ROUTINE_STRUCTURE_NOT_FOUND";
 

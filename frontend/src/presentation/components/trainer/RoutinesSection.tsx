@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import SearchField from '../common/SearchField'
 import SectionCard from '../common/SectionCard'
+import ConfirmDialog from '../common/ConfirmDialog'
 import {
+  canDeleteRoutine,
   routineMatchesSearch,
   totalAssignedClients,
   type RoutineSummary,
 } from '../../../domain/entities/Routine'
+import type { TrainingProgramSummary } from '../../../domain/entities/TrainingProgram'
 import { useRoutineStructure } from '../../hooks/useRoutineStructure'
 
 import RoutineListTable from './RoutineListTable'
@@ -15,17 +18,28 @@ import RoutineStructureDialog from './RoutineStructureDialog'
 /**
  * Lista las rutinas visibles con búsqueda por rutina, programa o creador y
  * muestra la estructura de la rutina seleccionada en un diálogo modal.
+ *
+ * Incluye una acción de eliminar por fila: los entrenadores solo borran las
+ * que crearon y los jefes de sala además las que pueden validar, siempre que
+ * no tengan clientes asignados. Se pide confirmación antes de borrar.
  */
 function RoutinesSection({
   routines,
   creatorId,
+  isHeadTrainer,
+  programs,
   initialSearch = '',
+  onDelete,
 }: {
   routines: RoutineSummary[]
   creatorId: number
+  isHeadTrainer: boolean
+  programs: TrainingProgramSummary[]
   initialSearch?: string
+  onDelete?: (routineId: number) => Promise<void>
 }) {
   const [searchTerm, setSearchTerm] = useState(initialSearch)
+  const [routineToDelete, setRoutineToDelete] = useState<RoutineSummary | null>(null)
   const { selected: selectedStructure, open, close } = useRoutineStructure()
 
   const visibleRoutines = useMemo(
@@ -34,6 +48,27 @@ function RoutinesSection({
   )
 
   const totalClients = totalAssignedClients(routines, creatorId)
+
+  const validatableProgramNames = useMemo(
+    () => programs.filter((program) => program.canValidate).map((program) => program.name),
+    [programs],
+  )
+
+  const canDelete = useCallback(
+    (routine: RoutineSummary) =>
+      canDeleteRoutine({
+        routine,
+        creatorId,
+        isHeadTrainer,
+        validatableProgramNames,
+      }),
+    [creatorId, isHeadTrainer, validatableProgramNames],
+  )
+
+  const handleDelete = async (routineId: number) => {
+    setRoutineToDelete(null)
+    if (onDelete) await onDelete(routineId)
+  }
 
   return (
     <SectionCard>
@@ -73,6 +108,8 @@ function RoutinesSection({
             const routine = routines.find((item) => item.id === routineId)
             if (routine) open(routine)
           }}
+          onDelete={(routineId) => setRoutineToDelete(routines.find((item) => item.id === routineId) ?? null)}
+          canDelete={canDelete}
         />
       )}
 
@@ -83,6 +120,17 @@ function RoutinesSection({
           isLoading={selectedStructure.structure === null && !selectedStructure.error}
           error={selectedStructure.error}
           onClose={close}
+        />
+      )}
+
+      {routineToDelete && (
+        <ConfirmDialog
+          title={`¿Eliminar «${routineToDelete.name}»?`}
+          message="¿Estás seguro de que quieres eliminarla?"
+          confirmLabel="Sí, eliminar"
+          confirmTone="danger"
+          onConfirm={() => handleDelete(routineToDelete.id)}
+          onCancel={() => setRoutineToDelete(null)}
         />
       )}
     </SectionCard>

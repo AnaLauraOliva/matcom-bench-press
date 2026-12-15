@@ -147,6 +147,45 @@ export function totalAssignedClients(
 }
 
 /**
+ * Datos para decidir si un usuario puede eliminar una rutina.
+ */
+export type CanDeleteRoutineInput = {
+  routine: RoutineSummary
+  creatorId: number
+  isHeadTrainer: boolean
+  /** Nombres de los programas que el jefe de sala puede validar. */
+  validatableProgramNames: string[]
+}
+
+/**
+ * Indica si el usuario actual puede eliminar una rutina.
+ *
+ * Reglas:
+ * - No se pueden eliminar rutinas con clientes asignados.
+ * - El entrenador solo puede eliminar las que creó.
+ * - El jefe de sala puede, además, eliminar las que puede validar en todos
+ *   sus programas.
+ * - No hay filtro por estado de validación.
+ */
+export function canDeleteRoutine(input: CanDeleteRoutineInput): boolean {
+  const { routine, creatorId, isHeadTrainer, validatableProgramNames } = input
+
+  if (routine.assignedClientsCount > 0) return false
+
+  if (routine.idCreator === creatorId) return true
+
+  if (
+    isHeadTrainer &&
+    validatableProgramNames.length > 0 &&
+    routine.programNames.every((name) => validatableProgramNames.includes(name))
+  ) {
+    return true
+  }
+
+  return false
+}
+
+/**
  * Formatea una duración en segundos como minutos y segundos.
  *
  * Omite las partes que valen cero y devuelve `null` si no hay duración.

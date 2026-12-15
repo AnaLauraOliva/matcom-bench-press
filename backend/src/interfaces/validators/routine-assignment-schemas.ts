@@ -30,7 +30,7 @@ export const clientRoutinesQuerySchema = z.object({
         .enum(CLIENT_ROUTINE_SORT_FIELDS)
         .optional()
         .describe(
-            "Campo de orden: id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, assignmentState o active.",
+            "Campo de orden: id, name, date, creatorName, creatorSpecialty, assignedClientsCount, automaticGeneration, strength, cardio, flexibility, exercisesNumber, validationDate, validationStatus, validatorName, validationObservations, is_deleted, assignmentState o active.",
         ),
     sortOrder: z
         .enum(["asc", "desc"])

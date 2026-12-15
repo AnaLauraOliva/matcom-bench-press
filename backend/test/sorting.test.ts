@@ -265,7 +265,7 @@ describe("Ordenamiento de listados", () => {
             active.routines,
             (row: any) => row.active,
             "desc",
-            "rutinas del cliente por activa",
+            "rutinas del cliente por asignación activa",
         );
     });
 
@@ -278,7 +278,7 @@ describe("Ordenamiento de listados", () => {
             body.routines,
             (row: any) => row.active ?? false,
             "desc",
-            "rutinas propias por activa",
+            "rutinas propias por asignación activa",
         );
     });
 

@@ -51,6 +51,7 @@ function summary(
         programNames: ["Programa"],
         assignedClientsCount: 0,
         automaticGeneration: true,
+        isDeleted: false,
         validation: {
             status,
             validatorId,

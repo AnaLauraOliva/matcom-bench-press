@@ -374,6 +374,7 @@ function createFakes(options?: {
                 programNames: ["Hipertrofia inicial"],
                 assignedClientsCount: 0,
                 automaticGeneration: true,
+                isDeleted: false,
                 validation: {
                     status: "Pendiente",
                     validatorId: null,
@@ -386,6 +387,8 @@ function createFakes(options?: {
         update: async (_id, _data: IUpdateRoutineData): Promise<IRoutineSummary> => {
             throw new Error("No usado en las pruebas del generador automático.");
         },
+        hasActiveAssignment: async () => false,
+        deactivateById: async () => undefined,
         deleteById: async (routineId) => {
             deletedFromPostgres.push(routineId);
         },
@@ -411,6 +414,12 @@ function createFakes(options?: {
                 throw new Error("Mongo connection failed");
             }
             savedInMongo.set(id, structure);
+        },
+        clearStructure: async (id) => {
+            const current = savedInMongo.get(id);
+            if (current !== undefined) {
+                savedInMongo.set(id, { ...current, blocks: [] });
+            }
         },
         deleteStructure: async (id) => {
             savedInMongo.delete(id);

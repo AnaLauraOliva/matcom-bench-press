@@ -242,6 +242,7 @@ function createFakes(options?: {
                 programNames: ["Hipertrofia inicial"],
                 assignedClientsCount: 0,
                 automaticGeneration: false,
+                isDeleted: false,
                 validation: {
                     status: "Pendiente",
                     validatorId: null,
@@ -263,6 +264,12 @@ function createFakes(options?: {
                 throw new Error("Mongo connection failed");
             }
             savedInMongo.set(id, structure);
+        },
+        clearStructure: async (id) => {
+            const current = savedInMongo.get(id);
+            if (current !== undefined) {
+                savedInMongo.set(id, { ...current, blocks: [] });
+            }
         },
         deleteStructure: async (id) => {
             savedInMongo.delete(id);

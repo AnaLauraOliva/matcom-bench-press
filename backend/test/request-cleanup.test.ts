@@ -74,7 +74,13 @@ function routinePrisma() {
         },
     });
     const prisma = {
+        session: table("session"),
         assignmentRequest: table("assignmentRequest"),
+        assignedRoutine: table("assignedRoutine"),
+        adjustmentRequest: table("adjustmentRequest"),
+        isModification: table("isModification"),
+        validateRoutine: table("validateRoutine"),
+        routineValidationHistory: table("routineValidationHistory"),
         includesExercise: table("includesExercise"),
         routineBelongProgram: table("routineBelongProgram"),
         routine: table("routine"),

@@ -18,6 +18,7 @@ export const CLIENT_ROUTINE_SORT_FIELDS = [
     "validationStatus",
     "validatorName",
     "validationObservations",
+    "is_deleted",
     "assignmentState",
     "active",
 ] as const;
@@ -25,7 +26,10 @@ export type ClientRoutineSortField =
     (typeof CLIENT_ROUTINE_SORT_FIELDS)[number];
 
 // Resultados explícitos: los casos esperables no se lanzan
-export type AssignRoutineResult = "assigned" | "already-assigned";
+export type AssignRoutineResult =
+    | "assigned"
+    | "already-assigned"
+    | "routine-inactive";
 export type ChangeAssignmentStateResult = "updated" | "not-found";
 
 export interface IRoutineAssignmentGateway {

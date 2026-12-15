@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ClientProgram,
   GymProgram,
+  ProgramEnrollmentRequest,
 } from '../../../domain/entities/ClientProfile'
 import ClientProgramsSection from './ClientProgramsSection'
 
@@ -44,30 +45,44 @@ const ENROLLED: ClientProgram[] = [
   },
 ]
 
+const PENDING_REQUESTS: ProgramEnrollmentRequest[] = [
+  {
+    id: 101,
+    clientId: 9,
+    clientName: 'Light Yagami',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    date: '2026-12-10',
+    type: 'ASIGNAR',
+  },
+]
+
 describe('ClientProgramsSection', () => {
   it('filtra entre todos, mis inscritos y no inscritos, y busca por texto', () => {
     render(
       <ClientProgramsSection
         gymPrograms={GYM_PROGRAMS}
         enrolledPrograms={ENROLLED}
+        enrollmentRequests={[]}
+        isSubmittingRequest={false}
+        onRequestProgramChange={vi.fn()}
+        onCancelEnrollmentRequest={vi.fn()}
       />,
     )
 
     expect(screen.getByText('2 programas encontrados')).toBeInTheDocument()
 
-    // Solo inscritos.
+    // Solo inscritos
     fireEvent.click(screen.getByRole('button', { name: 'Mis inscritos' }))
     expect(screen.getByText('Hipertrofia inicial')).toBeInTheDocument()
-    expect(
-      screen.queryByText('Movilidad y Bienestar'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Movilidad y Bienestar')).not.toBeInTheDocument()
 
-    // Solo no inscritos.
+    // Solo no inscritos
     fireEvent.click(screen.getByRole('button', { name: 'No inscritos' }))
     expect(screen.getByText('Movilidad y Bienestar')).toBeInTheDocument()
     expect(screen.queryByText('Hipertrofia inicial')).not.toBeInTheDocument()
 
-    // Todos + búsqueda.
+    // Búsqueda por texto
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
     fireEvent.change(
       screen.getByLabelText('Buscar programas de entrenamiento'),
@@ -77,33 +92,58 @@ describe('ClientProgramsSection', () => {
     expect(screen.queryByText('Hipertrofia inicial')).not.toBeInTheDocument()
   })
 
-  it('ordena columnas, abre la descripción y exporta a PDF', () => {
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+  it('permite solicitar baja en un programa activo', async () => {
+    const onRequestChange = vi.fn().mockResolvedValue({
+      id: 102,
+      clientId: 9,
+      clientName: 'Light',
+      programId: 1,
+      programName: 'Hipertrofia inicial',
+      date: '2026-12-14',
+      type: 'DESASIGNAR',
+    } satisfies ProgramEnrollmentRequest)
 
     render(
       <ClientProgramsSection
         gymPrograms={GYM_PROGRAMS}
         enrolledPrograms={ENROLLED}
+        enrollmentRequests={[]}
+        isSubmittingRequest={false}
+        onRequestProgramChange={onRequestChange}
+        onCancelEnrollmentRequest={vi.fn()}
       />,
     )
 
-    // Ordenar por cantidad de rutinas ascendente (1 antes que 2).
-    fireEvent.click(screen.getByRole('button', { name: /Rutinas/i }))
-    const rows = screen.getAllByRole('row').slice(1)
-    expect(rows[0]).toHaveTextContent('Movilidad y Bienestar')
-    expect(rows[1]).toHaveTextContent('Hipertrofia inicial')
+    fireEvent.click(screen.getByRole('button', { name: /Solicitar baja/i }))
 
-    // Leer descripción.
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Leer descripción/i })[0],
+    await waitFor(() => {
+      expect(onRequestChange).toHaveBeenCalledWith(1, 'drop')
+    })
+  })
+
+  it('permite cancelar una solicitud pendiente con confirmación', async () => {
+    const onCancel = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <ClientProgramsSection
+        gymPrograms={GYM_PROGRAMS}
+        enrolledPrograms={ENROLLED}
+        enrollmentRequests={PENDING_REQUESTS}
+        isSubmittingRequest={false}
+        onRequestProgramChange={vi.fn()}
+        onCancelEnrollmentRequest={onCancel}
+      />,
     )
-    expect(
-      screen.getByText('Sesiones suaves de estiramiento y movilidad articular.'),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
 
-    // Exportar a PDF.
-    fireEvent.click(screen.getByRole('button', { name: /Exportar a PDF/i }))
-    expect(printSpy).toHaveBeenCalledTimes(1)
+    // Pulsar cancelar sobre la solicitud pendiente
+    const cancelButtons = screen.getAllByRole('button', { name: /Cancelar/i })
+    fireEvent.click(cancelButtons[0])
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Sí, cancelar solicitud/i }))
+
+    await waitFor(() => {
+      expect(onCancel).toHaveBeenCalledWith(101)
+    })
   })
 })

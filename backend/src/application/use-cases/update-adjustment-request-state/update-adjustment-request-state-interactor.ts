@@ -95,9 +95,10 @@ export class UpdateAdjustmentRequestStateInteractor
                 return;
             }
 
-            const routineAccess = await this.routineAccessChecker.check(
+            const routineAccess = await this.routineAccessChecker.checkUsable(
                 actor,
                 newRoutineId,
+                "aplicar un ajuste con ella",
             );
             if (!routineAccess.granted) {
                 output.presentFailure(routineAccess.failure);

@@ -1,0 +1,332 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+}))
+
+vi.mock('../http/apiClient', () => ({ default: api }))
+
+import { HttpClientRepository } from './HttpClientRepository'
+
+describe('HttpClientRepository', () => {
+  beforeEach(() => {
+    api.get.mockReset()
+    api.post.mockReset()
+    api.patch.mockReset()
+  })
+
+  it('determina la rutina activa según active y assignmentState del backend, no por index === 0', async () => {
+    api.get.mockImplementation((url: string) => {
+      if (url === '/routines') {
+        return Promise.resolve({
+          data: {
+            routines: [
+              {
+                id: 4,
+                name: 'Fuerza avanzada — bloque A',
+                date: '2026-09-01T00:00:00.000Z',
+                idCreator: 12,
+                creatorName: 'Marta Sánchez',
+                creatorSpecialty: 'Fuerza',
+                programNames: ['Fuerza avanzada'],
+                assignedClientsCount: 3,
+                assignmentState: 'Inactivo',
+                active: false,
+                validation: { status: 'Aprobada' },
+              },
+              {
+                id: 9,
+                name: 'Fuerza avanzada — ajuste rodilla',
+                date: '2026-10-17T00:00:00.000Z',
+                idCreator: 12,
+                creatorName: 'Marta Sánchez',
+                creatorSpecialty: 'Fuerza',
+                programNames: ['Fuerza avanzada'],
+                assignedClientsCount: 1,
+                assignmentState: 'Activo',
+                active: true,
+                validation: { status: 'Aprobada' },
+              },
+            ],
+            page: 1,
+            limit: 100,
+            total: 2,
+            totalPages: 1,
+          },
+        })
+      }
+
+      if (url === '/routines/4' || url === '/routines/9') {
+        return Promise.resolve({
+          data: {
+            routine: {
+              id: url === '/routines/4' ? 4 : 9,
+              name: 'Rutina',
+              date: '2026-10-17T00:00:00.000Z',
+              idCreator: 12,
+              creatorName: 'Marta Sánchez',
+              programNames: ['Fuerza avanzada'],
+              assignedClientsCount: 1,
+              validation: { status: 'Aprobada' },
+              blocks: [],
+              hasStructure: true,
+              structureVersion: 1,
+            },
+          },
+        })
+      }
+
+      return Promise.reject(new Error(`URL inesperada: ${url}`))
+    })
+
+    const routines = await new HttpClientRepository().getRoutines()
+
+    expect(routines[0]).toMatchObject({
+      id: 4,
+      isActive: false,
+      assignmentState: 'Inactivo',
+    })
+    expect(routines[1]).toMatchObject({
+      id: 9,
+      isActive: true,
+      assignmentState: 'Activo',
+    })
+  })
+
+  it('consulta el historial de sesiones en GET /sessions y registra en POST /sessions', async () => {
+    const sampleApiSession = {
+      id: 12,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 1,
+      routineName: 'Fuerza cuerpo completo',
+      programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+      date: '2026-12-14T00:00:00.000Z',
+      durationMinutes: 55,
+      observations: 'Buena sesión',
+      exercises: [
+        {
+          exerciseId: 1,
+          exerciseName: 'Press de banca',
+          completed: true,
+          notes: null,
+        },
+      ],
+      executedExercisesCount: 1,
+      completedExercisesCount: 1,
+      totalRoutineExercises: 1,
+      completionRate: 100,
+    }
+
+    api.get.mockResolvedValue({
+      data: {
+        items: [sampleApiSession],
+        page: 1,
+        limit: 100,
+        total: 1,
+        totalPages: 1,
+      },
+    })
+    api.post.mockResolvedValue({ data: { session: sampleApiSession } })
+
+    const repository = new HttpClientRepository()
+    const sessions = await repository.getSessions(9)
+
+    expect(api.get).toHaveBeenCalledWith('/sessions', {
+      params: { clientId: 9, page: 1, limit: 100 },
+    })
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]?.executedAt).toBe('2026-12-14')
+
+    const created = await repository.logSession(9, {
+      routineId: 1,
+      durationMinutes: 55,
+      overallNotes: '  Buena sesión  ',
+      exerciseResults: [
+        {
+          exerciseId: 1,
+          exerciseName: 'Press de banca',
+          intensity: 'Alto',
+          completed: true,
+        },
+      ],
+    })
+
+    expect(api.post).toHaveBeenCalledWith('/sessions', {
+      routineId: 1,
+      durationMinutes: 55,
+      observations: 'Buena sesión',
+      exercises: [{ exerciseId: 1, completed: true }],
+    })
+    expect(created.id).toBe(12)
+    expect(created.completionRate).toBe(100)
+  })
+
+  it('consulta el progreso real en /report/progress, /report/routine-performance y /sessions', async () => {
+    api.get.mockImplementation((url: string) => {
+      if (url === '/report/progress') {
+        return Promise.resolve({
+          data: {
+            client: { id: 9, name: 'Light Yagami' },
+            summary: {
+              sessions: 1,
+              totalMinutes: 60,
+              averageDurationMinutes: 60,
+              averageCompletionRate: 80,
+              completedExercises: 4,
+              executedExercises: 5,
+              totalRoutineExercises: 5,
+              firstSessionDate: '2026-10-19T00:00:00.000Z',
+              lastSessionDate: '2026-10-19T00:00:00.000Z',
+            },
+            byProgram: [
+              {
+                programId: 1,
+                programName: 'Hipertrofia inicial',
+                sessions: 1,
+                totalMinutes: 60,
+                averageDurationMinutes: 60,
+                averageCompletionRate: 80,
+                completedExercises: 4,
+                executedExercises: 5,
+                totalRoutineExercises: 5,
+                firstSessionDate: '2026-10-19T00:00:00.000Z',
+                lastSessionDate: '2026-10-19T00:00:00.000Z',
+              },
+            ],
+            recentSessions: [
+              {
+                id: 3,
+                clientId: 9,
+                clientName: 'Light Yagami',
+                routineId: 1,
+                routineName: 'Fuerza cuerpo completo',
+                date: '2026-10-19T00:00:00.000Z',
+                durationMinutes: 60,
+                completionRate: 80,
+                executedExercises: 5,
+                completedExercises: 4,
+                totalRoutineExercises: 5,
+              },
+            ],
+          },
+        })
+      }
+
+      if (url === '/report/routine-performance') {
+        return Promise.resolve({
+          data: {
+            summary: {
+              totalRoutines: 1,
+              totalSessions: 1,
+              totalClients: 1,
+              averageCompletionRate: 80,
+              byIntensity: [
+                {
+                  intensity: 'BAJA',
+                  level: 1,
+                  plannedExecutions: 1,
+                  completedExecutions: 1,
+                  completionRate: 100,
+                },
+                {
+                  intensity: 'MEDIA',
+                  level: 2,
+                  plannedExecutions: 2,
+                  completedExecutions: 2,
+                  completionRate: 100,
+                },
+                {
+                  intensity: 'ALTA',
+                  level: 3,
+                  plannedExecutions: 2,
+                  completedExecutions: 1,
+                  completionRate: 50,
+                },
+              ],
+            },
+          },
+        })
+      }
+
+      if (url === '/sessions') {
+        return Promise.resolve({
+          data: {
+            items: [
+              {
+                id: 3,
+                clientId: 9,
+                clientName: 'Light Yagami',
+                routineId: 1,
+                routineName: 'Fuerza cuerpo completo',
+                programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+                date: '2026-10-19T00:00:00.000Z',
+                durationMinutes: 60,
+                observations: null,
+                exercises: [],
+                executedExercisesCount: 5,
+                completedExercisesCount: 4,
+                totalRoutineExercises: 5,
+                completionRate: 80,
+              },
+            ],
+            page: 1,
+            limit: 50,
+            total: 1,
+            totalPages: 1,
+          },
+        })
+      }
+
+      return Promise.reject(new Error(`URL inesperada: ${url}`))
+    })
+
+    const report = await new HttpClientRepository().getProgressReport(9, 1, 1)
+
+    expect(api.get).toHaveBeenCalledWith('/report/progress', {
+      params: { clientId: 9, programId: 1, routineId: 1, recentLimit: 50 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/report/routine-performance', {
+      params: { clientId: 9, programId: 1, routineId: 1 },
+    })
+    expect(report).toEqual({
+      totalSessions: 1,
+      averageCompletionRate: 80,
+      totalMinutes: 60,
+      byIntensity: [
+        {
+          intensity: 'Bajo',
+          totalExercises: 1,
+          completedExercises: 1,
+          completionRate: 100,
+        },
+        {
+          intensity: 'Medio',
+          totalExercises: 2,
+          completedExercises: 2,
+          completionRate: 100,
+        },
+        {
+          intensity: 'Alto',
+          totalExercises: 2,
+          completedExercises: 1,
+          completionRate: 50,
+        },
+      ],
+      history: [
+        {
+          sessionId: 3,
+          executedAt: '2026-10-19',
+          routineName: 'Fuerza cuerpo completo',
+          programName: 'Hipertrofia inicial',
+          durationMinutes: 60,
+          completedCount: 4,
+          totalCount: 5,
+          completionRate: 80,
+        },
+      ],
+    })
+  })
+})

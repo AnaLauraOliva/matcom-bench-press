@@ -151,6 +151,7 @@ export const ROUTINE_SORT_FIELDS = [
     "creatorSpecialty",
     "assignedClientsCount",
     "automaticGeneration",
+    "is_deleted",
     "assignmentState",
     "active",
 ] as const;
@@ -215,6 +216,10 @@ export interface IRoutineGateway {
     findByIdForEdit(routineId: number): Promise<IRoutineEditState | null>;
     create(data: INewRoutineData, automatic: boolean): Promise<IRoutineSummary>;
     update(routineId: number, data: IUpdateRoutineData): Promise<IRoutineSummary>;
+    // Indica si la rutina tiene al menos una asignación en estado Activo. Una
+    // rutina con asignaciones activas no puede eliminarse.
+    hasActiveAssignment(routineId: number): Promise<boolean>;
+    deactivateById(routineId: number): Promise<void>;
     deleteById(routineId: number): Promise<void>;
     // Identificadores de todas las rutinas. Permite comparar PostgreSQL con
     // las estructuras de MongoDB y detectar huérfanas.

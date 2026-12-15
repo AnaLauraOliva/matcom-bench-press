@@ -12,6 +12,7 @@ import { GetExercises } from '../../application/use-cases/exercises/GetExercises
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
+import { DeleteRoutine } from '../../application/use-cases/routines/DeleteRoutine'
 import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRoutine'
 import { createAdjustmentRequestRepository } from '../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
@@ -36,6 +37,7 @@ import {
 } from '../../domain/entities/Routine'
 import type { CreateExerciseInput, Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { useAuthSession } from '../contexts/useAuthSession'
+import { useTrainerProfile } from '../hooks/useTrainerProfile'
 
 import PageLayout from '../components/layout/PageLayout'
 import TrainerSidebar from '../components/trainer/TrainerSidebar'
@@ -49,6 +51,7 @@ import ClientsSection from '../components/trainer/ClientsSection'
 import CorrectionsSection from '../components/trainer/CorrectionsSection'
 import ReportsSection from '../components/trainer/ReportsSection'
 import ReviewSection from '../components/trainer/ReviewSection'
+import TrainerProfileSection from '../components/trainer/TrainerProfileSection'
 
 const exerciseRepository = createExerciseRepository()
 const getExercises = new GetExercises(exerciseRepository)
@@ -58,6 +61,7 @@ const programRepository = createProgramRepository()
 const getPrograms = new GetPrograms(programRepository)
 const routineRepository = createRoutineRepository()
 const getRoutines = new GetRoutines(routineRepository)
+const deleteRoutine = new DeleteRoutine(routineRepository)
 const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 const routineAssignmentRepository = createRoutineAssignmentRepository()
 const getClientEnrollments = new GetClientEnrollments(routineAssignmentRepository)
@@ -79,6 +83,8 @@ const getOpenAdjustmentRequests = new GetOpenAdjustmentRequests(
  */
 function TrainerPage() {
   const { session, logout } = useAuthSession()
+  const trainerProfile = useTrainerProfile(session?.user.idUser ?? 0)
+  const { loadProfile: loadTrainerProfile } = trainerProfile
   const isHeadTrainer = session?.user.role === 'HEAD_TRAINER'
 
   const [section, setSection] = useState<TrainerSection>('overview')
@@ -88,6 +94,11 @@ function TrainerPage() {
   const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
   const [routines, setRoutines] = useState<RoutineSummary[]>([])
   const [routineSearchTerm, setRoutineSearchTerm] = useState('')
+  const [progressReportFilters, setProgressReportFilters] = useState<{
+    clientId: number
+    programId: number
+    routineId: number
+  } | null>(null)
   const [exerciseLoading, setExerciseLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [enrollments, setEnrollments] = useState<ClientProgramEnrollment[]>([])
@@ -131,6 +142,7 @@ function TrainerPage() {
       getClientEnrollments.execute(),
       getRoutineAssignmentRequests.execute(),
       getOpenAdjustmentRequests.execute(session?.user.idUser ?? 0),
+      loadTrainerProfile().catch(() => null),
     ])
       .then(([exerciseList, groups, programList, routineList, enrollmentList, requestList, adjustmentRequestList]) => {
         if (!isMounted) return
@@ -153,9 +165,13 @@ function TrainerPage() {
     return () => {
       isMounted = false
     }
-  }, [session?.user.idUser])
+  }, [loadTrainerProfile, session?.user.idUser])
 
   const pageTitles: Record<TrainerSection, { title: string; description: string }> = {
+    profile: {
+      title: 'Mi perfil',
+      description: 'Consulta tus datos personales, tu especialidad y los programas que atiendes.',
+    },
     overview: {
       title: 'Resumen',
       description: 'Aquí tienes un vistazo general de tu actividad.',
@@ -185,8 +201,8 @@ function TrainerPage() {
       description: 'Consulta los clientes inscritos en tus programas, asigna rutinas aprobadas y atiende las solicitudes de rutina.',
     },
     reports: {
-      title: 'Reportes de progreso',
-      description: 'Da seguimiento al rendimiento y evolución de los clientes.',
+      title: 'Reportes',
+      description: 'Consulta el progreso de tus clientes y los reportes de tus programas.',
     },
     review: {
       title: 'Validación de rutinas',
@@ -200,6 +216,10 @@ function TrainerPage() {
     // La búsqueda predeterminada de rutinas solo dura la entrada desde un programa.
     if (section === 'routines' && nextSection !== 'routines') {
       setRoutineSearchTerm('')
+    }
+    // El filtro de progreso solo dura la entrada desde la lista de clientes.
+    if (section === 'reports' && nextSection !== 'reports') {
+      setProgressReportFilters(null)
     }
     setSection(nextSection)
     setMobileMenuOpen(false)
@@ -239,6 +259,12 @@ function TrainerPage() {
     }
 
     await refreshAdjustmentRequests()
+  }
+
+  /** Elimina una rutina y la retira del listado sin recargar la página. */
+  const handleDeleteRoutine = async (routineId: number) => {
+    await deleteRoutine.execute(routineId)
+    setRoutines((current) => current.filter((routine) => routine.id !== routineId))
   }
 
   /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
@@ -327,6 +353,12 @@ function TrainerPage() {
     setExercises((current) => (current ? [...current, exercise] : current))
   }
 
+  /** Desactiva la cuenta del entrenador y cierra su sesión. */
+  const handleDeactivateTrainerAccount = async () => {
+    await trainerProfile.deactivateAccount()
+    logout()
+  }
+
   return (
     <PageLayout
       header={
@@ -402,6 +434,20 @@ function TrainerPage() {
               </div>
             ) : (
               <>
+                {section === 'profile' && (
+                  <TrainerProfileSection
+                    profile={trainerProfile.profile}
+                    programs={programs.filter(attendsProgram)}
+                    isUpdating={trainerProfile.isUpdating}
+                    isDeactivating={trainerProfile.isDeactivating}
+                    profileError={trainerProfile.profileError}
+                    profileSuccess={trainerProfile.profileSuccess}
+                    onUpdateProfile={trainerProfile.updateProfile}
+                    onDeactivateAccount={handleDeactivateTrainerAccount}
+                    onClearFeedback={trainerProfile.clearFeedback}
+                  />
+                )}
+
                 {section === 'overview' && (
                   <OverviewSection
                     summary={clientSummary}
@@ -445,7 +491,10 @@ function TrainerPage() {
                   <RoutinesSection
                     routines={routines}
                     creatorId={session?.user.idUser ?? 0}
+                    isHeadTrainer={isHeadTrainer}
+                    programs={programs}
                     initialSearch={routineSearchTerm}
+                    onDelete={handleDeleteRoutine}
                   />
                 )}
 
@@ -458,6 +507,10 @@ function TrainerPage() {
                     requests={routineRequests}
                     onAssign={assignRoutineToClient}
                     onReject={rejectRoutineRequest}
+                    onViewProgress={(clientId, programId, routineId) => {
+                      setProgressReportFilters({ clientId, programId, routineId })
+                      selectSection('reports')
+                    }}
                   />
                 )}
 
@@ -474,7 +527,14 @@ function TrainerPage() {
                   />
                 )}
 
-                {section === 'reports' && <ReportsSection />}
+                {section === 'reports' && (
+                  <ReportsSection
+                    enrollments={enrollments}
+                    programs={programs}
+                    routines={routines}
+                    initialFilters={progressReportFilters ?? undefined}
+                  />
+                )}
 
                 {section === 'review' && isHeadTrainer && (
                   <ReviewSection

@@ -58,7 +58,11 @@ export class CreateAdjustmentRequestInteractor
             return;
         }
 
-        const access = await this.routineAccessChecker.check(actor, routineId);
+        const access = await this.routineAccessChecker.checkUsable(
+            actor,
+            routineId,
+            "solicitar un ajuste",
+        );
         if (!access.granted) {
             output.presentFailure(access.failure);
             return;

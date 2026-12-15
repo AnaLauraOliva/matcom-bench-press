@@ -163,6 +163,7 @@ describe("GET /api/routines", () => {
         assert.equal(routine.assignedClientsCount, 1);
         assert.equal(routine.assignmentState, undefined);
         assert.equal(routine.active, undefined);
+        assert.equal(routine.is_deleted, false);
         assert.equal(
             routine.blocks,
             undefined,
@@ -208,6 +209,7 @@ describe("GET /api/routines", () => {
         assert.deepEqual(ids(response.body.routines), [1]);
         assert.equal(response.body.routines[0].assignmentState, "Activo");
         assert.equal(response.body.routines[0].active, true);
+        assert.equal(response.body.routines[0].is_deleted, false);
     });
 
     test("el cliente 15 distingue la rutina activa de la inactiva", async () => {
@@ -226,8 +228,10 @@ describe("GET /api/routines", () => {
         );
         assert.equal(inactive.assignmentState, "Inactivo");
         assert.equal(inactive.active, false);
+        assert.equal(inactive.is_deleted, false);
         assert.equal(active.assignmentState, "Activo");
         assert.equal(active.active, true);
+        assert.equal(active.is_deleted, false);
     });
 
     test("el cliente 19 ve su rutina completada como no activa", async () => {
@@ -239,6 +243,7 @@ describe("GET /api/routines", () => {
         assert.deepEqual(ids(response.body.routines), [4]);
         assert.equal(response.body.routines[0].assignmentState, "Completado");
         assert.equal(response.body.routines[0].active, false);
+        assert.equal(response.body.routines[0].is_deleted, false);
     });
 
     test("el cliente 10 ve solo su rutina asignada (2)", async () => {
@@ -433,6 +438,7 @@ describe("GET /api/routines/:id", () => {
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.equal(response.body.routine.assignmentState, "Activo");
         assert.equal(response.body.routine.active, true);
+        assert.equal(response.body.routine.is_deleted, false);
     });
 
     test("el detalle de una rutina inactiva para el cliente lo indica", async () => {
@@ -442,6 +448,7 @@ describe("GET /api/routines/:id", () => {
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.equal(response.body.routine.assignmentState, "Inactivo");
         assert.equal(response.body.routine.active, false);
+        assert.equal(response.body.routine.is_deleted, false);
     });
 
     test("el detalle de una rutina para un entrenador no incluye estado de asignación", async () => {
@@ -451,6 +458,7 @@ describe("GET /api/routines/:id", () => {
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.equal(response.body.routine.assignmentState, undefined);
         assert.equal(response.body.routine.active, undefined);
+        assert.equal(response.body.routine.is_deleted, false);
     });
 
     test("el cliente 10 no puede ver la rutina 1", async () => {

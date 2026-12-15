@@ -15,6 +15,7 @@ import type {
   RoutineAdjustmentRequest,
   TrainerOption,
 } from '../../../domain/entities/ClientTraining'
+import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import { formatDate } from '../../utils/formatDate'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
@@ -23,14 +24,24 @@ import { RoutineBlockCard } from './routineBlockStrategies'
 
 type ClientRoutinesProps = {
   routines: ClientRoutine[]
-  trainersByRoutine: Record<number, TrainerOption[]>
+  enrolledPrograms?: ClientProgram[]
+  availableRoutinesByProgram?: any
+  routineAssignmentRequests?: any
   adjustmentRequests: RoutineAdjustmentRequest[]
+  trainersByRoutine: Record<number, TrainerOption[]>
   isSubmittingAdjustment: boolean
+  isSubmittingRoutineRequest?: boolean
   onLoadTrainersForRoutine: (routineId: number) => Promise<TrainerOption[]>
+  onLoadAvailableRoutines?: (programId: number) => Promise<void>
   onRequestAdjustment: (
     input: RequestRoutineAdjustmentInput,
   ) => Promise<RoutineAdjustmentRequest>
   onCancelAdjustment: (requestId: number) => Promise<RoutineAdjustmentRequest>
+  onRequestRoutineAssignment?: (
+    clientId: number,
+    routineId: number,
+  ) => Promise<void>
+  onCancelRoutineAssignment?: (requestId: number) => Promise<void>
   onGoToSessions: () => void
 }
 
@@ -48,8 +59,8 @@ const ADJUSTMENT_STATUS_STYLES: Record<AdjustmentRequestStatus, string> = {
  */
 function ClientRoutines({
   routines,
-  trainersByRoutine,
   adjustmentRequests,
+  trainersByRoutine,
   isSubmittingAdjustment,
   onLoadTrainersForRoutine,
   onRequestAdjustment,
@@ -82,6 +93,8 @@ function ClientRoutines({
       )
     : false
 
+  const isRoutineInactive = currentRoutine ? !currentRoutine.isActive : false
+
   const handleSelectRoutine = (routineId: number) => {
     setSelectedRoutineId(routineId)
     setTrainerId('')
@@ -92,7 +105,7 @@ function ClientRoutines({
 
   const handleSubmitAdjustment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!currentRoutine) return
+    if (!currentRoutine || !currentRoutine.isActive) return
 
     setFormError(null)
     setFormSuccess(null)
@@ -207,9 +220,13 @@ function ClientRoutines({
                   <h2 className="text-xl font-extrabold text-[#124744]">
                     {currentRoutine.name}
                   </h2>
-                  {currentRoutine.isActive && (
+                  {currentRoutine.isActive ? (
                     <span className="rounded-full bg-[#004c4c] px-2.5 py-0.5 text-[11px] font-bold text-white">
                       Activa
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                      {currentRoutine.assignmentState ?? 'Inactiva'}
                     </span>
                   )}
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -237,8 +254,14 @@ function ClientRoutines({
                 />
                 <button
                   type="button"
+                  disabled={isRoutineInactive}
+                  title={
+                    isRoutineInactive
+                      ? 'Solo puedes registrar ejecuciones en rutinas activas'
+                      : undefined
+                  }
                   onClick={onGoToSessions}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#00645d]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#00645d] disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <Play size={14} /> Registrar ejecución
                 </button>
@@ -278,7 +301,15 @@ function ClientRoutines({
                 </div>
               </div>
 
-              {hasOpenRequestForRoutine && (
+              {isRoutineInactive && (
+                <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700">
+                  Esta rutina no está activa (estado:{' '}
+                  {currentRoutine.assignmentState ?? 'Inactiva'}). Solo puedes
+                  solicitar ajustes para una rutina asignada en estado Activo.
+                </p>
+              )}
+
+              {!isRoutineInactive && hasOpenRequestForRoutine && (
                 <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
                   Ya tienes una solicitud abierta para esta rutina. Puedes
                   cancelarla abajo si deseas enviar una nueva.
@@ -296,7 +327,9 @@ function ClientRoutines({
                         : 'Selecciona un entrenador'
                     }
                     disabled={
-                      eligibleTrainers.length === 0 || hasOpenRequestForRoutine
+                      eligibleTrainers.length === 0 ||
+                      hasOpenRequestForRoutine ||
+                      isRoutineInactive
                     }
                     options={eligibleTrainers.map((trainer) => ({
                       value: String(trainer.trainerId),
@@ -313,7 +346,7 @@ function ClientRoutines({
                   <textarea
                     rows={4}
                     maxLength={500}
-                    disabled={hasOpenRequestForRoutine}
+                    disabled={hasOpenRequestForRoutine || isRoutineInactive}
                     value={reason}
                     onChange={(event) => setReason(event.target.value)}
                     placeholder="Ej. Siento demasiada carga en el último circuito o necesito reemplazar un ejercicio..."
@@ -348,7 +381,8 @@ function ClientRoutines({
                   disabled={
                     isSubmittingAdjustment ||
                     !trainerId ||
-                    hasOpenRequestForRoutine
+                    hasOpenRequestForRoutine ||
+                    isRoutineInactive
                   }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#008d82] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#00776e] disabled:cursor-not-allowed disabled:opacity-55"
                 >

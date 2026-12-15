@@ -1,18 +1,23 @@
 import { useState } from 'react'
-import { BookOpen, Eye } from 'lucide-react'
+import { BookOpen, BicepsFlexed, Eye, Target } from 'lucide-react'
 
 import DescriptionDialog from '../common/DescriptionDialog'
 import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
+import type { MuscleGroup } from '../../../domain/entities/Exercise'
 import {
   attendsProgram,
   totalAttendedEnrollments,
   type TrainingProgramSummary,
 } from '../../../domain/entities/TrainingProgram'
+import { createProgramRepository } from '../../../infrastructure/repositories/programRepositoryFactory'
+
+const programRepository = createProgramRepository()
 
 /**
  * Lista los programas de entrenamiento del gimnasio y marca en cuáles puede
- * actuar el usuario. Incluye el total de inscripciones de los que atiende.
+ * actuar el usuario. Incluye el total de inscripciones de los que atiende y
+ * muestra el objetivo y los grupos musculares de cada programa en modales.
  */
 function ProgramsSection({
   programs,
@@ -22,7 +27,29 @@ function ProgramsSection({
   onViewRoutines: (programName: string) => void
 }) {
   const [selectedProgram, setSelectedProgram] = useState<TrainingProgramSummary | null>(null)
+  const [selectedObjective, setSelectedObjective] = useState<TrainingProgramSummary | null>(null)
+  const [muscleGroupsDialog, setMuscleGroupsDialog] = useState<{
+    program: TrainingProgramSummary
+    groups: MuscleGroup[] | null
+    error: boolean
+  } | null>(null)
   const totalEnrollments = totalAttendedEnrollments(programs)
+
+  /** Consulta los grupos musculares del programa y abre su modal. */
+  const openMuscleGroups = async (program: TrainingProgramSummary) => {
+    setMuscleGroupsDialog({ program, groups: null, error: false })
+
+    try {
+      const groups = await programRepository.getMuscleGroups(program.id)
+      setMuscleGroupsDialog((current) =>
+        current?.program.id === program.id ? { ...current, groups } : current,
+      )
+    } catch {
+      setMuscleGroupsDialog((current) =>
+        current?.program.id === program.id ? { ...current, error: true } : current,
+      )
+    }
+  }
 
   return (
     <SectionCard>
@@ -53,6 +80,7 @@ function ProgramsSection({
                 <th className="px-3 py-3 font-bold">Programa</th>
                 <th className="px-3 py-3 font-bold">Descripción</th>
                 <th className="px-3 py-3 font-bold">Objetivo</th>
+                <th className="px-3 py-3 font-bold">Grupos musculares</th>
                 <th className="px-3 py-3 font-bold">Activo</th>
                 <th className="px-3 py-3 font-bold">Rutinas</th>
                 <th className="px-3 py-3 font-bold">Inscripciones</th>
@@ -80,10 +108,35 @@ function ProgramsSection({
                         <span className="text-[#718783]">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-4 text-[#718783]">
-                      <p className="max-w-xs line-clamp-2" title={program.objective}>
-                        {program.objective || '—'}
-                      </p>
+                    <td className="px-3 py-4">
+                      {program.objective ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedObjective(program)}
+                          aria-label={`Leer objetivo de ${program.name}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c]"
+                        >
+                          <Target size={15} />
+                          Leer objetivo
+                        </button>
+                      ) : (
+                        <span className="text-[#718783]">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-4">
+                      <button
+                        type="button"
+                        disabled={!attended}
+                        title={
+                          attended ? undefined : 'No atiendes este programa'
+                        }
+                        onClick={() => void openMuscleGroups(program)}
+                        aria-label={`Ver grupos musculares de ${program.name}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
+                      >
+                        <BicepsFlexed size={15} />
+                        Ver grupos musculares
+                      </button>
                     </td>
                     <td className="px-3 py-4">
                       <span
@@ -128,6 +181,44 @@ function ProgramsSection({
           description={selectedProgram.description}
           onClose={() => setSelectedProgram(null)}
         />
+      )}
+
+      {selectedObjective && (
+        <DescriptionDialog
+          title={selectedObjective.name}
+          subtitle="Objetivo del programa"
+          description={selectedObjective.objective}
+          onClose={() => setSelectedObjective(null)}
+        />
+      )}
+
+      {muscleGroupsDialog && (
+        <DescriptionDialog
+          title={muscleGroupsDialog.program.name}
+          subtitle="Grupos musculares del programa"
+          closeLabel="Cerrar grupos musculares"
+          onClose={() => setMuscleGroupsDialog(null)}
+        >
+          {muscleGroupsDialog.error ? (
+            <p className="text-sm leading-6 text-rose-700">
+              No se pudieron cargar los grupos musculares.
+            </p>
+          ) : muscleGroupsDialog.groups === null ? (
+            <p className="text-sm leading-6 text-[#718783]">
+              Cargando grupos musculares…
+            </p>
+          ) : muscleGroupsDialog.groups.length === 0 ? (
+            <p className="text-sm leading-6 text-[#718783]">
+              Este programa no tiene grupos musculares definidos.
+            </p>
+          ) : (
+            <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-[#52716d]">
+              {muscleGroupsDialog.groups.map((group) => (
+                <li key={group.id}>{group.name}</li>
+              ))}
+            </ul>
+          )}
+        </DescriptionDialog>
       )}
     </SectionCard>
   )

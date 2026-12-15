@@ -32,6 +32,15 @@ export class MongoRoutineStructureDataSource
         });
     }
 
+    async clearByRoutineId(routineId: number): Promise<void> {
+        // Se conserva el documento y su versión para no romper referencias
+        // históricas; solo se eliminan los bloques y ejercicios.
+        await this.model.updateOne(
+            { _id: routineId },
+            { $set: { bloques: [] } },
+        );
+    }
+
     async deleteByRoutineId(routineId: number): Promise<void> {
         await this.model.deleteOne({ _id: routineId });
     }

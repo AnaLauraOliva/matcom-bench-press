@@ -82,7 +82,10 @@ class FakeRoutineAssignmentRequests
     implements IRoutineAssignmentRequestGateway
 {
     activeClient = true;
-    routine: IRoutineAssignmentRequestStatus | null = { approved: true };
+    routine: IRoutineAssignmentRequestStatus | null = {
+        approved: true,
+        isDeleted: false,
+    };
     requestableRoutines: IRequestableRoutine[] = [];
     assigned = false;
     sharedPrograms: number[] = [2];
@@ -272,7 +275,7 @@ describe("CreateRoutineAssignmentRequestInteractor", () => {
 
     test("rechaza una rutina no aprobada", async () => {
         const gateway = new FakeRoutineAssignmentRequests();
-        gateway.routine = { approved: false };
+        gateway.routine = { approved: false, isDeleted: false };
         const output = new CreateOutput();
         await new CreateRoutineAssignmentRequestInteractor(
             gateway,
@@ -496,6 +499,7 @@ const routine: IRoutineSummary = {
     programNames: ["Resistencia general"],
     assignedClientsCount: 0,
     automaticGeneration: true,
+    isDeleted: false,
     creatorSpecialty: "Acondicionamiento físico",
     validation: {
         status: "Aprobada",
