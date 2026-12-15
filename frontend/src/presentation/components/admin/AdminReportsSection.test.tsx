@@ -91,7 +91,16 @@ const GENERATED = {
 }
 
 const TOP_EXERCISES = {
-  program: PROGRAMS[0],
+  program: {
+    programId: 1,
+    name: 'Hipertrofia',
+    description: 'Programa de fuerza',
+    objective: 'Hipertrofia',
+    active: true,
+    routineCount: 4,
+    enrolledClientsCount: 10,
+    attends: false,
+  },
   totalFinalRoutines: 4,
   exercises: [
     {
@@ -105,9 +114,15 @@ const TOP_EXERCISES = {
     },
   ],
   byIntensity: [],
+  byMuscleGroup: [],
   summary: {
-    usageByIntensity: [{ intensity: 'ALTA', uses: 4, percentage: 100 }],
-    usageByMuscleGroup: [{ name: 'Pectorales', uses: 4, percentage: 100 }],
+    totalFinalRoutines: 4,
+    distinctExercises: 1,
+    totalUses: 4,
+    usageByIntensity: [{ intensity: 'ALTA', exercises: 1, uses: 4, percentage: 100 }],
+    usageByMuscleGroup: [
+      { muscleGroupId: 1, name: 'Pectorales', exercises: 1, uses: 4, percentage: 100 },
+    ],
   },
 }
 
@@ -125,7 +140,12 @@ const VALIDATIONS = {
       observations: 'Bien distribuida',
     },
   ],
-  summary: { approved: 1, rejected: 0 },
+  summary: {
+    total: 1,
+    approved: 1,
+    rejected: 0,
+    byMonth: [{ month: '2026-12', approved: 1, rejected: 0 }],
+  },
 }
 
 const COMPARISON = {
@@ -133,12 +153,26 @@ const COMPARISON = {
     id,
     name: `Rutina ${id === 1 ? 'A' : 'B'}`,
     programs: [PROGRAMS[0]],
+    validationStatus: 'Aprobada',
+    declaredParameters: {
+      exercisesNumber: 6,
+      strength: 0.6,
+      cardio: 0.2,
+      flexibility: 0.2,
+    },
     exerciseCount: 6,
     intensityDistribution: [{ intensity: 'Medio', exercises: 6, percentage: 100 }],
     muscleGroupDistribution: [
       { muscleGroupId: 1, name: 'Pectorales', exercises: 6, percentage: 100 },
     ],
-    criteria: [{ code: 'EXERCISE_COUNT', name: 'Cantidad coherente', status: 'MET' }],
+    criteria: [
+      {
+        code: 'EXERCISE_COUNT',
+        name: 'Cantidad coherente',
+        status: 'MET',
+        message: 'Contiene 6 ejercicios.',
+      },
+    ],
     balance: { criteriaMet: 1, criteriaEvaluated: 1, balanced: true },
   })),
   comparison: { balanceRanking: [] },
@@ -166,6 +200,7 @@ describe('AdminReportsSection', () => {
         byIntensity: [
           {
             intensity: 'BAJA',
+            level: 1,
             plannedExecutions: 4,
             completedExecutions: 4,
             completionRate: 100,
@@ -179,6 +214,9 @@ describe('AdminReportsSection', () => {
           programs: [PROGRAMS[0]],
           sessions: 3,
           clientCount: 2,
+          exerciseCount: 4,
+          plannedExercises: 12,
+          completedExercises: 10,
           averageCompletionRate: 80,
         },
       ],
@@ -190,12 +228,19 @@ describe('AdminReportsSection', () => {
       comparison: [],
     })
     mocks.getExerciseAbandonment.mockResolvedValue({
+      generatedAt: '2026-12-13T10:00:00.000Z',
       period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
-      summary: { exercisesAnalyzed: 0, abandonmentRate: 0 },
+      summary: {
+        exercisesAnalyzed: 0,
+        assignments: 0,
+        abandonedAssignments: 0,
+        abandonmentRate: 0,
+      },
       exercises: [],
     })
     mocks.getAdjustmentPerformance.mockResolvedValue({
       rows: [],
+      byLocationProgram: [],
       summary: { total: 0, above: 0, equal: 0, below: 0, noData: 0 },
     })
   })
@@ -307,6 +352,124 @@ describe('AdminReportsSection', () => {
     await waitFor(() =>
       expect(mocks.getRoutineComparison).toHaveBeenCalledWith([1, 2, 3]),
     )
+  })
+
+  it('maneja valores nulos en desempeño de rutinas, intensidad y ajustes', async () => {
+    mocks.getRoutinePerformance.mockResolvedValue({
+      summary: {
+        totalRoutines: 1,
+        totalSessions: 0,
+        totalClients: 0,
+        averageCompletionRate: null,
+        byIntensity: [
+          {
+            intensity: 'BAJA',
+            level: 1,
+            plannedExecutions: 0,
+            completedExecutions: 0,
+            completionRate: null,
+          },
+        ],
+      },
+      routines: [
+        {
+          routineId: 1,
+          routineName: 'Rutina sin sesiones',
+          programs: [PROGRAMS[0]],
+          sessions: 0,
+          clientCount: 0,
+          exerciseCount: 3,
+          plannedExercises: 0,
+          completedExercises: 0,
+          averageCompletionRate: null,
+        },
+      ],
+      comparison: [],
+    })
+
+    mocks.getIntensityPerformance.mockResolvedValue({
+      programs: [
+        {
+          programId: 1,
+          programName: 'Hipertrofia',
+          sessions: 0,
+          clients: 0,
+          correlation: {
+            coefficient: null,
+            strength: null,
+            direction: null,
+            dataPoints: 0,
+            explanation: 'Sin datos suficientes.',
+          },
+          byIntensity: [
+            {
+              intensity: 'BAJA',
+              level: 1,
+              clients: 0,
+              plannedExercises: 0,
+              completedExercises: 0,
+              averagePerformance: null,
+            },
+          ],
+          points: [],
+        },
+      ],
+      comparison: [],
+    })
+
+    mocks.getAdjustmentPerformance.mockResolvedValue({
+      rows: [
+        {
+          clientId: 9,
+          clientName: 'Light Yagami',
+          locationId: 1,
+          locationName: 'Sede Centro',
+          programId: 1,
+          programName: 'Hipertrofia',
+          adjustmentRequests: 1,
+          clientSessions: 0,
+          clientAverage: null,
+          locationSessions: 0,
+          locationAverage: null,
+          difference: null,
+          status: 'SIN_DATOS',
+        },
+        {
+          clientId: 9,
+          clientName: 'Light Yagami',
+          locationId: 1,
+          locationName: 'Sede Centro',
+          programId: 2,
+          programName: 'Resistencia',
+          adjustmentRequests: 1,
+          clientSessions: 2,
+          clientAverage: 80,
+          locationSessions: 4,
+          locationAverage: 75,
+          difference: 5,
+          status: 'POR_ENCIMA',
+        },
+      ],
+      byLocationProgram: [],
+      summary: { total: 2, above: 1, equal: 0, below: 0, noData: 1 },
+    })
+
+    render(<AdminReportsSection />)
+    await screen.findByText('Rutina A')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Desempeño en rutinas' }))
+    expect(await screen.findByText('Rutina sin sesiones')).toBeInTheDocument()
+    expect(screen.getByText('0 % · Sin ejecuciones')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Intensidad y desempeño' }))
+    expect(await screen.findByText('Correlación por programa')).toBeInTheDocument()
+    expect(
+      screen.getByText('Rendimiento por intensidad · Hipertrofia'),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ajustes' }))
+    expect(await screen.findByText('SIN_DATOS')).toBeInTheDocument()
+    expect(screen.getByText('+5 pp')).toBeInTheDocument()
   })
 
   it('muestra el error del backend sin ocultar los filtros', async () => {

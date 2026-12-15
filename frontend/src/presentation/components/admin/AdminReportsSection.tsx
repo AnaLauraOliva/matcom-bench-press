@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
-import type { AdminReport } from '../../../domain/entities/AdminReports'
 import type {
   AdjustmentPerformanceReport,
+  AdminReport,
   ExerciseAbandonmentReport,
   GeneratedRoutinesReport,
   IntensityPerformanceReport,
@@ -60,8 +60,8 @@ function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-function percent(value: number): string {
-  return `${value.toFixed(1)} %`
+function percent(value: number | null): string {
+  return value === null ? '—' : `${value.toFixed(1)} %`
 }
 
 /** Panel global de reportes del administrador (RF-22 a RF-31). */
@@ -98,7 +98,12 @@ function AdminReportsSection() {
           loadedPrograms.map(({ id, name }) => ({ id, name })),
         )
         setRoutines(loadedRoutines.map(({ id, name }) => ({ id, name })))
-        setValidators(loadedValidators)
+        setValidators(
+          loadedValidators.map(({ id, name }) => ({
+            id,
+            name: name ?? `Revisor #${id}`,
+          })),
+        )
       })
       .catch((loadError: unknown) => {
         if (!isActive) return
@@ -304,12 +309,12 @@ function AdminReportsSection() {
     {
       key: 'strength',
       label: 'Fuerza',
-      value: (row) => row.correlation.strength,
+      value: (row) => row.correlation.strength ?? '—',
     },
     {
       key: 'direction',
       label: 'Dirección',
-      value: (row) => row.correlation.direction,
+      value: (row) => row.correlation.direction ?? '—',
     },
   ]
 
@@ -348,7 +353,10 @@ function AdminReportsSection() {
     {
       key: 'difference',
       label: 'Diferencia',
-      value: (row) => `${row.difference > 0 ? '+' : ''}${row.difference} pp`,
+      value: (row) =>
+        row.difference === null
+          ? '—'
+          : `${row.difference > 0 ? '+' : ''}${row.difference} pp`,
     },
     { key: 'status', label: 'Estado', value: (row) => row.status },
   ]
@@ -459,7 +467,7 @@ function AdminReportsSection() {
             />
             <SectionCard>
               <h3 className="mb-4 font-bold text-[#214c48]">
-                Validaciones de {data.validator.name}
+                Validaciones de {data.validator.name ?? 'Revisor eliminado'}
               </h3>
               <ReportTable
                 columns={validationColumns}
@@ -481,7 +489,10 @@ function AdminReportsSection() {
               bars={data.summary.byIntensity.map((item) => ({
                 label: item.intensity,
                 value: item.completionRate ?? 0,
-                detail: `${item.completedExecutions}/${item.plannedExecutions}`,
+                detail:
+                  item.completionRate === null
+                    ? 'Sin ejecuciones'
+                    : `${item.completedExecutions}/${item.plannedExecutions}`,
               }))}
             />
             <SectionCard>
@@ -580,10 +591,14 @@ function AdminReportsSection() {
               <ReportBarChart
                 key={program.programId}
                 title={`Rendimiento por intensidad · ${program.programName}`}
+                unit=" %"
                 bars={program.byIntensity.map((item) => ({
                   label: item.intensity,
-                  value: item.averagePerformance,
-                  unit: ' %',
+                  value: item.averagePerformance ?? 0,
+                  detail:
+                    item.averagePerformance === null
+                      ? 'Sin ejecuciones'
+                      : `${item.completedExercises}/${item.plannedExercises}`,
                 }))}
               />
             ))}
@@ -644,7 +659,7 @@ function AdminReportsSection() {
               <ReportTable
                 columns={adjustmentColumns}
                 rows={data.rows}
-                rowKey={(row) => row.clientId}
+                rowKey={(row) => `${row.clientId}-${row.programId}`}
               />
             </SectionCard>
           </>
