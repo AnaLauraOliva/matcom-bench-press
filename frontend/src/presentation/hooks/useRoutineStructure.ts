@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { GetRoutineStructure } from '../../application/use-cases/routines/GetRoutineStructure'
-import { createRoutineRepository } from '../../infrastructure/repositories/routineRepositoryFactory'
+import { createRoutineRepository } from '../../infrastructure/repositories/routines/routineRepositoryFactory'
 import type { RoutineStructure, RoutineSummary } from '../../domain/entities/Routine'
 
 const getRoutineStructure = new GetRoutineStructure(createRoutineRepository())

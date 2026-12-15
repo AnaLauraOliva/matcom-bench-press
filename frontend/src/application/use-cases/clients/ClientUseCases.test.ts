@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MockClientRepository } from '../../../infrastructure/repositories/MockClientRepository'
+import { MockClientRepository } from '../../../infrastructure/repositories/clients/MockClientRepository'
 import { CancelAdjustmentRequest } from './CancelAdjustmentRequest'
 import { DeactivateAccount } from './DeactivateAccount'
 import { GetAdjustmentRequests } from './GetAdjustmentRequests'

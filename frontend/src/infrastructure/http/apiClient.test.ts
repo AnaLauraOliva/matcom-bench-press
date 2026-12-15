@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { UNAUTHORIZED_EVENT } from '../../application/events/authEvents'
 import type { AuthSession } from '../../application/dtos/auth'
-import { AUTH_SESSION_KEY } from '../repositories/LocalStorageSessionRepository'
+import { AUTH_SESSION_KEY } from '../repositories/auth/LocalStorageSessionRepository'
 
 import apiClient from './apiClient'
 
