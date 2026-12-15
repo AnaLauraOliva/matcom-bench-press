@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   approvedRoutinesForProgram,
+  canDeleteRoutine,
   formatDuration,
   pendingRoutinesToValidate,
   rejectedRoutinesToCorrect,
   routineMatchesSearch,
   totalAssignedClients,
+  type CanDeleteRoutineInput,
   type RoutineSummary,
 } from './Routine'
 import type { TrainingProgramSummary } from './TrainingProgram'
@@ -108,5 +110,72 @@ describe('rutinas', () => {
     expect(formatDuration(30)).toBe('30 s')
     expect(formatDuration(0)).toBeNull()
     expect(formatDuration(null)).toBeNull()
+  })
+
+  it('no permite eliminar una rutina con clientes asignados', () => {
+    const routines = [
+      routine({ id: 1, idCreator: 6, assignedClientsCount: 2 }),
+      routine({ id: 2, idCreator: 6, assignedClientsCount: 0 }),
+    ]
+    const input = (r: RoutineSummary): CanDeleteRoutineInput => ({
+      routine: r,
+      creatorId: 6,
+      isHeadTrainer: false,
+      validatableProgramNames: [],
+    })
+
+    expect(canDeleteRoutine(input(routines[0]))).toBe(false)
+    expect(canDeleteRoutine(input(routines[1]))).toBe(true)
+  })
+
+  it('permite al entrenador eliminar solo las rutinas que creó', () => {
+    const routines = [
+      routine({ id: 1, idCreator: 6, assignedClientsCount: 0 }),
+      routine({ id: 2, idCreator: 7, assignedClientsCount: 0 }),
+    ]
+    const input = (r: RoutineSummary): CanDeleteRoutineInput => ({
+      routine: r,
+      creatorId: 6,
+      isHeadTrainer: false,
+      validatableProgramNames: [],
+    })
+
+    expect(canDeleteRoutine(input(routines[0]))).toBe(true)
+    expect(canDeleteRoutine(input(routines[1]))).toBe(false)
+  })
+
+  it('permite al jefe de sala eliminar las rutinas de programas que puede validar', () => {
+    const routines = [
+      routine({ id: 1, idCreator: 7, programNames: ['Hipertrofia inicial'], assignedClientsCount: 0 }),
+      routine({ id: 2, idCreator: 7, programNames: ['Resistencia general'], assignedClientsCount: 0 }),
+      routine({ id: 3, idCreator: 7, programNames: ['Hipertrofia inicial', 'Resistencia general'], assignedClientsCount: 0 }),
+    ]
+    const programs = [
+      program({ id: 1, name: 'Hipertrofia inicial', canValidate: true }),
+      program({ id: 2, name: 'Resistencia general', canValidate: false }),
+    ]
+    const validatable = programs.filter((p) => p.canValidate).map((p) => p.name)
+    const input = (r: RoutineSummary): CanDeleteRoutineInput => ({
+      routine: r,
+      creatorId: 6,
+      isHeadTrainer: true,
+      validatableProgramNames: validatable,
+    })
+
+    expect(canDeleteRoutine(input(routines[0]))).toBe(true)
+    expect(canDeleteRoutine(input(routines[1]))).toBe(false)
+    expect(canDeleteRoutine(input(routines[2]))).toBe(false)
+  })
+
+  it('no permite al jefe de sala eliminar sin permiso de validación en ningún programa', () => {
+    const r = routine({ id: 1, idCreator: 7, programNames: ['Hipertrofia inicial'], assignedClientsCount: 0 })
+    const input: CanDeleteRoutineInput = {
+      routine: r,
+      creatorId: 6,
+      isHeadTrainer: true,
+      validatableProgramNames: [],
+    }
+
+    expect(canDeleteRoutine(input)).toBe(false)
   })
 })

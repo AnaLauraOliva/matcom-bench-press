@@ -592,4 +592,12 @@ export class MockRoutineRepository implements RoutineRepository {
       saveMockRoutineStructure(routineId, input)
     }
   }
+
+  async delete(routineId: number): Promise<void> {
+    const index = ROUTINES.findIndex((r) => r.id === routineId)
+    if (index !== -1) {
+      ROUTINES.splice(index, 1)
+      delete STRUCTURES[routineId]
+    }
+  }
 }

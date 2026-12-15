@@ -1,4 +1,4 @@
-import { ClipboardCheck, Eye } from 'lucide-react'
+import { ClipboardCheck, Eye, Trash2 } from 'lucide-react'
 
 import type { RoutineSummary, RoutineValidationStatus } from '../../../domain/entities/Routine'
 import { formatDate } from '../../utils/formatDate'
@@ -14,14 +14,17 @@ const STATUS_STYLES: Record<RoutineValidationStatus, string> = {
 /**
  * Tabla de rutinas visibles con el acceso a la estructura de cada una.
  *
- * La sección de Rutinas muestra estado, clientes y la acción "Ver"; la de
- * validación oculta esas columnas y ofrece la acción "Validar".
+ * La sección de Rutinas muestra estado, clientes, la acción "Ver" y una
+ * columna final de eliminar; la de validación oculta esas columnas y ofrece
+ * la acción "Validar".
  */
 function RoutineListTable({
   routines,
   creatorId,
   onViewStructure,
   onValidate,
+  onDelete,
+  canDelete,
   showStatus = true,
   showClients = true,
 }: {
@@ -29,10 +32,20 @@ function RoutineListTable({
   creatorId: number
   onViewStructure?: (routineId: number) => void
   onValidate?: (routineId: number) => void
+  onDelete?: (routineId: number) => void
+  canDelete?: (routine: RoutineSummary) => boolean
   showStatus?: boolean
   showClients?: boolean
 }) {
   const showAction = Boolean(onViewStructure || onValidate)
+
+  /** Motivo por el que no se puede borrar una rutina, o undefined si sí se puede. */
+  const deleteBlockedReason = (routine: RoutineSummary): string | undefined => {
+    if (canDelete?.(routine)) return undefined
+    return routine.assignedClientsCount > 0
+      ? 'No se puede borrar estando asignada a clientes'
+      : 'No tienes permiso para borrar esta rutina'
+  }
 
   return (
     <ScrollArea className="overflow-x-auto">
@@ -48,6 +61,7 @@ function RoutineListTable({
             {showAction && (
               <th className="px-3 py-3 font-bold">{onViewStructure ? 'Estructura' : ''}</th>
             )}
+            {onDelete && <th className="px-3 py-3" />}
           </tr>
         </thead>
         <tbody>
@@ -77,7 +91,7 @@ function RoutineListTable({
               )}
               {showAction && (
                 <td className="px-3 py-4">
-                  {onValidate ? (
+                  {onValidate && (
                     <button
                       type="button"
                       onClick={() => onValidate(routine.id)}
@@ -88,7 +102,8 @@ function RoutineListTable({
                       Validar
                       <ClipboardCheck size={15} />
                     </button>
-                  ) : onViewStructure ? (
+                  )}
+                  {onViewStructure && (
                     <button
                       type="button"
                       onClick={() => onViewStructure(routine.id)}
@@ -97,7 +112,22 @@ function RoutineListTable({
                       <Eye size={15} />
                       Ver
                     </button>
-                  ) : null}
+                  )}
+                </td>
+              )}
+              {onDelete && (
+                <td className="px-3 py-4">
+                  <button
+                    type="button"
+                    disabled={!canDelete?.(routine)}
+                    title={deleteBlockedReason(routine)}
+                    onClick={() => onDelete(routine.id)}
+                    aria-label={`Eliminar ${routine.name}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 transition hover:text-rose-700 disabled:cursor-not-allowed disabled:text-[#b3c1bf]"
+                  >
+                    <Trash2 size={15} />
+                    Eliminar
+                  </button>
                 </td>
               )}
             </tr>

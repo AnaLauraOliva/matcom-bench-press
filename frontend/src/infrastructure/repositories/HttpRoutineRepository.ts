@@ -56,6 +56,10 @@ export class HttpRoutineRepository implements RoutineRepository {
     await apiClient.put(`/routines/${routineId}`, input)
   }
 
+  async delete(routineId: number): Promise<void> {
+    await apiClient.delete(`/routines/${routineId}`)
+  }
+
   private fetchPage(page: number): Promise<ApiRoutinePage> {
     return apiClient
       .get<ApiRoutinePage>('/routines', {

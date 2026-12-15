@@ -12,6 +12,7 @@ import { GetExercises } from '../../application/use-cases/exercises/GetExercises
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import { GetPrograms } from '../../application/use-cases/programs/GetPrograms'
 import { GetRoutines } from '../../application/use-cases/routines/GetRoutines'
+import { DeleteRoutine } from '../../application/use-cases/routines/DeleteRoutine'
 import { ValidateRoutine } from '../../application/use-cases/routines/ValidateRoutine'
 import { createAdjustmentRequestRepository } from '../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
@@ -60,6 +61,7 @@ const programRepository = createProgramRepository()
 const getPrograms = new GetPrograms(programRepository)
 const routineRepository = createRoutineRepository()
 const getRoutines = new GetRoutines(routineRepository)
+const deleteRoutine = new DeleteRoutine(routineRepository)
 const validateRoutine = new ValidateRoutine(createRoutineValidationRepository())
 const routineAssignmentRepository = createRoutineAssignmentRepository()
 const getClientEnrollments = new GetClientEnrollments(routineAssignmentRepository)
@@ -257,6 +259,12 @@ function TrainerPage() {
     }
 
     await refreshAdjustmentRequests()
+  }
+
+  /** Elimina una rutina y la retira del listado sin recargar la página. */
+  const handleDeleteRoutine = async (routineId: number) => {
+    await deleteRoutine.execute(routineId)
+    setRoutines((current) => current.filter((routine) => routine.id !== routineId))
   }
 
   /** Vuelve a cargar rutinas y programas tras generar una, para que se vean
@@ -483,7 +491,10 @@ function TrainerPage() {
                   <RoutinesSection
                     routines={routines}
                     creatorId={session?.user.idUser ?? 0}
+                    isHeadTrainer={isHeadTrainer}
+                    programs={programs}
                     initialSearch={routineSearchTerm}
+                    onDelete={handleDeleteRoutine}
                   />
                 )}
 
