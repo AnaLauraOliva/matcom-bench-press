@@ -40,7 +40,8 @@ function signatureOf(
  *
  * La estructura se compara por identificadores de ejercicio (no por orden ni
  * por series) para detectar duplicados aunque difiera la distribución en
- * bloques. Las rutinas sin estructura no se agrupan con las que sí la tienen.
+ * bloques. Las rutinas sin estructura o marcadas como creadas forzadamente
+ * (`force: true`) no se agrupan como duplicadas.
  */
 export function findDuplicateRoutineGroups(
   routines: readonly RoutineSummary[],
@@ -49,6 +50,8 @@ export function findDuplicateRoutineGroups(
   const groups = new Map<string, DuplicateRoutineGroup>()
 
   for (const routine of routines) {
+    if (routine.force) continue
+
     const structure = structures.get(routine.id)
     if (!structure?.hasStructure) continue
 

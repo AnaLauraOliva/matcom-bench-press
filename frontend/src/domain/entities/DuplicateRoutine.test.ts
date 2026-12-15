@@ -14,6 +14,7 @@ function routine(
   id: number,
   name: string,
   programNames: string[] = ['Hipertrofia'],
+  force?: boolean,
 ): RoutineSummary {
   return {
     id,
@@ -24,6 +25,7 @@ function routine(
     programNames,
     assignedClientsCount: 0,
     validationStatus: 'Aprobada',
+    ...(force !== undefined ? { force } : {}),
   }
 }
 
@@ -93,6 +95,37 @@ describe('findDuplicateRoutineGroups', () => {
     )
 
     expect(groups).toEqual([])
+  })
+
+  it('excluye las rutinas marcadas como forzadas', () => {
+    const onlyOneRegular = findDuplicateRoutineGroups(
+      [
+        routine(1, 'Fuerza total', ['Hipertrofia'], false),
+        routine(2, 'Fuerza total', ['Hipertrofia'], true),
+      ],
+      new Map([
+        [1, structure([block([4])])],
+        [2, structure([block([4])])],
+      ]),
+    )
+    expect(onlyOneRegular).toEqual([])
+
+    const twoRegularAndOneForced = findDuplicateRoutineGroups(
+      [
+        routine(1, 'Fuerza total', ['Hipertrofia']),
+        routine(2, 'Fuerza total', ['Hipertrofia']),
+        routine(3, 'Fuerza total', ['Hipertrofia'], true),
+      ],
+      new Map([
+        [1, structure([block([4])])],
+        [2, structure([block([4])])],
+        [3, structure([block([4])])],
+      ]),
+    )
+    expect(twoRegularAndOneForced).toHaveLength(1)
+    expect(twoRegularAndOneForced[0].routines.map((item) => item.id)).toEqual([
+      1, 2,
+    ])
   })
 
   it('incluye los ejercicios de bloques anidados en la comparación', () => {

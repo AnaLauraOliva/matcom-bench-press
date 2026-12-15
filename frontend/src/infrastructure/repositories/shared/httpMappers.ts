@@ -138,6 +138,7 @@ export type ApiRoutineSummary = {
   creatorSpecialty?: string
   assignmentState?: RoutineAssignmentState
   active?: boolean
+  force?: boolean
   validation: {
     status: RoutineValidationStatus
     observations?: string | null
@@ -276,6 +277,7 @@ export function mapRoutine(routine: ApiRoutineSummary): RoutineSummary {
     assignedClientsCount: routine.assignedClientsCount,
     validationStatus: routine.validation.status,
     validationObservations: routine.validation.observations,
+    ...(routine.force !== undefined ? { force: routine.force } : {}),
   }
 }
 
