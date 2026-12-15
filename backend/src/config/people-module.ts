@@ -28,7 +28,7 @@ export interface IPeopleModuleDependencies {
     readonly sessions: SessionResolver;
 }
 
-// Cableado de la gestión de entrenadores y clientes
+// Cableado de la gestión de administradores, entrenadores y clientes
 export function createPeopleControllers({ prisma, sessions }: IPeopleModuleDependencies) {
     const trainers = new TrainerGatewayImpl(new PrismaTrainerDataSource(prisma));
     const clients = new ClientGatewayImpl(new PrismaClientDataSource(prisma));
