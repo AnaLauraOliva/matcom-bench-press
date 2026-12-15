@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RegisterClient } from './RegisterClient'
-import { MockAuthRepository } from '../../../infrastructure/repositories/MockAuthRepository'
+import { MockAuthRepository } from '../../../infrastructure/repositories/auth/MockAuthRepository'
 
 // Verifica que el caso de uso registra con los datos del formulario.
 describe('RegisterClient', () => {

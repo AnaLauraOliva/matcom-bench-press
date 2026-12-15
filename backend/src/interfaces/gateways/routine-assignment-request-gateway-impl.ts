@@ -7,6 +7,7 @@ import type {
     IRoutineAssignmentRequest,
     RoutineAssignmentRequestType,
 } from "../../domain/entities/routine-assignment-request.js";
+import type { IRequestableRoutine } from "../../domain/entities/requestable-routine.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 import type {
     IRoutineAssignmentRequestDataSource,
@@ -35,6 +36,12 @@ export class RoutineAssignmentRequestGatewayImpl
 
     isActiveClient(clientId: number): Promise<boolean> {
         return this.dataSource.isActiveClient(clientId);
+    }
+
+    findRoutinesSharingActiveProgram(
+        clientId: number,
+    ): Promise<readonly IRequestableRoutine[]> {
+        return this.dataSource.findRoutinesSharingActiveProgram(clientId);
     }
 
     findRoutine(

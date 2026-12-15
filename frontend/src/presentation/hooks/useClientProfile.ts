@@ -10,8 +10,8 @@ import type {
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type { Location } from '../../domain/entities/Location'
-import { createClientRepository } from '../../infrastructure/repositories/clientRepositoryFactory'
-import { createLocationRepository } from '../../infrastructure/repositories/locationRepositoryFactory'
+import { createClientRepository } from '../../infrastructure/repositories/clients/clientRepositoryFactory'
+import { createLocationRepository } from '../../infrastructure/repositories/locations/locationRepositoryFactory'
 
 /**
  * ViewModel encargado del perfil del cliente, sedes disponibles,

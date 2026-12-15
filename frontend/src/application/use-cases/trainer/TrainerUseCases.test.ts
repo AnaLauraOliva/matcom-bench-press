@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MockTrainerProfileRepository } from '../../../infrastructure/repositories/MockTrainerProfileRepository'
+import { MockTrainerProfileRepository } from '../../../infrastructure/repositories/trainer/MockTrainerProfileRepository'
 import { DeactivateTrainerAccount } from './DeactivateTrainerAccount'
 import { GetTrainerProfile } from './GetTrainerProfile'
 import { UpdateTrainerProfile } from './UpdateTrainerProfile'

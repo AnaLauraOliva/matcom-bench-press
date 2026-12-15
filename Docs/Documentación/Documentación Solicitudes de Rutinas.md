@@ -127,7 +127,42 @@ Errores:
 | `409` | `ROUTINE_NOT_SHARED_WITH_CLIENT` | La rutina no comparte ningún programa activo con una inscripción `Activo` del cliente. |
 | `409` | `ROUTINE_ASSIGNMENT_REQUEST_ALREADY_EXISTS` | Ya hay una solicitud pendiente para el par cliente-rutina. |
 
-### 4.2 Listar solicitudes pendientes
+### 4.2 Listar rutinas solicitables
+
+```http
+GET /api/request/routine_assignment/options?clientId=9
+```
+
+Respuesta `200`:
+
+```json
+{
+  "clientId": 9,
+  "routines": [
+    {
+      "id": 2,
+      "name": "Resistencia básica",
+      "exercises": ["Press banca", "Sentadilla"],
+      "idCreator": 7,
+      "creatorName": "Anthony Stark",
+      "programs": [
+        { "id": 3, "name": "Fuerza total" },
+        { "id": 5, "name": "Resistencia general" }
+      ]
+    }
+  ]
+}
+```
+
+Reglas:
+
+- Solo el propio `CLIENT` puede consultarlo (`403 ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED` en caso contrario).
+- El cliente debe existir y estar activo (`404 CLIENT_NOT_FOUND`).
+- Devuelve todas las rutinas que pertenecen a al menos un programa activo en el que el cliente tiene una inscripción `Activo`.
+- Cada rutina incluye `id`, `name`, los nombres de sus `exercises`, `idCreator`, `creatorName` y `programs`, un arreglo de `{ id, name }` con los programas activos que comparte con el cliente. No incluye la estructura de bloques.
+- Es un listado no ordenable: no acepta `sortBy` ni `sortOrder`.
+
+### 4.3 Listar solicitudes pendientes
 
 ```http
 GET /api/request/routine_assignment?date=2026-12-11
@@ -163,7 +198,7 @@ Respuesta `200`:
 - `sortOrder` es opcional y acepta `asc` o `desc`. Por defecto se ordena por fecha descendente y, a igual fecha, por `idRequest` descendente.
 - Errores `400 INVALID_DATA`: fecha con formato inválido, `date` combinado con `dateFrom`/`dateTo`, `dateFrom` posterior a `dateTo`, o `type`/`sortBy`/`sortOrder` fuera de los valores permitidos.
 
-### 4.3 Rechazar o cancelar una solicitud
+### 4.4 Rechazar o cancelar una solicitud
 
 ```http
 DELETE /api/request/routine_assignment/:id
@@ -176,7 +211,7 @@ Respuesta `204` sin cuerpo.
 - `TRAINER` / `HEAD_TRAINER` solo las que puede atender por completo.
 - Si la solicitud no existe o el actor no tiene alcance sobre ella, se devuelve `404 ROUTINE_ASSIGNMENT_REQUEST_NOT_FOUND`.
 
-### 4.4 Aceptar una solicitud
+### 4.5 Aceptar una solicitud
 
 La aceptación reutiliza el endpoint existente de asignación de rutinas:
 

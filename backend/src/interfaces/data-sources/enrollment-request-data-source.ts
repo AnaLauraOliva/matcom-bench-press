@@ -7,6 +7,7 @@ import type {
     IEnrollmentRequest,
 } from "../../domain/entities/enrollment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
+import type { IRequestOption } from "../../application/models/request-option-response.js";
 
 export interface IEnrollmentRequestRecord
     extends Omit<IEnrollmentRequest, "id"> {
@@ -15,6 +16,7 @@ export interface IEnrollmentRequestRecord
 
 export interface IEnrollmentRequestDataSource {
     isActiveClient(idClient: number): Promise<boolean>;
+    findActivePrograms(): Promise<readonly IRequestOption[]>;
     findProgram(idProgram: number): Promise<IProgramEnrollmentRequestStatus | null>;
     exists(idClient: number, idProgram: number): Promise<boolean>;
     create(

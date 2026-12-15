@@ -9,6 +9,11 @@ export const createEnrollmentRequestBodySchema = z.object({
     programId: z.number().int().positive(),
 });
 
+// Query de GET /api/request/training_program/options
+export const activeProgramsQuerySchema = z.object({
+    clientId: z.coerce.number().int().positive(),
+});
+
 export const listEnrollmentRequestsQuerySchema = z
     .object({
         // Texto libre sobre el nombre del cliente y del programa.

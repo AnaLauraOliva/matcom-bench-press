@@ -4,46 +4,6 @@ import type {
 } from '../../../domain/entities/ClientTraining'
 import type { IntensityLevel } from '../../../domain/entities/Exercise'
 
-/** Columnas ordenables en la tabla de resultados de progreso. */
-export type ProgressSortColumn =
-  | 'executedAt'
-  | 'routineName'
-  | 'programName'
-  | 'durationMinutes'
-  | 'completedCount'
-  | 'completionRate'
-
-/** Dirección de ordenamiento de la tabla. */
-export type SortDirection = 'asc' | 'desc'
-
-/**
- * Estrategias de comparación por columna (patrón Strategy + OCP).
- * Permite ordenar cada columna según las necesidades del usuario sin
- * condicionales repetitivos.
- */
-const PROGRESS_SORT_STRATEGIES: Record<
-  ProgressSortColumn,
-  (a: SessionProgressRow, b: SessionProgressRow) => number
-> = {
-  executedAt: (a, b) => a.executedAt.localeCompare(b.executedAt),
-  routineName: (a, b) => a.routineName.localeCompare(b.routineName),
-  programName: (a, b) => a.programName.localeCompare(b.programName),
-  durationMinutes: (a, b) => a.durationMinutes - b.durationMinutes,
-  completedCount: (a, b) => a.completedCount - b.completedCount,
-  completionRate: (a, b) => a.completionRate - b.completionRate,
-}
-
-/** Ordena una copia inmutable de las filas del reporte según columna y dirección. */
-export function sortProgressRows(
-  rows: SessionProgressRow[],
-  column: ProgressSortColumn,
-  direction: SortDirection,
-): SessionProgressRow[] {
-  const comparator = PROGRESS_SORT_STRATEGIES[column]
-  const factor = direction === 'asc' ? 1 : -1
-  return [...rows].sort((a, b) => comparator(a, b) * factor)
-}
-
 const INTENSITY_BAR_COLORS: Record<IntensityLevel, string> = {
   Bajo: '#00a699',
   Medio: '#00645d',
@@ -89,10 +49,11 @@ export function IntensityCompletionChart({
 
               <svg
                 viewBox="0 0 100 6"
-                className="h-3 w-full overflow-hidden rounded-full bg-[#edf4f2]"
+                className="h-3 w-full overflow-hidden rounded-full"
                 role="img"
                 aria-label={`Intensidad ${item.intensity}: ${item.completionRate}% de finalización`}
               >
+                <rect x="0" y="0" width="100" height="6" rx="3" fill="#edf4f2" />
                 <rect
                   x="0"
                   y="0"
@@ -151,10 +112,10 @@ export function SessionEvolutionChart({
         Porcentaje de cumplimiento en las últimas {ordered.length} sesiones
       </p>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 overflow-x-auto print:overflow-visible">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-44 w-full min-w-80"
+          className="h-44 w-full min-w-80 print:min-w-0"
           role="img"
           aria-label="Gráfico de evolución de cumplimiento por sesión"
         >

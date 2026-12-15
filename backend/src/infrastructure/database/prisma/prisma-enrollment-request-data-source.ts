@@ -132,6 +132,17 @@ export class PrismaEnrollmentRequestDataSource
         return row?.user.active === true;
     }
 
+    async findActivePrograms() {
+        const rows = await this.prisma.trainingProgram.findMany({
+            where: { active: true },
+            select: { idProgram: true, name: true },
+            // No es un listado ordenable, pero el orden alfabético hace que la
+            // respuesta sea estable entre llamadas.
+            orderBy: [{ name: "asc" }, { idProgram: "asc" }],
+        });
+        return rows.map((row) => ({ id: row.idProgram, name: row.name }));
+    }
+
     findProgram(
         idProgram: number,
     ): Promise<IProgramEnrollmentRequestStatus | null> {

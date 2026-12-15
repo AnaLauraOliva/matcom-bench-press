@@ -7,15 +7,17 @@ import type {
   ExerciseAbandonmentReport,
 } from '../../../domain/entities/ClientTraining'
 import { formatDate } from '../../utils/formatDate'
+import {
+  sortProgressRows,
+  type ProgressSortColumn,
+  type SortDirection,
+} from '../../utils/sortProgressRows'
 import CustomSelect from './CustomSelect'
 import ExportPdfButton from './ExportPdfButton'
 import ScrollArea from './ScrollArea'
 import {
   IntensityCompletionChart,
   SessionEvolutionChart,
-  sortProgressRows,
-  type ProgressSortColumn,
-  type SortDirection,
 } from './ClientProgressCharts'
 
 /** Opción genérica de filtro para programa o rutina (ISP). */
@@ -73,7 +75,7 @@ type ClientProgressReportViewProps = {
  * incluye filtros por programa, rutina y fechas, gráficos SVG, tabla
  * ordenable, top de abandono (RF-28) y exportación a PDF.
  */
-function ClientProgressReportView({
+export function ClientProgressReportView({
   clientName,
   programs,
   routines,
@@ -313,8 +315,8 @@ function ClientProgressReportView({
                   No hay sesiones registradas para los filtros seleccionados.
                 </p>
               ) : (
-                <ScrollArea className="overflow-x-auto">
-                  <table className="w-full min-w-160 text-left text-sm">
+                <ScrollArea className="overflow-x-auto print:overflow-visible">
+                  <table className="w-full min-w-160 text-left text-sm print:min-w-0">
                     <thead>
                       <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
                         {(

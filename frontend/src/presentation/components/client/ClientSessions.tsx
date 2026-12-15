@@ -11,10 +11,10 @@ import type {
 } from '../../../domain/entities/ClientTraining'
 import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
-import ClientProgressReportView from '../common/ClientProgressReportView'
+import { ClientProgressReportView } from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
-import { extractRoutineExercises } from './routineBlockStrategies'
+import { extractRoutineExercises } from '../../utils/extractRoutineExercises'
 
 type ClientSessionsProps = {
   clientName: string
@@ -35,7 +35,7 @@ type ClientSessionsProps = {
 type SessionsTab = 'log' | 'reports'
 
 /**
- * Gestiona el registro de sesiones ejecutadas ante una rutina activa
+ * Gestiona el registro de sesiones ejecutadas ante una rutina asignada activa
  * y delega la pestaña de reportes al componente compartido `ClientProgressReportView`.
  */
 function ClientSessions({
@@ -44,46 +44,36 @@ function ClientSessions({
   sessions,
   enrolledPrograms,
   progressReport,
-  abandonmentReport = null,
   selectedProgramId,
   selectedRoutineId,
-  selectedDateFrom,
-  selectedDateTo,
   isLoggingSession,
   onLogSession,
   onFilterProgress,
 }: ClientSessionsProps) {
   const [activeTab, setActiveTab] = useState<SessionsTab>('log')
 
-  const defaultRoutineId =
-    routines.find((routine) => routine.isActive)?.id ?? routines[0]?.id ?? 0
+  const activeRoutines = useMemo(
+    () => routines.filter((routine) => routine.isActive),
+    [routines],
+  )
+
+  const defaultRoutineId = activeRoutines[0]?.id ?? 0
   const [routineId, setRoutineId] = useState<string>(
     defaultRoutineId ? String(defaultRoutineId) : '',
   )
-  const [sessionDate, setSessionDate] = useState('')
   const [durationMinutes, setDurationMinutes] = useState('45')
   const [overallNotes, setOverallNotes] = useState('')
   const [completedMap, setCompletedMap] = useState<Record<number, boolean>>({})
-  const [exerciseNotesMap, setExerciseNotesMap] = useState<
-    Record<number, string>
-  >({})
   const [logError, setLogError] = useState<string | null>(null)
   const [logSuccess, setLogSuccess] = useState<string | null>(null)
 
   const selectedRoutine = useMemo(
     () =>
-      routines.find((item) => String(item.id) === routineId) ??
-      routines.find((item) => item.isActive) ??
-      routines[0] ??
+      activeRoutines.find((item) => String(item.id) === routineId) ??
+      activeRoutines[0] ??
       null,
-    [routineId, routines],
+    [activeRoutines, routineId],
   )
-
-  const isRoutineActive =
-    selectedRoutine !== null &&
-    (selectedRoutine.assignmentState === undefined
-      ? selectedRoutine.isActive
-      : selectedRoutine.assignmentState === 'Activo')
 
   const routineExercises = useMemo(
     () => (selectedRoutine ? extractRoutineExercises(selectedRoutine) : []),
@@ -109,8 +99,6 @@ function ClientSessions({
       ? Math.round((completedPreviewCount / routineExercises.length) * 100)
       : 0
 
-  const todayIso = new Date().toISOString().slice(0, 10)
-
   const handleLogSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selectedRoutine || routineExercises.length === 0) return
@@ -121,25 +109,18 @@ function ClientSessions({
     try {
       await onLogSession({
         routineId: selectedRoutine.id,
-        ...(sessionDate ? { date: sessionDate } : {}),
         durationMinutes: Number(durationMinutes),
         overallNotes,
-        exerciseResults: routineExercises.map((exercise) => {
-          const note = exerciseNotesMap[exercise.exerciseId]?.trim()
-          return {
-            exerciseId: exercise.exerciseId,
-            exerciseName: exercise.exerciseName,
-            intensity: exercise.intensity,
-            completed: isExerciseCompleted(exercise.exerciseId),
-            ...(note ? { notes: note } : {}),
-          }
-        }),
+        exerciseResults: routineExercises.map((exercise) => ({
+          exerciseId: exercise.exerciseId,
+          exerciseName: exercise.exerciseName,
+          intensity: exercise.intensity,
+          completed: isExerciseCompleted(exercise.exerciseId),
+        })),
       })
 
-      setSessionDate('')
       setOverallNotes('')
       setCompletedMap({})
-      setExerciseNotesMap({})
       setLogSuccess(
         'Sesión registrada correctamente. Tu reporte de progreso fue actualizado.',
       )
@@ -198,64 +179,45 @@ function ClientSessions({
                   Registrar sesión ejecutada
                 </h2>
                 <p className="mt-0.5 text-xs text-[#91a29f]">
-                  Marca los ejercicios completados de tu rutina
+                  Marca los ejercicios completados de tu rutina activa
                 </p>
               </div>
             </div>
 
             {!selectedRoutine ? (
               <p className="py-8 text-center text-sm text-[#91a29f]">
-                No tienes rutinas asignadas para registrar sesiones.
+                No tienes rutinas en estado Activo para registrar sesiones.
               </p>
             ) : (
               <form onSubmit={handleLogSubmit} className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="text-xs font-semibold text-[#52716d] sm:col-span-2">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="text-xs font-semibold text-[#52716d]">
                     <span className="mb-2 block">Rutina ejecutada</span>
                     <CustomSelect
                       value={String(selectedRoutine.id)}
                       placeholder="Selecciona una rutina"
-                      options={routines.map((item) => ({
+                      options={activeRoutines.map((item) => ({
                         value: String(item.id),
-                        label: item.isActive
-                          ? `${item.name} (Activa)`
-                          : `${item.name} (${item.assignmentState ?? 'Inactiva'})`,
+                        label: `${item.name} (Activa)`,
                       }))}
                       onChange={(value) => {
                         setRoutineId(value)
                         setCompletedMap({})
-                        setExerciseNotesMap({})
                       }}
                     />
                   </div>
 
                   <label className="block text-xs font-semibold text-[#52716d]">
-                    <span className="mb-2 block">Duración total (min)</span>
+                    <span className="mb-2 block">Duración total (minutos)</span>
                     <NumberField
                       name="durationMinutes"
                       value={durationMinutes}
+                      min={1}
+                      max={1439}
                       onChange={setDurationMinutes}
                     />
                   </label>
                 </div>
-
-                <label className="block text-xs font-semibold text-[#52716d] sm:max-w-xs">
-                  Fecha de ejecución (opcional, hoy por defecto)
-                  <input
-                    type="date"
-                    max={todayIso}
-                    value={sessionDate}
-                    onChange={(event) => setSessionDate(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-[#dce8e7] bg-[#fbfdfd] px-3 py-2.5 text-sm font-normal text-[#173f3d] outline-none focus:border-[#00a699]"
-                  />
-                </label>
-
-                {!isRoutineActive && (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                    Solo puedes registrar sesiones en rutinas asignadas en estado
-                    Activo.
-                  </p>
-                )}
 
                 <div>
                   <div className="mb-2 flex items-center justify-between text-xs">
@@ -277,50 +239,31 @@ function ClientSessions({
                       {routineExercises.map((exercise) => {
                         const checked = isExerciseCompleted(exercise.exerciseId)
                         return (
-                          <div
+                          <label
                             key={exercise.exerciseId}
-                            className={`rounded-lg border px-3 py-2.5 text-sm transition ${
+                            className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition ${
                               checked
                                 ? 'border-[#9cd5ce] bg-[#eaf5f3]/70 text-[#124744]'
                                 : 'border-[#edf2f1] bg-white text-[#718783]'
                             }`}
                           >
-                            <label className="flex cursor-pointer items-center justify-between gap-3">
-                              <div className="flex items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() =>
-                                    toggleExerciseCompletion(
-                                      exercise.exerciseId,
-                                    )
-                                  }
-                                  className="size-4 accent-[#008d82]"
-                                />
-                                <span className="font-semibold">
-                                  {exercise.exerciseName}
-                                </span>
-                              </div>
-                              <span className="text-xs text-[#78908d]">
-                                {exercise.intensity}
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  toggleExerciseCompletion(exercise.exerciseId)
+                                }
+                                className="size-4 accent-[#008d82]"
+                              />
+                              <span className="font-semibold">
+                                {exercise.exerciseName}
                               </span>
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={200}
-                              value={
-                                exerciseNotesMap[exercise.exerciseId] ?? ''
-                              }
-                              onChange={(event) =>
-                                setExerciseNotesMap((current) => ({
-                                  ...current,
-                                  [exercise.exerciseId]: event.target.value,
-                                }))
-                              }
-                              placeholder="Nota opcional del ejercicio..."
-                              className="mt-2 w-full rounded-lg border border-[#dce8e7] bg-white/80 px-2.5 py-1.5 text-xs text-[#315652] outline-none focus:border-[#00a699]"
-                            />
-                          </div>
+                            </div>
+                            <span className="text-xs text-[#78908d]">
+                              {exercise.intensity}
+                            </span>
+                          </label>
                         )
                       })}
                     </div>
@@ -331,7 +274,7 @@ function ClientSessions({
                   Notas de la sesión (opcional)
                   <textarea
                     rows={3}
-                    maxLength={250}
+                    maxLength={1000}
                     value={overallNotes}
                     onChange={(event) => setOverallNotes(event.target.value)}
                     placeholder="Sensaciones, fatiga, pesos utilizados o comentarios..."
@@ -360,11 +303,7 @@ function ClientSessions({
 
                 <button
                   type="submit"
-                  disabled={
-                    !isRoutineActive ||
-                    isLoggingSession ||
-                    routineExercises.length === 0
-                  }
+                  disabled={isLoggingSession || routineExercises.length === 0}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#00645d] disabled:opacity-60 sm:w-auto"
                 >
                   <CheckCircle2 size={16} />
@@ -441,11 +380,8 @@ function ClientSessions({
             name: routine.name,
           }))}
           report={progressReport}
-          abandonmentReport={abandonmentReport}
           selectedProgramId={selectedProgramId}
           selectedRoutineId={selectedRoutineId}
-          selectedDateFrom={selectedDateFrom}
-          selectedDateTo={selectedDateTo}
           onFilterChange={onFilterProgress}
         />
       )}

@@ -131,7 +131,32 @@ Errores:
 | `409` | `PROGRAM_INACTIVE` | El programa está inactivo. |
 | `409` | `ENROLLMENT_REQUEST_ALREADY_EXISTS` | Ya existe una solicitud pendiente para ese par. |
 
-### 4.2 Listar solicitudes pendientes
+### 4.2 Listar programas activos para la solicitud
+
+```http
+GET /api/request/training_program/options?clientId=9
+```
+
+Respuesta `200`:
+
+```json
+{
+  "clientId": 9,
+  "programs": [
+    { "id": 1, "name": "Hipertrofia inicial" },
+    { "id": 3, "name": "Movilidad y Bienestar" }
+  ]
+}
+```
+
+Reglas:
+
+- Solo el propio `CLIENT` puede consultarlo (`403 ENROLLMENT_REQUEST_ACCESS_DENIED` si no es `CLIENT` o si `clientId` no es el suyo).
+- El cliente debe existir y estar activo (`404 CLIENT_NOT_FOUND`).
+- Devuelve todos los programas con `active = true`, con su `id` y `name`.
+- Es un listado no ordenable: no acepta `sortBy` ni `sortOrder`.
+
+### 4.3 Listar solicitudes pendientes
 
 ```http
 GET /api/request/training_program
@@ -171,7 +196,7 @@ Reglas:
 
 Errores: `400 INVALID_DATA` si una fecha tiene un formato inválido, si se combinan `date` y el rango `dateFrom`/`dateTo`, si `dateFrom` es posterior a `dateTo`, o si `type`, `sortBy` o `sortOrder` no pertenecen a los valores permitidos; además, los errores de sesión habituales.
 
-### 4.3 Rechazar o cancelar una solicitud
+### 4.4 Rechazar o cancelar una solicitud
 
 ```http
 DELETE /api/request/training_program/:id
@@ -194,7 +219,7 @@ Errores:
 | `400` | `INVALID_DATA` | `:id` no es un entero positivo. |
 | `404` | `ENROLLMENT_REQUEST_NOT_FOUND` | No existe, no pertenece al cliente o el entrenador no atiende el programa. |
 
-### 4.4 Solicitar baja o reasignación (`PATCH` de la inscripción)
+### 4.5 Solicitar baja o reasignación (`PATCH` de la inscripción)
 
 El cliente reutiliza el endpoint de cambio de estado de una inscripción existente:
 
@@ -250,7 +275,7 @@ Errores adicionales:
 
 El mismo `PATCH`, usado por un `ADMIN`, sigue cambiando el estado directamente (ver sección 5).
 
-### 4.5 Aceptar una solicitud
+### 4.6 Aceptar una solicitud
 
 ```http
 POST /api/programs/:id/clients

@@ -51,15 +51,15 @@ const PROGRAM_SORT_STRATEGIES: Record<
 }
 
 type ClientProgramsSectionProps = {
-  gymPrograms: GymProgram[]
+  gymPrograms?: GymProgram[]
   enrolledPrograms: ClientProgram[]
-  enrollmentRequests: ProgramEnrollmentRequest[]
-  isSubmittingRequest: boolean
-  onRequestProgramChange: (
+  enrollmentRequests?: ProgramEnrollmentRequest[]
+  isSubmittingRequest?: boolean
+  onRequestProgramChange?: (
     programId: number,
     action: 'enroll' | 'reactivate' | 'drop',
   ) => Promise<ProgramEnrollmentRequest>
-  onCancelEnrollmentRequest: (requestId: number) => Promise<void>
+  onCancelEnrollmentRequest?: (requestId: number) => Promise<void>
 }
 
 /**
@@ -68,12 +68,16 @@ type ClientProgramsSectionProps = {
  * solicitar inscripción/baja/reasignación y cancelar solicitudes pendientes.
  */
 function ClientProgramsSection({
-  gymPrograms,
+  gymPrograms = [],
   enrolledPrograms,
-  enrollmentRequests,
-  isSubmittingRequest,
-  onRequestProgramChange,
-  onCancelEnrollmentRequest,
+  enrollmentRequests = [],
+  isSubmittingRequest = false,
+  onRequestProgramChange = async () => {
+    throw new Error('Acción de programa no implementada.')
+  },
+  onCancelEnrollmentRequest = async () => {
+    // No-op por defecto.
+  },
 }: ClientProgramsSectionProps) {
   const [scope, setScope] = useState<ProgramScopeFilter>('all')
   const [searchTerm, setSearchTerm] = useState('')
