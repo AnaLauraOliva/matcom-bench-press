@@ -48,4 +48,5 @@ export interface RoutineRepository {
     routineId: number,
     input: ManualRoutineInput,
   ): Promise<void>
+  delete(routineId: number): Promise<void>
 }

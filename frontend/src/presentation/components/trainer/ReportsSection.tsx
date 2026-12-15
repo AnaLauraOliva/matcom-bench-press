@@ -20,16 +20,25 @@ import SectionTabs from '../common/SectionTabs'
 
 const getClientProgressReport = new GetClientProgressReport(createClientRepository())
 
+const PLACEHOLDER_TABS = [
+  { id: 'generated', label: 'Rutinas generadas' },
+  { id: 'popular', label: 'Ejercicios populares' },
+  { id: 'validation', label: 'Validación' },
+  { id: 'comparison', label: 'Comparación de rutinas' },
+  { id: 'performance', label: 'Análisis de rendimiento' },
+] as const
+
 const TABS = [
   { id: 'progress', label: 'Progreso de clientes' },
-  { id: 'reports', label: 'Reportes' },
+  ...PLACEHOLDER_TABS,
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
 
 /**
  * Agrupa los reportes del entrenador en subsecciones. La de progreso consulta
- * un cliente solo dentro de los programas que el entrenador atiende.
+ * un cliente solo dentro de los programas que el entrenador atiende; las demás
+ * quedan como marcadores de próximas funcionalidades.
  */
 function ReportsSection({
   enrollments,
@@ -235,30 +244,27 @@ function ReportsSection({
         )}
       </div>
 
-      <div
-        role="tabpanel"
-        id="reports-panel-reports"
-        aria-labelledby="reports-tab-reports"
-        hidden={activeTab !== 'reports'}
-      >
-        <section className="rounded-2xl border border-[#e3ecea] bg-white p-8 sm:p-10">
-          <div className="mx-auto max-w-lg py-8 text-center">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf5f3] text-[#008d82]">
-              <BarChart3 size={26} />
-            </span>
-            <h2 className="mt-5 text-xl font-bold text-[#214c48]">
-              Reportes generales
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-[#829693]">
-              Aquí podrás consultar los reportes generales de tus programas y
-              clientes.
-            </p>
-            <span className="mt-5 inline-flex rounded-full bg-[#f1f6f5] px-3 py-1.5 text-xs font-semibold text-[#78908d]">
-              Disponible próximamente
-            </span>
-          </div>
-        </section>
-      </div>
+      {PLACEHOLDER_TABS.map((tab) => (
+        <div
+          key={tab.id}
+          role="tabpanel"
+          id={`reports-panel-${tab.id}`}
+          aria-labelledby={`reports-tab-${tab.id}`}
+          hidden={activeTab !== tab.id}
+        >
+          <section className="rounded-2xl border border-[#e3ecea] bg-white p-8 sm:p-10">
+            <div className="mx-auto max-w-lg py-8 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf5f3] text-[#008d82]">
+                <BarChart3 size={26} />
+              </span>
+              <h2 className="mt-5 text-xl font-bold text-[#214c48]">{tab.label}</h2>
+              <p className="mt-2 text-sm leading-6 text-[#829693]">
+                Esta subsección estará disponible próximamente.
+              </p>
+            </div>
+          </section>
+        </div>
+      ))}
     </div>
   )
 }

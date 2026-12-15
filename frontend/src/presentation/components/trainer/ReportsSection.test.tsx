@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -206,7 +207,7 @@ beforeEach(() => {
 describe('ReportsSection', () => {
   // El caso de uso reenvía también dateFrom/dateTo al repositorio; estas
   // pruebas no filtran por fecha, así que llegan como undefined.
-  it('muestra Progreso de clientes por defecto y la pestaña Reportes como marcador', () => {
+  it('muestra Progreso de clientes por defecto y las nuevas subsecciones como marcadores', () => {
     renderSection()
 
     expect(
@@ -215,16 +216,24 @@ describe('ReportsSection', () => {
     expect(
       screen.getByRole('tabpanel', { name: 'Progreso de clientes' }),
     ).toBeVisible()
-    expect(document.getElementById('reports-panel-reports')).not.toBeVisible()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Reportes' }))
+    for (const name of [
+      'Rutinas generadas',
+      'Ejercicios populares',
+      'Validación',
+      'Comparación de rutinas',
+      'Análisis de rendimiento',
+    ]) {
+      fireEvent.click(screen.getByRole('tab', { name }))
 
-    expect(
-      screen.getByRole('tabpanel', { name: 'Reportes' }),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', { name: 'Reportes generales' }),
-    ).toBeInTheDocument()
+      const panel = screen.getByRole('tabpanel', { name })
+      expect(panel).toBeVisible()
+      expect(
+        within(panel).getByText(
+          'Esta subsección estará disponible próximamente.',
+        ),
+      ).toBeInTheDocument()
+    }
   })
 
   it('solo ofrece clientes inscritos en programas que atiende el entrenador', async () => {
