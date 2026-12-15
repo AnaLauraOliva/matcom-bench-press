@@ -5,6 +5,15 @@ import type { AdminUser } from '../../../domain/entities/AdminUser'
 export class MockAdminUserRepository implements AdminUserRepository {
   private users: AdminUser[] = [
     {
+      idUser: 1,
+      name: 'Admin Principal',
+      email: 'admin@gym.test',
+      phone: '+5355550001',
+      role: 'ADMIN',
+      active: true,
+      registerDate: '2026-08-01',
+    },
+    {
       idUser: 2,
       name: 'Ana Pérez',
       email: 'ana.perez@gym.test',
@@ -12,7 +21,6 @@ export class MockAdminUserRepository implements AdminUserRepository {
       role: 'CLIENT',
       active: true,
       registerDate: '2026-10-02',
-      detail: 'Sede Centro',
     },
     {
       idUser: 3,
@@ -22,7 +30,6 @@ export class MockAdminUserRepository implements AdminUserRepository {
       role: 'TRAINER',
       active: true,
       registerDate: '2026-09-14',
-      detail: 'Fuerza e hipertrofia',
     },
     {
       idUser: 4,
@@ -32,7 +39,6 @@ export class MockAdminUserRepository implements AdminUserRepository {
       role: 'HEAD_TRAINER',
       active: false,
       registerDate: '2026-08-20',
-      detail: 'Movilidad y bienestar',
     },
     {
       idUser: 5,
@@ -42,7 +48,6 @@ export class MockAdminUserRepository implements AdminUserRepository {
       role: 'CLIENT',
       active: true,
       registerDate: '2026-11-01',
-      detail: 'Sede Norte',
     },
   ]
 

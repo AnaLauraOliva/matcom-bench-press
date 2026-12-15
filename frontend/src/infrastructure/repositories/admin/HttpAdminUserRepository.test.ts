@@ -10,59 +10,48 @@ vi.mock('../../http/apiClient', () => ({ default: api }))
 
 import { HttpAdminUserRepository } from './HttpAdminUserRepository'
 
-const CLIENTS_PAGE = {
+const USERS_PAGE = {
   items: [
     {
-      clientId: 12,
+      idUser: 1,
+      name: 'Diana Martínez',
+      email: 'diana.admin@gym.test',
+      phone: '55501010',
+      role: 'ADMIN',
+      active: true,
+      registerDate: '2026-01-10T00:00:00.000Z',
+    },
+    {
+      idUser: 12,
       name: 'Ana Pérez',
       email: 'ana@example.com',
       phone: '+5355550012',
+      role: 'CLIENT',
       active: true,
       registerDate: '2026-11-16T00:00:00.000Z',
-      location: { locationId: 1, name: 'Sede Centro' },
     },
     {
-      clientId: 13,
-      name: 'Zoe Last',
-      email: null,
-      phone: null,
-      active: false,
-      registerDate: '2026-10-01T00:00:00.000Z',
-      location: null,
-    },
-  ],
-  page: 1,
-  limit: 100,
-  total: 2,
-  totalPages: 1,
-}
-
-const TRAINERS_PAGE = {
-  items: [
-    {
-      trainerId: 6,
+      idUser: 6,
       name: 'Satoru Gojo',
       email: 'gojo@example.com',
       phone: '+5355550006',
-      specialty: 'Fuerza e hipertrofia',
-      isHeadTrainer: true,
+      role: 'HEAD_TRAINER',
       active: true,
       registerDate: '2026-11-01T00:00:00.000Z',
     },
     {
-      trainerId: 7,
+      idUser: 7,
       name: 'Carlos Pérez',
       email: 'carlos@example.com',
-      phone: '+5355550007',
-      specialty: 'Resistencia',
-      isHeadTrainer: false,
-      active: true,
+      phone: null,
+      role: 'TRAINER',
+      active: false,
       registerDate: '2026-09-14T00:00:00.000Z',
     },
   ],
   page: 1,
   limit: 100,
-  total: 2,
+  total: 4,
   totalPages: 1,
 }
 
@@ -73,72 +62,66 @@ describe('HttpAdminUserRepository', () => {
     api.patch.mockReset()
   })
 
-  it('combina y ordena clientes y entrenadores de los endpoints reales', async () => {
-    api.get.mockImplementation((url: string) => {
-      if (url === '/clients') return Promise.resolve({ data: CLIENTS_PAGE })
-      if (url === '/trainers') return Promise.resolve({ data: TRAINERS_PAGE })
-      return Promise.reject(new Error(`URL inesperada: ${url}`))
-    })
+  it('consulta el listado unificado en /users incluyendo cuentas ADMIN y ordena por nombre', async () => {
+    api.get.mockResolvedValue({ data: USERS_PAGE })
 
     const users = await new HttpAdminUserRepository().getAll()
 
-    expect(api.get).toHaveBeenCalledWith('/clients', {
-      params: { page: 1, limit: 100 },
-    })
-    expect(api.get).toHaveBeenCalledWith('/trainers', {
+    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(api.get).toHaveBeenCalledWith('/users', {
       params: { page: 1, limit: 100 },
     })
     expect(users.map((user) => user.name)).toEqual([
       'Ana Pérez',
       'Carlos Pérez',
+      'Diana Martínez',
       'Satoru Gojo',
-      'Zoe Last',
     ])
     expect(users).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
+          idUser: 1,
+          role: 'ADMIN',
+          active: true,
+          registerDate: '2026-01-10',
+        }),
+        expect.objectContaining({
           idUser: 12,
           role: 'CLIENT',
-          detail: 'Sede Centro',
           registerDate: '2026-11-16',
         }),
         expect.objectContaining({
           idUser: 6,
           role: 'HEAD_TRAINER',
-          detail: 'Fuerza e hipertrofia',
         }),
-        expect.objectContaining({ idUser: 7, role: 'TRAINER' }),
         expect.objectContaining({
-          idUser: 13,
-          role: 'CLIENT',
-          email: '',
+          idUser: 7,
+          role: 'TRAINER',
           phone: '',
-          detail: '',
           active: false,
         }),
       ]),
     )
   })
 
-  it('recupera todas las páginas de ambos listados', async () => {
+  it('recupera todas las páginas de /users', async () => {
     api.get.mockImplementation((url: string, config: { params: { page: number } }) => {
-      const page = config.params.page
-      if (url === '/clients') {
-        return Promise.resolve({
-          data: {
-            ...CLIENTS_PAGE,
-            items: page === 1 ? [CLIENTS_PAGE.items[0]] : [CLIENTS_PAGE.items[1]],
-            totalPages: 2,
-          },
-        })
+      if (url !== '/users') {
+        return Promise.reject(new Error(`URL inesperada: ${url}`))
       }
-      if (url === '/trainers') return Promise.resolve({ data: TRAINERS_PAGE })
-      return Promise.reject(new Error(`URL inesperada: ${url}`))
+      const page = config.params.page
+      return Promise.resolve({
+        data: {
+          ...USERS_PAGE,
+          items: page === 1 ? USERS_PAGE.items.slice(0, 2) : USERS_PAGE.items.slice(2),
+          totalPages: 2,
+        },
+      })
     })
 
     const users = await new HttpAdminUserRepository().getAll()
 
-    expect(api.get).toHaveBeenCalledWith('/clients', {
+    expect(api.get).toHaveBeenCalledWith('/users', {
       params: { page: 2, limit: 100 },
     })
     expect(users).toHaveLength(4)

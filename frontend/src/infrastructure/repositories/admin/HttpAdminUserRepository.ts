@@ -14,25 +14,12 @@ type ApiPage<T> = {
   totalPages: number
 }
 
-type ApiLocation = { locationId: number; name: string }
-
-type ApiClientItem = {
-  clientId: number
+type ApiUserItem = {
+  idUser: number
   name: string
-  email: string | null
+  email: string
   phone: string | null
-  active: boolean
-  registerDate: string
-  location?: ApiLocation | null
-}
-
-type ApiTrainerItem = {
-  trainerId: number
-  name: string
-  email: string | null
-  phone: string | null
-  specialty: string
-  isHeadTrainer: boolean
+  role: ManagedUserRole
   active: boolean
   registerDate: string
 }
@@ -62,52 +49,32 @@ async function fetchAllPages<T>(path: string): Promise<T[]> {
   return [firstPage.data, ...remainingPages].flatMap((page) => page.items)
 }
 
-function mapClient(item: ApiClientItem): AdminUser {
+function mapUser(item: ApiUserItem): AdminUser {
   return {
-    idUser: item.clientId,
+    idUser: item.idUser,
     name: item.name,
     email: item.email ?? '',
     phone: item.phone ?? '',
-    role: 'CLIENT',
+    role: item.role,
     active: item.active,
     registerDate: item.registerDate.slice(0, 10),
-    detail: item.location?.name ?? '',
-  }
-}
-
-function mapTrainer(item: ApiTrainerItem): AdminUser {
-  const role: ManagedUserRole = item.isHeadTrainer ? 'HEAD_TRAINER' : 'TRAINER'
-
-  return {
-    idUser: item.trainerId,
-    name: item.name,
-    email: item.email ?? '',
-    phone: item.phone ?? '',
-    role,
-    active: item.active,
-    registerDate: item.registerDate.slice(0, 10),
-    detail: item.specialty,
   }
 }
 
 /**
  * Adaptador HTTP del panel de administración.
  *
- * Combina los listados reales de clientes y entrenadores porque el backend
- * aún no ofrece `GET /api/users`; las acciones usan `DELETE /api/users/:id` y
- * `PATCH /api/users/:id/deactivate`.
+ * Consume el listado unificado `GET /api/users` junto con `DELETE /api/users/:id`
+ * y `PATCH /api/users/:id/deactivate`.
  */
 export class HttpAdminUserRepository implements AdminUserRepository {
   async getAll(): Promise<AdminUser[]> {
     try {
-      const [clients, trainers] = await Promise.all([
-        fetchAllPages<ApiClientItem>('/clients'),
-        fetchAllPages<ApiTrainerItem>('/trainers'),
-      ])
+      const users = await fetchAllPages<ApiUserItem>('/users')
 
-      return [...clients.map(mapClient), ...trainers.map(mapTrainer)].sort(
-        (left, right) => left.name.localeCompare(right.name, 'es'),
-      )
+      return users
+        .map(mapUser)
+        .sort((left, right) => left.name.localeCompare(right.name, 'es'))
     } catch (error) {
       throw extractApiError(error, 'No se pudo cargar la lista de usuarios.')
     }
