@@ -1,4 +1,5 @@
 import type { Gender } from "../../domain/entities/gender.js";
+import type { IUserChanges } from "../../domain/entities/user.js";
 // Una fila de usuario tal como la entrega el almacenamiento: refleja las TABLAS (una por rol),
 // todavía sin interpretar. El gateway es quien deduce el rol a partir de ellas.
 export interface IUserRecord {
@@ -40,4 +41,6 @@ export interface IUserDataSource {
     findByEmail(email: string): Promise<IUserRecord | null>;
     // Lanza EmailAlreadyExistsError si el email ya existe o PhoneAlreadyExists si el teléfono ya existe.
     insert(record: NewUserRecord): Promise<IUserRecord>;
+    // Actualiza los campos indicados. Devuelve null si el usuario no existe.
+    updateById(idUser: number, changes: IUserChanges): Promise<IUserRecord | null>;
 }

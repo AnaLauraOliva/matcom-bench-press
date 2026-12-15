@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import axios from 'axios'
 
 import type { Login } from '../../application/use-cases/auth/Login'
 import type { RegisterClient } from '../../application/use-cases/auth/RegisterClient'
@@ -9,6 +8,7 @@ import type { AuthForm, AuthMode } from '../types/auth'
 import type { Location } from '../../domain/entities/Location'
 
 import type { AuthSession } from '../../application/dtos/auth'
+import { getApiErrorMessage } from '../utils/apiErrorMessage'
 
 const INITIAL_FORM: AuthForm = {
   name: '',
@@ -27,6 +27,12 @@ type UseAuthDependencies = {
   onLoginSuccess: (session: AuthSession) => void
 }
 
+/**
+ * Estado y acciones del modal de autenticación.
+ *
+ * Carga las sedes al montar, valida género y sede antes de registrar, ejecuta
+ * el caso de uso correspondiente y expone mensajes y banderas para la vista.
+ */
 export function useAuth({
   loginUseCase,
   registerClientUseCase,
@@ -44,6 +50,8 @@ export function useAuth({
   const [locationsError, setLocationsError] = useState('')
 
   useEffect(() => {
+    // `getLocationsUseCase` debe ser estable (creado fuera del render); si
+    // cambiara de identidad, la carga de sedes se repetiría indefinidamente.
     async function loadLocations() {
       try {
         setIsLoadingLocations(true)
@@ -124,20 +132,7 @@ export function useAuth({
     } catch (error: unknown) {
       console.error('Error durante la autenticación:', error)
 
-      if (axios.isAxiosError(error)) {
-        console.error('Respuesta del servidor:', error.response?.data)
-        console.error('Código HTTP:', error.response?.status)
-
-        setMessage(
-          error.response?.data?.error?.message ??
-            'No se pudo completar la operación.',
-        )
-      } else if (error instanceof Error) {
-        console.error('Mensaje:', error.message)
-        setMessage(error.message)
-      } else {
-        setMessage('Ocurrió un error inesperado.')
-      }
+      setMessage(getApiErrorMessage(error, 'No se pudo completar la operación.'))
     } finally {
       setIsSubmitting(false)
     }

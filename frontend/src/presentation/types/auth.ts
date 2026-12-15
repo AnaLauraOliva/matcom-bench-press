@@ -1,7 +1,12 @@
-// Tipo de autenticación
+/** Modo del modal: iniciar sesión o crear una cuenta. */
 export type AuthMode = 'login' | 'register'
 
-// Forma del formulario
+/**
+ * Valores del formulario de autenticación.
+ *
+ * Todo se guarda como texto porque los campos son inputs controlados; la
+ * conversión a número de `age` e `idLocation` ocurre al enviar.
+ */
 export type AuthForm = {
   name: string
   email: string

@@ -1,6 +1,10 @@
-/* Encabezado, navegación y pie de página */
+/*
+ * Cabecera del sitio, navegación responsive y pie de página de la landing.
+ * Los anchos coinciden con los de las secciones (1180px) para alinear todo.
+ */
 
 
+/* Cabecera de una sola fila; el menú se colapsa a partir de 760px. */
 .site-header {
 width: min(1180px, calc(100% - 48px));
   min-height: 88px;
@@ -36,6 +40,7 @@ display: grid;
 }
 
 
+/* Enlaces y acciones de autenticación de la cabecera. */
 .navigation {
 display: flex;
   align-items: center;
@@ -59,6 +64,7 @@ color: var(--accent);
 }
 
 
+/* Botón hamburguesa: oculto en escritorio y visible en móvil. */
 .menu-toggle {
 display: none;
   padding: 8px;
@@ -69,6 +75,7 @@ display: none;
 }
 
 
+/* Pie de página: marca, lema y copyright; en móvil se apila en columna. */
 .site-footer {
 display: flex;
   align-items: center;
@@ -100,6 +107,7 @@ margin: 0;
 }
 
 
+/* Reduce el espaciado de la navegación en tablet. */
 @media (max-width: 1000px) {
 .navigation {
 gap: 17px;
@@ -107,6 +115,7 @@ gap: 17px;
 }
 
 
+/* Menú colapsable y pie apilado en móvil. */
 @media (max-width: 760px) {
 .site-header {
 min-height: 75px;
@@ -146,6 +155,7 @@ align-items: flex-start;
 }
 
 
+/* Márgenes mínimos de 16px en pantallas muy estrechas. */
 @media (max-width: 420px) {
 .site-header,
   .hero,

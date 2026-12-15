@@ -19,7 +19,7 @@ export class UserAccessChecker {
     async check( actor: IUserActor, targetUserId: number): Promise<AccessCheckResult>{
         const profile = await this.profiles.findProfileById(targetUserId);
         if (!profile) {
-            return {granted: false, failure: new UserNotFoundError(targetUserId)};
+            return {granted: false, failure: new UserNotFoundError()};
         }
 
         // Un usuario borrado o desactivado ya no existe como objetivo:
@@ -30,7 +30,7 @@ export class UserAccessChecker {
                 granted: false,
                 failure: isDeletedUserEmail(profile.email)
                     ? new UserDeletedError()
-                    : new UserNotFoundError(targetUserId),
+                    : new UserNotFoundError(),
             };
         }
 

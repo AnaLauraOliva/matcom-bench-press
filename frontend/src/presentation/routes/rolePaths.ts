@@ -9,6 +9,7 @@ export function getRolePath(role: UserRole): string {
     case 'ADMIN':
       return APP_PATHS.ADMIN
 
+    // Entrenadores y jefes de sala comparten panel.
     case 'TRAINER':
     case 'HEAD_TRAINER':
       return APP_PATHS.TRAINER

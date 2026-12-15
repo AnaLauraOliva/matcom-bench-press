@@ -1,5 +1,5 @@
 import type { Role } from "../../domain/entities/role.js";
-import type { NewUser, IUser } from "../../domain/entities/user.js";
+import type { NewUser, IUser, IUserChanges } from "../../domain/entities/user.js";
 import type { IUserGateway } from "../../application/gateways/user-gateway.js";
 import type {
     NewUserRecord,
@@ -13,7 +13,7 @@ function deriveRole(record: IUserRecord): Role {
         return record.isTrainer.isHeadTrainer ? "HEAD_TRAINER" : "TRAINER";
     if (record.isClient) return "CLIENT";
     throw new Error(
-        `El usuario ${record.idUser} no tiene ningún rol asociado (datos inconsistentes).`,
+        `El usuario no tiene ningún rol asociado (datos inconsistentes).`,
     );
 }
 function toUser(record: IUserRecord): IUser {
@@ -73,5 +73,10 @@ export class UserGatewayImpl implements IUserGateway {
     async create(newUser: NewUser): Promise<IUser> {
         const record = await this.dataSource.insert(toNewUserRecord(newUser));
         return toUser(record);
+    }
+
+    async updateById(idUser: number, changes: IUserChanges): Promise<IUser | null> {
+        const record = await this.dataSource.updateById(idUser, changes);
+        return record ? toUser(record) : null;
     }
 }

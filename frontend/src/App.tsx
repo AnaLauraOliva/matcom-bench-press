@@ -11,8 +11,8 @@ import AppRouter from './presentation/routes/AppRouter'
 import { getRolePath } from './presentation/routes/rolePaths'
 
 // Repositorios concretos de infraestructura.
-import { HttpAuthRepository } from './infrastructure/repositories/HttpAuthRepository'
-import { HttpLocationRepository } from './infrastructure/repositories/HttpLocationRepository'
+import { createAuthRepository } from './infrastructure/repositories/authRepositoryFactory'
+import { createLocationRepository } from './infrastructure/repositories/locationRepositoryFactory'
 import { LocalStorageSessionRepository } from './infrastructure/repositories/LocalStorageSessionRepository'
 
 // Casos de uso de la aplicación.
@@ -20,9 +20,10 @@ import { Login } from './application/use-cases/auth/Login'
 import { RegisterClient } from './application/use-cases/auth/RegisterClient'
 import { GetLocations } from './application/use-cases/location/GetLocations'
 
-// Creamos las dependencias una sola vez.
-const authRepository = new HttpAuthRepository()
-const locationRepository = new HttpLocationRepository()
+// Se crean una sola vez, fuera del componente: si se recrearan en cada render
+// cambiarían de identidad y el efecto de carga de sedes se repetiría sin fin.
+const authRepository = createAuthRepository()
+const locationRepository = createLocationRepository()
 const sessionRepository = new LocalStorageSessionRepository()
 
 const loginUseCase = new Login(authRepository)
@@ -66,8 +67,6 @@ function AppContent() {
     // Guarda la sesión y redirige según el rol.
     onLoginSuccess: (session) => {
       setSession(session)
-      console.log('Usuario autenticado:', session.user)
-      console.log('Rol recibido:', session.user.role)
       navigate(getRolePath(session.user.role), {
         replace: true,
       })
@@ -80,8 +79,11 @@ function AppContent() {
         <>
           <LandingPage onOpenAuth={openAuth} />
 
+          {/* El key remonta el modal al cambiar de modo y descarta su estado
+              local, como la visibilidad de la contraseña. */}
           {authMode && (
             <AuthModal
+              key={authMode}
               mode={authMode}
               form={form}
               locations={locations}

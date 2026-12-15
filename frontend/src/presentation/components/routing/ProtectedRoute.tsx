@@ -16,7 +16,8 @@ type ProtectedRouteProps = {
 function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const { session } = useAuthSession()
 
-  // Si no existe sesión, enviamos al inicio.
+  // Sin sesión se vuelve al inicio y no se deja la ruta privada en el
+  // historial del navegador.
   if (!session) {
     return <Navigate to={APP_PATHS.HOME} replace />
   }

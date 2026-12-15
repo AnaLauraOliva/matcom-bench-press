@@ -25,7 +25,7 @@ export class DeleteUserInteractor implements IDeleteUserInputBoundary {
         // base sin administradores. Aquí solo traducimos el resultado a errores.
         const outcome = await this.profiles.deleteById(req.targetUserId);
         if (outcome === "not-found") {
-            output.presentFailure(new UserNotFoundError(req.targetUserId));
+            output.presentFailure(new UserNotFoundError());
             return;
         }
         if (outcome === "last-admin") {
