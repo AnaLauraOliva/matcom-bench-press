@@ -47,6 +47,7 @@ import {
     clientProgramsQuerySchema,
     listClientsQuerySchema,
 } from "../validators/client-schemas.js";
+import { listAdminsQuerySchema } from "../validators/admin-schemas.js";
 import {
     listTrainersQuerySchema,
     trainerProgramsQuerySchema,
@@ -120,6 +121,7 @@ export type ControllerName =
     | "updateProgram"
     | "setTrainerPermissions"
     | "enrollClient"
+    | "listAdmins"
     | "listTrainers"
     | "listTrainerPrograms"
     | "listClients"
@@ -471,6 +473,13 @@ const invalidProgramPermission: ApiErrorDoc = {
         "`canValidate` solo puede ser true para jefes de sala, y no se otorgan permisos a entrenadores inactivos.",
 };
 
+
+const adminAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "ADMIN_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar la lista de administradores.",
+    description: "Solo un ADMIN puede consultar la lista de administradores.",
+};
 
 const trainerAccessDenied: ApiErrorDoc = {
     status: 403,
@@ -873,6 +882,19 @@ const trainerPermissionJsonSchema = {
     type: "object",
     required: ["canGenerate", "canValidate"],
     properties: { canGenerate: { type: "boolean" }, canValidate: { type: "boolean" } },
+} as const;
+
+const adminSummaryJsonSchema = {
+    type: "object",
+    required: ["adminId", "name", "email", "phone", "active", "registerDate"],
+    properties: {
+        adminId: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        email: { type: "string" },
+        phone: { type: ["string", "null"] },
+        active: { type: "boolean" },
+        registerDate: { type: "string", format: "date-time" },
+    },
 } as const;
 
 const trainerSummaryJsonSchema = {
@@ -3200,6 +3222,51 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             inactiveUser,
             userDeleted,
             validationAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/admin",
+        controller: "listAdmins",
+        summary: "Listar administradores",
+        description:
+            "Lista paginada de administradores. Solo un ADMIN puede consultarla. Filtros: `search` (nombre) y `active`. Ordena con `sortBy` (name, registerDate) y `sortOrder` (asc, desc); `page` por defecto 1, `limit` por defecto 20 (máximo 100).",
+        tag: "Administradores",
+        auth: "required",
+        querySchema: listAdminsQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de administradores.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: { items: { type: "array", items: adminSummaryJsonSchema }, ...pageJsonProperties },
+            },
+            example: {
+                items: [
+                    {
+                        adminId: 1,
+                        name: "Diana Martínez",
+                        email: "diana.admin@gym.test",
+                        phone: "55501010",
+                        active: true,
+                        registerDate: "2026-01-10T00:00:00.000Z",
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 1,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            adminAccessDenied,
             ...commonErrors,
         ],
     },
