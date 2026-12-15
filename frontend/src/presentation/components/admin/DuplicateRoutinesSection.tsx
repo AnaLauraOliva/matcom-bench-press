@@ -4,7 +4,7 @@ import { GetDuplicateRoutines } from '../../../application/use-cases/admin/GetDu
 import { DeleteRoutine } from '../../../application/use-cases/routines/DeleteRoutine'
 import type { DuplicateRoutineGroup } from '../../../domain/entities/DuplicateRoutine'
 import type { RoutineSummary } from '../../../domain/entities/Routine'
-import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
+import { createRoutineRepository } from '../../../infrastructure/repositories/routines/routineRepositoryFactory'
 import ConfirmDialog from '../common/ConfirmDialog'
 import SectionCard from '../common/SectionCard'
 

@@ -36,11 +36,11 @@ vi.mock('../../../infrastructure/repositories/adminReportRepositoryFactory', () 
   }),
 }))
 
-vi.mock('../../../infrastructure/repositories/programRepositoryFactory', () => ({
+vi.mock('../../../infrastructure/repositories/programs/programRepositoryFactory', () => ({
   createProgramRepository: () => ({ getAll: mocks.getPrograms }),
 }))
 
-vi.mock('../../../infrastructure/repositories/routineRepositoryFactory', () => ({
+vi.mock('../../../infrastructure/repositories/routines/routineRepositoryFactory', () => ({
   createRoutineRepository: () => ({ getAll: mocks.getRoutines }),
 }))
 

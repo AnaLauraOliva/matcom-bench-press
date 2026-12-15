@@ -1,7 +1,7 @@
 import apiClient from '../http/apiClient'
 import type { AdminUserRepository } from '../../application/ports/AdminUserRepository'
 import type { AdminUser, ManagedUserRole } from '../../domain/entities/AdminUser'
-import { getApiErrorMessage } from '../../presentation/utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../shared/http/apiErrorMessage'
 
 const PAGE_LIMIT = 100
 

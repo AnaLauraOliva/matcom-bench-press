@@ -13,8 +13,8 @@ import type {
   ValidationsReport,
 } from '../../../domain/entities/AdminReports'
 import { createAdminReportRepository } from '../../../infrastructure/repositories/adminReportRepositoryFactory'
-import { createProgramRepository } from '../../../infrastructure/repositories/programRepositoryFactory'
-import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
+import { createProgramRepository } from '../../../infrastructure/repositories/programs/programRepositoryFactory'
+import { createRoutineRepository } from '../../../infrastructure/repositories/routines/routineRepositoryFactory'
 import { formatDate } from '../../utils/formatDate'
 import CustomSelect from '../common/CustomSelect'
 import ExportPdfButton from '../common/ExportPdfButton'

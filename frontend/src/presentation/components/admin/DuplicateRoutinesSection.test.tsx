@@ -19,7 +19,7 @@ const { getAll, getStructure, deleteRoutine } = vi.hoisted(() => ({
   deleteRoutine: vi.fn(),
 }))
 
-vi.mock('../../../infrastructure/repositories/routineRepositoryFactory', () => ({
+vi.mock('../../../infrastructure/repositories/routines/routineRepositoryFactory', () => ({
   createRoutineRepository: () => ({
     getAll,
     getStructure,

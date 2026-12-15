@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AuthSession } from '../../application/dtos/auth'
 import type { SessionRepository } from '../../application/ports/SessionRepository'
-import { AUTH_SESSION_KEY } from '../../infrastructure/repositories/LocalStorageSessionRepository'
+import { AUTH_SESSION_KEY } from '../../infrastructure/repositories/auth/LocalStorageSessionRepository'
 import { AuthSessionProvider } from '../contexts/AuthSessionContext'
 
 const SESSION: AuthSession = {

@@ -16,7 +16,7 @@ import type {
   ValidationRow,
   ValidationsReport,
 } from '../../domain/entities/AdminReports'
-import { getApiErrorMessage } from '../../presentation/utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../shared/http/apiErrorMessage'
 
 const PAGE_LIMIT = 100
 
