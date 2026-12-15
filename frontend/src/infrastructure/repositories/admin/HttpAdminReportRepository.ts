@@ -130,7 +130,9 @@ export class HttpAdminReportRepository implements AdminReportRepository {
         .flatMap((page) => page.items)
         .filter((trainer) => trainer.isHeadTrainer)
         .map((trainer) => ({ id: trainer.trainerId, name: trainer.name }))
-        .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+        .sort((left, right) =>
+          (left.name ?? '').localeCompare(right.name ?? '', 'es'),
+        )
     } catch (error) {
       throw extractApiError(error, 'No se pudo cargar la lista de revisores.')
     }
@@ -175,8 +177,10 @@ export class HttpAdminReportRepository implements AdminReportRepository {
         validations,
         total: (page.total as number) ?? validations.length,
         summary: (page.summary as ValidationsReport['summary']) ?? {
+          total: validations.length,
           approved: validations.filter((item) => item.state === 'Aprobada').length,
           rejected: validations.filter((item) => item.state === 'Rechazada').length,
+          byMonth: [],
         },
       }),
     )
