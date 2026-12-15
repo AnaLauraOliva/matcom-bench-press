@@ -25,7 +25,7 @@ import type {
 import { formatDate } from '../../utils/formatDate'
 import ScrollArea from '../common/ScrollArea'
 import type { ClientSection } from './clientNavigation'
-import { extractRoutineExercises } from './routineBlockStrategies'
+import { extractRoutineExercises } from '../../utils/extractRoutineExercises'
 
 type ClientOverviewProps = {
   profile: ClientProfile | null

@@ -3,15 +3,17 @@ import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 import type { ClientProgressReport } from '../../../domain/entities/ClientTraining'
 import { formatDate } from '../../utils/formatDate'
+import {
+  sortProgressRows,
+  type ProgressSortColumn,
+  type SortDirection,
+} from '../../utils/sortProgressRows'
 import CustomSelect from './CustomSelect'
 import ExportPdfButton from './ExportPdfButton'
 import ScrollArea from './ScrollArea'
 import {
   IntensityCompletionChart,
   SessionEvolutionChart,
-  sortProgressRows,
-  type ProgressSortColumn,
-  type SortDirection,
 } from './ClientProgressCharts'
 
 /** Opción genérica de filtro para programa o rutina (ISP). */

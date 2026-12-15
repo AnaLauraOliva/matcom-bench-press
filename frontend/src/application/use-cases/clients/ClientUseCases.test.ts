@@ -122,7 +122,7 @@ describe('Casos de uso del módulo Cliente', () => {
           { exerciseId: 1, exerciseName: 'Press de banca', intensity: 'Alto', completed: true },
         ],
       }),
-    ).rejects.toThrow('mayor a 0 minutos')
+    ).rejects.toThrow('entre 1 y 1439 minutos')
 
     await expect(
       logSession.execute(9, {

@@ -8,7 +8,11 @@ import type { RoutineRepository } from '../../ports/RoutineRepository'
  * asignaciones activas.
  */
 export class DeleteRoutine {
-  constructor(private readonly repository: RoutineRepository) {}
+  private readonly repository: RoutineRepository
+
+  constructor(repository: RoutineRepository) {
+    this.repository = repository
+  }
 
   async execute(routineId: number): Promise<void> {
     await this.repository.delete(routineId)

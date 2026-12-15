@@ -350,9 +350,7 @@ export class HttpClientRepository implements ClientRepository {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async getAvailableRoutinesForProgram(
-    _programId: number,
-  ): Promise<AvailableProgramRoutine[]> {
+  async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
@@ -360,39 +358,27 @@ export class HttpClientRepository implements ClientRepository {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async requestProgramEnrollment(
-    _clientId: number,
-    _programId: number,
-  ): Promise<ProgramEnrollmentRequest> {
+  async requestProgramEnrollment(): Promise<ProgramEnrollmentRequest> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async requestProgramStateChange(
-    _clientId: number,
-    _programId: number,
-    _state: 'Activo' | 'Inactivo',
-  ): Promise<ProgramEnrollmentRequest> {
+  async requestProgramStateChange(): Promise<ProgramEnrollmentRequest> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async cancelEnrollmentRequest(_requestId: number): Promise<void> {
+  async cancelEnrollmentRequest(): Promise<void> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async requestRoutineAssignment(
-    _clientId: number,
-    _routineId: number,
-  ): Promise<ClientRoutineAssignmentRequest> {
+  async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async cancelRoutineAssignmentRequest(_requestId: number): Promise<void> {
+  async cancelRoutineAssignmentRequest(): Promise<void> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async getExerciseAbandonmentReport(
-    _programId?: number,
-  ): Promise<ExerciseAbandonmentReport> {
+  async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {
     throw new Error('No implementado en HttpClientRepository.')
   }
 }
