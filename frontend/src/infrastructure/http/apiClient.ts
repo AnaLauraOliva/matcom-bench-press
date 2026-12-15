@@ -1,6 +1,6 @@
 import axios, { type AxiosError } from 'axios'
 import { UNAUTHORIZED_EVENT } from '../../application/events/authEvents'
-import { LocalStorageSessionRepository } from '../repositories/LocalStorageSessionRepository'
+import { LocalStorageSessionRepository } from '../repositories/auth/LocalStorageSessionRepository'
 
 const sessionRepository = new LocalStorageSessionRepository()
 
