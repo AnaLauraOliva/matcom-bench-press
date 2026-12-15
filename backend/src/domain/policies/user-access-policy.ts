@@ -16,4 +16,8 @@ export class UserAccessPolicy {
         if (actor.idUser === targetId) return true;
         return CAN_ACCESS[actor.role].includes(targetRole);
     }
+    // Listar todos los usuarios es exclusivo del ADMIN
+    canList(role: Role): boolean {
+        return role === "ADMIN";
+    }
 }

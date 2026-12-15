@@ -41,13 +41,12 @@ import {
     trainerPermissionsBodySchema,
     updateProgramBodySchema,
 } from "../validators/program-schemas.js";
-import { updateUserBodySchema } from "../validators/user-schemas.js";
+import { listUsersQuerySchema, updateUserBodySchema } from "../validators/user-schemas.js";
 import {
     changeEnrollmentStateBodySchema,
     clientProgramsQuerySchema,
     listClientsQuerySchema,
 } from "../validators/client-schemas.js";
-import { listAdminsQuerySchema } from "../validators/admin-schemas.js";
 import {
     listTrainersQuerySchema,
     trainerProgramsQuerySchema,
@@ -121,7 +120,7 @@ export type ControllerName =
     | "updateProgram"
     | "setTrainerPermissions"
     | "enrollClient"
-    | "listAdmins"
+    | "listUsers"
     | "listTrainers"
     | "listTrainerPrograms"
     | "listClients"
@@ -474,11 +473,11 @@ const invalidProgramPermission: ApiErrorDoc = {
 };
 
 
-const adminAccessDenied: ApiErrorDoc = {
+const userListAccessDenied: ApiErrorDoc = {
     status: 403,
-    code: "ADMIN_ACCESS_DENIED",
-    message: "El usuario no tiene permiso para consultar la lista de administradores.",
-    description: "Solo un ADMIN puede consultar la lista de administradores.",
+    code: "USER_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar la lista de usuarios.",
+    description: "Solo un ADMIN puede consultar la lista de usuarios.",
 };
 
 const trainerAccessDenied: ApiErrorDoc = {
@@ -884,14 +883,15 @@ const trainerPermissionJsonSchema = {
     properties: { canGenerate: { type: "boolean" }, canValidate: { type: "boolean" } },
 } as const;
 
-const adminSummaryJsonSchema = {
+const userSummaryJsonSchema = {
     type: "object",
-    required: ["adminId", "name", "email", "phone", "active", "registerDate"],
+    required: ["idUser", "name", "email", "phone", "role", "active", "registerDate"],
     properties: {
-        adminId: { type: "integer", minimum: 1 },
+        idUser: { type: "integer", minimum: 1 },
         name: { type: "string" },
         email: { type: "string" },
         phone: { type: ["string", "null"] },
+        role: { type: "string", enum: ["CLIENT", "ADMIN", "TRAINER", "HEAD_TRAINER"] },
         active: { type: "boolean" },
         registerDate: { type: "string", format: "date-time" },
     },
@@ -1678,6 +1678,61 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             locationAccessDenied,
             locationNotFoundCrud,
             locationInUse,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
+        path: "/api/users",
+        controller: "listUsers",
+        summary: "Listar usuarios",
+        description:
+            "Lista paginada de todos los usuarios (clientes, entrenadores, jefes de sala y administradores). Solo un ADMIN puede consultarla. Cada elemento incluye su rol. Filtros: `search` (nombre), `active` y `role`. Ordena con `sortBy` (name, registerDate) y `sortOrder` (asc, desc); `page` por defecto 1, `limit` por defecto 20 (máximo 100).",
+        tag: "Usuarios",
+        auth: "required",
+        querySchema: listUsersQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de usuarios.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: { items: { type: "array", items: userSummaryJsonSchema }, ...pageJsonProperties },
+            },
+            example: {
+                items: [
+                    {
+                        idUser: 1,
+                        name: "Diana Martínez",
+                        email: "diana.admin@gym.test",
+                        phone: "55501010",
+                        role: "ADMIN",
+                        active: true,
+                        registerDate: "2026-01-10T00:00:00.000Z",
+                    },
+                    {
+                        idUser: 9,
+                        name: "Carlos Pérez",
+                        email: "cliente9@gym.test",
+                        phone: "55501019",
+                        role: "CLIENT",
+                        active: true,
+                        registerDate: "2026-02-05T00:00:00.000Z",
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 2,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            userListAccessDenied,
             ...commonErrors,
         ],
     },
@@ -3222,51 +3277,6 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
             inactiveUser,
             userDeleted,
             validationAccessDenied,
-            ...commonErrors,
-        ],
-    },
-    {
-        method: "get",
-        path: "/api/admin",
-        controller: "listAdmins",
-        summary: "Listar administradores",
-        description:
-            "Lista paginada de administradores. Solo un ADMIN puede consultarla. Filtros: `search` (nombre) y `active`. Ordena con `sortBy` (name, registerDate) y `sortOrder` (asc, desc); `page` por defecto 1, `limit` por defecto 20 (máximo 100).",
-        tag: "Administradores",
-        auth: "required",
-        querySchema: listAdminsQuerySchema,
-        success: {
-            status: 200,
-            description: "Página de administradores.",
-            schema: {
-                type: "object",
-                required: ["items", "page", "limit", "total", "totalPages"],
-                properties: { items: { type: "array", items: adminSummaryJsonSchema }, ...pageJsonProperties },
-            },
-            example: {
-                items: [
-                    {
-                        adminId: 1,
-                        name: "Diana Martínez",
-                        email: "diana.admin@gym.test",
-                        phone: "55501010",
-                        active: true,
-                        registerDate: "2026-01-10T00:00:00.000Z",
-                    },
-                ],
-                page: 1,
-                limit: 20,
-                total: 1,
-                totalPages: 1,
-            },
-        },
-        errors: [
-            invalidData,
-            authenticationRequiredDoc,
-            invalidToken,
-            inactiveUser,
-            userDeleted,
-            adminAccessDenied,
             ...commonErrors,
         ],
     },

@@ -1,25 +1,25 @@
-import type { IListAdminsInputBoundary } from "../../application/use-cases/list-admins/list-admins-boundaries.js";
+import type { IListUsersInputBoundary } from "../../application/use-cases/list-users/list-users-boundaries.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 import { validationError } from "../http/http-responses.js";
 import type { IHttpRequest, IHttpResponse } from "../http/http-types.js";
 import type { SessionResolver } from "../http/session-resolver.js";
-import { ListAdminsPresenter } from "../presenters/list-admins-presenter.js";
-import { listAdminsQuerySchema } from "../validators/admin-schemas.js";
+import { ListUsersPresenter } from "../presenters/list-users-presenter.js";
+import { listUsersQuerySchema } from "../validators/user-schemas.js";
 import { AuthenticatedController } from "./authenticated-controller.js";
 
-// Controlador HTTP del caso de uso ListAdmins
-export class ListAdminsController extends AuthenticatedController {
+// Controlador HTTP del caso de uso ListUsers
+export class ListUsersController extends AuthenticatedController {
     constructor(
         sessions: SessionResolver,
-        private readonly listAdmins: IListAdminsInputBoundary,
+        private readonly listUsers: IListUsersInputBoundary,
     ) {
         super(sessions);
     }
     protected async run(actor: IUserActor, request: IHttpRequest): Promise<IHttpResponse> {
-        const query = listAdminsQuerySchema.safeParse(request.query);
+        const query = listUsersQuerySchema.safeParse(request.query);
         if (!query.success) return validationError(query.error);
-        const presenter = new ListAdminsPresenter();
-        await this.listAdmins.execute(
+        const presenter = new ListUsersPresenter();
+        await this.listUsers.execute(
             { actor, filters: query.data },
             presenter,
         );
