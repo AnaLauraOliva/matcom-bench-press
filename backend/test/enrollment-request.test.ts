@@ -39,7 +39,15 @@ import type {
     IListEnrollmentRequestsResponse,
 } from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-boundaries.js";
 import { ListEnrollmentRequestsInteractor } from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-interactor.js";
-import { listEnrollmentRequestsQuerySchema } from "../src/interfaces/validators/enrollment-request-schemas.js";
+import type {
+    IListActiveProgramsOutputBoundary,
+    IListActiveProgramsResponse,
+} from "../src/application/use-cases/list-active-programs/list-active-programs-boundaries.js";
+import { ListActiveProgramsInteractor } from "../src/application/use-cases/list-active-programs/list-active-programs-interactor.js";
+import {
+    activeProgramsQuerySchema,
+    listEnrollmentRequestsQuerySchema,
+} from "../src/interfaces/validators/enrollment-request-schemas.js";
 import type {
     EnrollmentRequestType,
     IEnrollmentRequest,
@@ -73,6 +81,7 @@ const request = (overrides: Partial<IEnrollmentRequest> = {}): IEnrollmentReques
 class FakeEnrollmentRequests implements IEnrollmentRequestGateway {
     activeClient = true;
     program: IProgramEnrollmentRequestStatus | null = { active: true };
+    activePrograms: { id: number; name: string }[] = [];
     requests: IEnrollmentRequest[] = [];
     lastFilters: IEnrollmentRequestFilters | undefined;
     // Programas que atienden el entrenador y el jefe de sala de prueba.
@@ -80,6 +89,9 @@ class FakeEnrollmentRequests implements IEnrollmentRequestGateway {
 
     isActiveClient(): Promise<boolean> {
         return Promise.resolve(this.activeClient);
+    }
+    findActivePrograms(): Promise<readonly { id: number; name: string }[]> {
+        return Promise.resolve(this.activePrograms);
     }
     findProgram(): Promise<IProgramEnrollmentRequestStatus | null> {
         return Promise.resolve(this.program);
@@ -140,6 +152,17 @@ class ListOutput implements IListEnrollmentRequestsOutputBoundary {
     success: IListEnrollmentRequestsResponse | undefined;
     failure: ApplicationError | undefined;
     presentSuccess(response: IListEnrollmentRequestsResponse): void {
+        this.success = response;
+    }
+    presentFailure(error: ApplicationError): void {
+        this.failure = error;
+    }
+}
+
+class ActiveProgramsOutput implements IListActiveProgramsOutputBoundary {
+    success: IListActiveProgramsResponse | undefined;
+    failure: ApplicationError | undefined;
+    presentSuccess(response: IListActiveProgramsResponse): void {
         this.success = response;
     }
     presentFailure(error: ApplicationError): void {
@@ -567,6 +590,82 @@ describe("ChangeEnrollmentStateInteractor", () => {
             output,
         );
         assert.equal(output.failure?.code, "PROGRAM_INACTIVE");
+    });
+});
+
+describe("ListActiveProgramsInteractor", () => {
+    test("solo un cliente puede consultar los programas activos", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        const output = new ActiveProgramsOutput();
+        await new ListActiveProgramsInteractor(gateway, policy).execute(
+            { actor: trainer, clientId: 9 },
+            output,
+        );
+        assert.equal(
+            output.failure?.code,
+            "ENROLLMENT_REQUEST_ACCESS_DENIED",
+        );
+    });
+
+    test("un cliente solo puede consultar los programas para sí mismo", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        const output = new ActiveProgramsOutput();
+        await new ListActiveProgramsInteractor(gateway, policy).execute(
+            { actor: client, clientId: 10 },
+            output,
+        );
+        assert.equal(
+            output.failure?.code,
+            "ENROLLMENT_REQUEST_ACCESS_DENIED",
+        );
+    });
+
+    test("rechaza un cliente inexistente o inactivo", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        gateway.activeClient = false;
+        const output = new ActiveProgramsOutput();
+        await new ListActiveProgramsInteractor(gateway, policy).execute(
+            { actor: client, clientId: 9 },
+            output,
+        );
+        assert.equal(output.failure?.code, "CLIENT_NOT_FOUND");
+    });
+
+    test("devuelve id y nombre de los programas activos", async () => {
+        const gateway = new FakeEnrollmentRequests();
+        gateway.activePrograms = [
+            { id: 1, name: "Hipertrofia inicial" },
+            { id: 3, name: "Movilidad y Bienestar" },
+        ];
+        const output = new ActiveProgramsOutput();
+        await new ListActiveProgramsInteractor(gateway, policy).execute(
+            { actor: client, clientId: 9 },
+            output,
+        );
+        assert.deepEqual(output.success, {
+            clientId: 9,
+            programs: [
+                { id: 1, name: "Hipertrofia inicial" },
+                { id: 3, name: "Movilidad y Bienestar" },
+            ],
+        });
+    });
+});
+
+describe("activeProgramsQuerySchema", () => {
+    test("exige un clientId entero positivo", () => {
+        assert.equal(
+            activeProgramsQuerySchema.safeParse({ clientId: "9" }).success,
+            true,
+        );
+        assert.equal(
+            activeProgramsQuerySchema.safeParse({ clientId: "0" }).success,
+            false,
+        );
+        assert.equal(
+            activeProgramsQuerySchema.safeParse({}).success,
+            false,
+        );
     });
 });
 

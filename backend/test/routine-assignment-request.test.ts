@@ -35,6 +35,13 @@ import type {
     IListRoutineAssignmentRequestsResponse,
 } from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-boundaries.js";
 import { ListRoutineAssignmentRequestsInteractor } from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-interactor.js";
+import type {
+    IListRequestableRoutinesOutputBoundary,
+    IListRequestableRoutinesResponse,
+} from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-boundaries.js";
+import { ListRequestableRoutinesInteractor } from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-interactor.js";
+import type { IRequestableRoutine } from "../src/domain/entities/requestable-routine.js";
+import { requestableRoutinesQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
 import { listRoutineAssignmentRequestsQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
 import { AssignRoutineInteractor } from "../src/application/use-cases/assign-routine/assign-routine-interactor.js";
 import type {
@@ -79,6 +86,7 @@ class FakeRoutineAssignmentRequests
         approved: true,
         isDeleted: false,
     };
+    requestableRoutines: IRequestableRoutine[] = [];
     assigned = false;
     sharedPrograms: number[] = [2];
     permissionInAllPrograms = true;
@@ -87,6 +95,11 @@ class FakeRoutineAssignmentRequests
 
     isActiveClient(): Promise<boolean> {
         return Promise.resolve(this.activeClient);
+    }
+    findRoutinesSharingActiveProgram(): Promise<
+        readonly IRequestableRoutine[]
+    > {
+        return Promise.resolve(this.requestableRoutines);
     }
     findRoutine(): Promise<IRoutineAssignmentRequestStatus | null> {
         return Promise.resolve(this.routine);
@@ -169,6 +182,19 @@ class ListOutput implements IListRoutineAssignmentRequestsOutputBoundary {
     presentSuccess(
         response: IListRoutineAssignmentRequestsResponse,
     ): void {
+        this.success = response;
+    }
+    presentFailure(error: ApplicationError): void {
+        this.failure = error;
+    }
+}
+
+class RequestableRoutinesOutput
+    implements IListRequestableRoutinesOutputBoundary
+{
+    success: IListRequestableRoutinesResponse | undefined;
+    failure: ApplicationError | undefined;
+    presentSuccess(response: IListRequestableRoutinesResponse): void {
         this.success = response;
     }
     presentFailure(error: ApplicationError): void {
@@ -610,6 +636,102 @@ describe("AssignRoutineInteractor (solicitud opcional)", () => {
         assert.equal(
             output.failure?.code,
             "ROUTINE_NOT_SHARED_WITH_CLIENT",
+        );
+    });
+});
+
+describe("ListRequestableRoutinesInteractor", () => {
+    test("solo un cliente puede consultar sus rutinas solicitables", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        const output = new RequestableRoutinesOutput();
+        await new ListRequestableRoutinesInteractor(
+            gateway,
+            policy,
+        ).execute({ actor: trainer, clientId: 9 }, output);
+        assert.equal(
+            output.failure?.code,
+            "ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED",
+        );
+    });
+
+    test("un cliente no puede consultar las rutinas de otro cliente", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        const output = new RequestableRoutinesOutput();
+        await new ListRequestableRoutinesInteractor(
+            gateway,
+            policy,
+        ).execute({ actor: client, clientId: 10 }, output);
+        assert.equal(
+            output.failure?.code,
+            "ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED",
+        );
+    });
+
+    test("rechaza un cliente inexistente o inactivo", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        gateway.activeClient = false;
+        const output = new RequestableRoutinesOutput();
+        await new ListRequestableRoutinesInteractor(
+            gateway,
+            policy,
+        ).execute({ actor: client, clientId: 9 }, output);
+        assert.equal(output.failure?.code, "CLIENT_NOT_FOUND");
+    });
+
+    test("devuelve id, nombre, ejercicios, creador y programas compartidos", async () => {
+        const gateway = new FakeRoutineAssignmentRequests();
+        gateway.requestableRoutines = [
+            {
+                id: 2,
+                name: "Resistencia básica",
+                exercises: ["Press banca", "Sentadilla"],
+                idCreator: 7,
+                creatorName: "Anthony Stark",
+                programs: [
+                    { id: 3, name: "Fuerza total" },
+                    { id: 5, name: "Resistencia general" },
+                ],
+            },
+        ];
+        const output = new RequestableRoutinesOutput();
+        await new ListRequestableRoutinesInteractor(
+            gateway,
+            policy,
+        ).execute({ actor: client, clientId: 9 }, output);
+        assert.deepEqual(output.success, {
+            clientId: 9,
+            routines: [
+                {
+                    id: 2,
+                    name: "Resistencia básica",
+                    exercises: ["Press banca", "Sentadilla"],
+                    idCreator: 7,
+                    creatorName: "Anthony Stark",
+                    programs: [
+                        { id: 3, name: "Fuerza total" },
+                        { id: 5, name: "Resistencia general" },
+                    ],
+                },
+            ],
+        });
+    });
+});
+
+describe("requestableRoutinesQuerySchema", () => {
+    test("exige un clientId entero positivo", () => {
+        assert.equal(
+            requestableRoutinesQuerySchema.safeParse({ clientId: "9" })
+                .success,
+            true,
+        );
+        assert.equal(
+            requestableRoutinesQuerySchema.safeParse({ clientId: "0" })
+                .success,
+            false,
+        );
+        assert.equal(
+            requestableRoutinesQuerySchema.safeParse({}).success,
+            false,
         );
     });
 });

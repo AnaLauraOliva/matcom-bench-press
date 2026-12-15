@@ -6,6 +6,7 @@ import type {
     IRoutineAssignmentRequest,
     RoutineAssignmentRequestType,
 } from "../../domain/entities/routine-assignment-request.js";
+import type { IRequestableRoutine } from "../../domain/entities/requestable-routine.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 
 export interface IRoutineAssignmentRequestRecord
@@ -15,6 +16,9 @@ export interface IRoutineAssignmentRequestRecord
 
 export interface IRoutineAssignmentRequestDataSource {
     isActiveClient(idClient: number): Promise<boolean>;
+    findRoutinesSharingActiveProgram(
+        idClient: number,
+    ): Promise<readonly IRequestableRoutine[]>;
     findRoutine(
         idRoutine: number,
     ): Promise<IRoutineAssignmentRequestStatus | null>;

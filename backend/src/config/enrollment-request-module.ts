@@ -6,8 +6,10 @@ import { EnrollmentRequestGatewayImpl } from "../interfaces/gateways/enrollment-
 import { CreateEnrollmentRequestInteractor } from "../application/use-cases/create-enrollment-request/create-enrollment-request-interactor.js";
 import { ListEnrollmentRequestsInteractor } from "../application/use-cases/list-enrollment-requests/list-enrollment-requests-interactor.js";
 import { DeleteEnrollmentRequestInteractor } from "../application/use-cases/delete-enrollment-request/delete-enrollment-request-interactor.js";
+import { ListActiveProgramsInteractor } from "../application/use-cases/list-active-programs/list-active-programs-interactor.js";
 import { CreateEnrollmentRequestController } from "../interfaces/controllers/create-enrollment-request-controller.js";
 import { ListEnrollmentRequestsController } from "../interfaces/controllers/list-enrollment-requests-controller.js";
+import { ListActiveProgramsController } from "../interfaces/controllers/list-active-programs-controller.js";
 import { DeleteEnrollmentRequestController } from "../interfaces/controllers/delete-enrollment-request-controller.js";
 
 export interface IEnrollmentRequestModuleDependencies {
@@ -37,6 +39,10 @@ export function createEnrollmentRequestControllers({
         requests,
         policy,
     );
+    const listActivePrograms = new ListActiveProgramsInteractor(
+        requests,
+        policy,
+    );
 
     return {
         createEnrollmentRequest: new CreateEnrollmentRequestController(
@@ -50,6 +56,10 @@ export function createEnrollmentRequestControllers({
         deleteEnrollmentRequest: new DeleteEnrollmentRequestController(
             sessions,
             deleteRequest,
+        ),
+        listActivePrograms: new ListActiveProgramsController(
+            sessions,
+            listActivePrograms,
         ),
     };
 }

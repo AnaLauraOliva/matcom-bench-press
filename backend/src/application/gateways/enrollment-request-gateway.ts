@@ -3,6 +3,7 @@ import type {
     IEnrollmentRequest,
 } from "../../domain/entities/enrollment-request.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
+import type { IRequestOption } from "../models/request-option-response.js";
 
 export const ENROLLMENT_REQUEST_SORT_FIELDS = [
     "id",
@@ -47,6 +48,8 @@ export interface IProgramEnrollmentRequestStatus {
 // Operaciones de persistencia de las solicitudes de inscripción a programas.
 export interface IEnrollmentRequestGateway {
     isActiveClient(clientId: number): Promise<boolean>;
+    // Programas activos que un cliente puede elegir al solicitar una inscripción.
+    findActivePrograms(): Promise<readonly IRequestOption[]>;
     findProgram(programId: number): Promise<IProgramEnrollmentRequestStatus | null>;
     exists(clientId: number, programId: number): Promise<boolean>;
     // Devuelve null si el par cliente-programa ya estaba registrado.

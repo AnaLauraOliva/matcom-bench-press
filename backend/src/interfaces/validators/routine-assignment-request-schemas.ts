@@ -9,6 +9,11 @@ export const createRoutineAssignmentRequestBodySchema = z.object({
     routineId: z.number().int().positive(),
 });
 
+// Query de GET /api/request/routine_assignment/options
+export const requestableRoutinesQuerySchema = z.object({
+    clientId: z.coerce.number().int().positive(),
+});
+
 export const listRoutineAssignmentRequestsQuerySchema = z
     .object({
         // Texto libre sobre el nombre del cliente y de la rutina.

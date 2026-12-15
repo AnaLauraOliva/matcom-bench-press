@@ -2,6 +2,7 @@ import type {
     IRoutineAssignmentRequest,
     RoutineAssignmentRequestType,
 } from "../../domain/entities/routine-assignment-request.js";
+import type { IRequestableRoutine } from "../../domain/entities/requestable-routine.js";
 import type { IUserActor } from "../../domain/entities/user-actor.js";
 
 export const ROUTINE_ASSIGNMENT_REQUEST_SORT_FIELDS = [
@@ -48,6 +49,12 @@ export interface IRoutineAssignmentRequestStatus {
 // Operaciones de persistencia de las solicitudes de asignación de rutinas.
 export interface IRoutineAssignmentRequestGateway {
     isActiveClient(clientId: number): Promise<boolean>;
+    // Rutinas que comparten al menos un programa activo con una inscripción
+    // activa del cliente, para que este pueda solicitar su asignación. Se
+    // devuelve un resumen ligero con sus ejercicios y programas compartidos.
+    findRoutinesSharingActiveProgram(
+        clientId: number,
+    ): Promise<readonly IRequestableRoutine[]>;
     findRoutine(
         routineId: number,
     ): Promise<IRoutineAssignmentRequestStatus | null>;
