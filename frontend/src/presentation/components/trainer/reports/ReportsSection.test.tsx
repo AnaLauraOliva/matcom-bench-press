@@ -10,16 +10,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ClientProgramEnrollment } from '../../../../domain/entities/ClientAssignment'
 import type { ClientProgressReport } from '../../../../domain/entities/ClientTraining'
+import type { GeneratedRoutinesReportPage } from '../../../../domain/entities/GeneratedRoutinesReport'
 import type { RoutineSummary } from '../../../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../../../domain/entities/TrainingProgram'
 
-const { getProgressReport } = vi.hoisted(() => ({
-  getProgressReport: vi.fn(),
-}))
+const { getProgressReport, getGeneratedRoutinesReport, exportGeneratedReport } =
+  vi.hoisted(() => ({
+    getProgressReport: vi.fn(),
+    getGeneratedRoutinesReport: vi.fn(),
+    exportGeneratedReport: vi.fn(),
+  }))
 
 vi.mock('../../../../infrastructure/repositories/clients/clientRepositoryFactory', () => ({
   createClientRepository: () => ({ getProgressReport }),
 }))
+
+vi.mock(
+  '../../../../infrastructure/repositories/reports/generatedRoutinesReportRepositoryFactory',
+  () => ({
+    createGeneratedRoutinesReportRepository: () => ({
+      getReport: getGeneratedRoutinesReport,
+      exportPdf: exportGeneratedReport,
+    }),
+  }),
+)
 
 import ReportsSection from './ReportsSection'
 
@@ -182,6 +196,29 @@ const REPORT: ClientProgressReport = {
   ],
 }
 
+const GENERATED_REPORT: GeneratedRoutinesReportPage = {
+  program: { id: 1, name: 'Hipertrofia inicial' },
+  routines: [
+    {
+      routineId: 1,
+      routineName: 'Fuerza · Tren superior',
+      creatorId: 3,
+      creatorName: 'Carlos Pérez',
+      date: '2026-12-09T00:00:00.000Z',
+      parameters: {
+        strength: 0.8,
+        cardio: 0.2,
+        flexibility: 0,
+        exercisesNumber: 5,
+      },
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+}
+
 function renderSection(initialFilters?: {
   clientId: number
   programId: number
@@ -202,12 +239,15 @@ afterEach(cleanup)
 beforeEach(() => {
   getProgressReport.mockReset()
   getProgressReport.mockResolvedValue(REPORT)
+  getGeneratedRoutinesReport.mockReset()
+  getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
+  exportGeneratedReport.mockReset()
 })
 
 describe('ReportsSection', () => {
   // El caso de uso reenvía también dateFrom/dateTo al repositorio; estas
   // pruebas no filtran por fecha, así que llegan como undefined.
-  it('muestra Progreso de clientes por defecto y las nuevas subsecciones como marcadores', () => {
+  it('muestra Progreso de clientes por defecto y las subsecciones pendientes como marcadores', () => {
     renderSection()
 
     expect(
@@ -218,7 +258,6 @@ describe('ReportsSection', () => {
     ).toBeVisible()
 
     for (const name of [
-      'Rutinas generadas',
       'Ejercicios populares',
       'Validación',
       'Comparación de rutinas',
@@ -234,6 +273,61 @@ describe('ReportsSection', () => {
         ),
       ).toBeInTheDocument()
     }
+  })
+
+  it('muestra Rutinas generadas y consulta el primer programa permitido', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    expect(panel).toBeVisible()
+    expect(
+      within(panel).getByText(
+        'Solo puedes ver las rutinas generadas de los programas que atiendes.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Cargando reporte de rutinas generadas…')).toBeInTheDocument()
+
+    expect(await within(panel).findByText('Carlos Pérez')).toBeInTheDocument()
+    expect(
+      within(panel).queryByText(
+        'Esta subsección estará disponible próximamente.',
+      ),
+    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(getGeneratedRoutinesReport).toHaveBeenCalledWith({
+        programId: 1,
+        sortBy: 'date',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 20,
+      }),
+    )
+  })
+
+  it('solo ofrece en Rutinas generadas los programas que atiende el entrenador', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    await within(panel).findByText('Carlos Pérez')
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del reporte de rutinas generadas',
+      }),
+    )
+
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia general' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
   })
 
   it('solo ofrece clientes inscritos en programas que atiende el entrenador', async () => {

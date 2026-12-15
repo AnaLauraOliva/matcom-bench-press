@@ -9,6 +9,7 @@ import { createProgramRepository } from '../programs/programRepositoryFactory'
 import { createRoutineAssignmentRepository } from '../assignments/routineAssignmentRepositoryFactory'
 import { createRoutineRepository } from '../routines/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../validations/routineValidationRepositoryFactory'
+import { createGeneratedRoutinesReportRepository } from '../reports/generatedRoutinesReportRepositoryFactory'
 
 import { HttpAuthRepository } from '../auth/HttpAuthRepository'
 import { HttpAdjustmentRequestRepository } from '../adjustments/HttpAdjustmentRequestRepository'
@@ -28,6 +29,8 @@ import { HttpRoutineRepository } from '../routines/HttpRoutineRepository'
 import { MockRoutineRepository } from '../routines/MockRoutineRepository'
 import { HttpRoutineValidationRepository } from '../validations/HttpRoutineValidationRepository'
 import { MockRoutineValidationRepository } from '../validations/MockRoutineValidationRepository'
+import { HttpGeneratedRoutinesReportRepository } from '../reports/HttpGeneratedRoutinesReportRepository'
+import { MockGeneratedRoutinesReportRepository } from '../reports/MockGeneratedRoutinesReportRepository'
 
 // `stubEnv` modifica `import.meta.env` durante la prueba; se restaura aquí.
 afterEach(() => {
@@ -84,6 +87,12 @@ describe.each([
     createAdjustmentRequestRepository,
     MockAdjustmentRequestRepository,
     HttpAdjustmentRequestRepository,
+  ],
+  [
+    'generated routines report',
+    createGeneratedRoutinesReportRepository,
+    MockGeneratedRoutinesReportRepository,
+    HttpGeneratedRoutinesReportRepository,
   ],
 ] as const)(
   'factory de %s',

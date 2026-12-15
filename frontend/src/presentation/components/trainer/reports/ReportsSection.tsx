@@ -18,11 +18,11 @@ import {
 import CustomSelect from '../../common/CustomSelect'
 import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
+import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
 
 const getClientProgressReport = new GetClientProgressReport(createClientRepository())
 
 const PLACEHOLDER_TABS = [
-  { id: 'generated', label: 'Rutinas generadas' },
   { id: 'popular', label: 'Ejercicios populares' },
   { id: 'validation', label: 'Validación' },
   { id: 'comparison', label: 'Comparación de rutinas' },
@@ -31,15 +31,17 @@ const PLACEHOLDER_TABS = [
 
 const TABS = [
   { id: 'progress', label: 'Progreso de clientes' },
+  { id: 'generated', label: 'Rutinas generadas' },
   ...PLACEHOLDER_TABS,
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
 
 /**
- * Agrupa los reportes del entrenador en subsecciones. La de progreso consulta
- * un cliente solo dentro de los programas que el entrenador atiende; las demás
- * quedan como marcadores de próximas funcionalidades.
+ * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
+ * cliente solo dentro de los programas que el entrenador atiende, Rutinas
+ * generadas usa esos mismos programas y las demás quedan como marcadores de
+ * próximas funcionalidades.
  */
 function ReportsSection({
   enrollments,
@@ -69,9 +71,14 @@ function ReportsSection({
     error: string | null
   } | null>(null)
 
-  const attendedProgramIds = useMemo(
-    () => new Set(programs.filter(attendsProgram).map((program) => program.id)),
+  const attendedPrograms = useMemo(
+    () => programs.filter(attendsProgram),
     [programs],
+  )
+
+  const attendedProgramIds = useMemo(
+    () => new Set(attendedPrograms.map((program) => program.id)),
+    [attendedPrograms],
   )
 
   const clients = useMemo(() => {
@@ -242,6 +249,20 @@ function ReportsSection({
               onFilterChange={handleFilterChange}
             />
           </div>
+        )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="reports-panel-generated"
+        aria-labelledby="reports-tab-generated"
+        hidden={activeTab !== 'generated'}
+      >
+        {activeTab === 'generated' && (
+          <GeneratedRoutinesReport
+            programs={attendedPrograms}
+            programScopeMessage="Solo puedes ver las rutinas generadas de los programas que atiendes."
+          />
         )}
       </div>
 
