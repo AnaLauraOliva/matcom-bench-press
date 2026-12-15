@@ -48,7 +48,6 @@ export class ManualRoutinePolicy {
             programIds: [...new Set(input.programIds)],
             exerciseIds: [...new Set(input.exerciseIds)],
             structure: input.structure,
-            force: input.force,
         };
     }
 
@@ -104,7 +103,7 @@ export class ManualRoutinePolicy {
     /**
      * Calcula la cobertura de cada programa por separado: una rutina que
      * pertenece a varios programas debe cubrir al menos el 70% de los grupos de
-     * cada uno de ellos (salvo force=true, que decide el caso de uso).
+     * cada uno de ellos.
      */
     checkCoverage(
         programs: readonly IProgramGenerationTarget[],

@@ -326,7 +326,6 @@ function RoutineEditor({
       programIds: draft.programIds,
       exerciseIds,
       structure,
-      force: false,
     }
 
     setSaving(true)

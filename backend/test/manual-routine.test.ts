@@ -112,7 +112,6 @@ function body(overrides: Record<string, unknown> = {}) {
         programIds: [1],
         exerciseIds: COVERING_EXERCISE_IDS,
         structure: coveringStructure(),
-        force: false,
         ...overrides,
     };
 }
@@ -226,12 +225,10 @@ describe("POST /api/routines/manual", () => {
         assertError(response, 422, "INSUFFICIENT_MUSCLE_COVERAGE");
     });
 
-    test("permite guardar con force=true aunque no cubra el 70%", async () => {
-        const name = `Rutina Forzada ${uniqueSuffix()}`;
+    test("rechaza el campo force como dato desconocido", async () => {
         const response = await request("POST", "/api/routines/manual", {
             token: sessions.headTrainer,
             body: body({
-                name,
                 exerciseIds: [4],
                 force: true,
                 structure: {
@@ -258,16 +255,7 @@ describe("POST /api/routines/manual", () => {
                 },
             }),
         });
-
-        const created = response.body?.routine;
-        if (typeof created?.id === "number") {
-            createdRoutineIds.push(created.id);
-        }
-
-        assert.equal(response.status, 201, JSON.stringify(response.body));
-        assert.equal(created.parameters.exercisesNumber, 1);
-        assert.equal(created.parameters.strength, 1);
-        assert.equal(created.hasStructure, true);
+        assertError(response, 400, "INVALID_DATA");
     });
 
     test("crea la rutina manual, calcula parámetros y persiste en PostgreSQL + MongoDB", async () => {

@@ -252,6 +252,5 @@ export const manualRoutineBodySchema = z
                     .min(1, "La estructura debe contener al menos un bloque."),
             })
             .strict(),
-        force: z.boolean().default(false),
     })
     .strict();

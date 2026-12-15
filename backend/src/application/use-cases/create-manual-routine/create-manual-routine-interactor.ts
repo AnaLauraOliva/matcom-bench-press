@@ -61,21 +61,19 @@ export class CreateManualRoutineInteractor
         }
         const { programs, selectedExercises, exercisesById } = selection;
 
-        if (!normalized.force) {
-            const failingProgram = this.policy
-                .checkCoverage(programs, selectedExercises)
-                .find((coverage) => !coverage.satisfied);
-            if (failingProgram) {
-                output.presentFailure(
-                    new InsufficientMuscleCoverageError(
-                        failingProgram.programName,
-                        failingProgram.covered,
-                        failingProgram.total,
-                        failingProgram.required,
-                    ),
-                );
-                return;
-            }
+        const failingProgram = this.policy
+            .checkCoverage(programs, selectedExercises)
+            .find((coverage) => !coverage.satisfied);
+        if (failingProgram) {
+            output.presentFailure(
+                new InsufficientMuscleCoverageError(
+                    failingProgram.programName,
+                    failingProgram.covered,
+                    failingProgram.total,
+                    failingProgram.required,
+                ),
+            );
+            return;
         }
 
         const parameters = this.policy.computeParameters(selectedExercises);
