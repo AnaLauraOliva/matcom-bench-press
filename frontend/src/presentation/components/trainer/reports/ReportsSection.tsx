@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
+import type { UserRole } from '../../../../application/dtos/auth'
 import { GetClientProgressReport } from '../../../../application/use-cases/clients/GetClientProgressReport'
 import type { ClientProgramEnrollment } from '../../../../domain/entities/ClientAssignment'
 import type { ClientProgressReport } from '../../../../domain/entities/ClientTraining'
@@ -19,12 +20,12 @@ import CustomSelect from '../../common/CustomSelect'
 import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
 import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
+import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
 const getClientProgressReport = new GetClientProgressReport(createClientRepository())
 
 const PLACEHOLDER_TABS = [
   { id: 'popular', label: 'Ejercicios populares' },
-  { id: 'validation', label: 'Validación' },
   { id: 'comparison', label: 'Comparación de rutinas' },
   { id: 'performance', label: 'Análisis de rendimiento' },
 ] as const
@@ -32,29 +33,39 @@ const PLACEHOLDER_TABS = [
 const TABS = [
   { id: 'progress', label: 'Progreso de clientes' },
   { id: 'generated', label: 'Rutinas generadas' },
-  ...PLACEHOLDER_TABS,
+  { id: 'popular', label: 'Ejercicios populares' },
+  { id: 'validation', label: 'Validación' },
+  { id: 'comparison', label: 'Comparación de rutinas' },
+  { id: 'performance', label: 'Análisis de rendimiento' },
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
 
 /**
  * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
- * cliente solo dentro de los programas que el entrenador atiende, Rutinas
- * generadas usa esos mismos programas y las demás quedan como marcadores de
- * próximas funcionalidades.
+ * cliente dentro de los programas que el entrenador atiende, Rutinas generadas
+ * usa esos mismos programas, Validación muestra las validaciones propias del
+ * jefe de sala y las demás quedan como marcadores de próximas funcionalidades.
  */
 function ReportsSection({
   enrollments,
   programs,
   routines,
   initialFilters,
+  viewer,
 }: {
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
   routines: RoutineSummary[]
   /** Cliente, programa y rutina con los que abrir el reporte de progreso. */
   initialFilters?: { clientId: number; programId: number; routineId: number }
+  /** Usuario autenticado; decide si puede ver sus validaciones. */
+  viewer: { id: number; name: string; role: UserRole }
 }) {
+  const canViewValidations = viewer.role === 'HEAD_TRAINER'
+  const visibleTabs = canViewValidations
+    ? TABS
+    : TABS.filter((tab) => tab.id !== 'validation')
   const [activeTab, setActiveTab] = useState<ReportsTab>('progress')
   const [selectedClientId, setSelectedClientId] = useState<number | undefined>(
     initialFilters?.clientId,
@@ -192,7 +203,7 @@ function ReportsSection({
   return (
     <div className="space-y-6">
       <SectionTabs
-        tabs={TABS}
+        tabs={visibleTabs}
         activeId={activeTab}
         ariaLabel="Subsecciones de reportes"
         idPrefix="reports"
@@ -265,6 +276,23 @@ function ReportsSection({
           />
         )}
       </div>
+
+      {canViewValidations && (
+        <div
+          role="tabpanel"
+          id="reports-panel-validation"
+          aria-labelledby="reports-tab-validation"
+          hidden={activeTab !== 'validation'}
+        >
+          {activeTab === 'validation' && (
+            <ValidatedRoutinesReport
+              mode="own"
+              validator={{ id: viewer.id, name: viewer.name }}
+              notice="Estas son tus propias validaciones."
+            />
+          )}
+        </div>
+      )}
 
       {PLACEHOLDER_TABS.map((tab) => (
         <div

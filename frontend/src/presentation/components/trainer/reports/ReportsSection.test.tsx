@@ -8,18 +8,27 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserRole } from '../../../../application/dtos/auth'
 import type { ClientProgramEnrollment } from '../../../../domain/entities/ClientAssignment'
 import type { ClientProgressReport } from '../../../../domain/entities/ClientTraining'
 import type { GeneratedRoutinesReportPage } from '../../../../domain/entities/GeneratedRoutinesReport'
 import type { RoutineSummary } from '../../../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../../../domain/entities/TrainingProgram'
+import type { ValidatedRoutinesReportPage } from '../../../../domain/entities/ValidatedRoutinesReport'
 
-const { getProgressReport, getGeneratedRoutinesReport, exportGeneratedReport } =
-  vi.hoisted(() => ({
-    getProgressReport: vi.fn(),
-    getGeneratedRoutinesReport: vi.fn(),
-    exportGeneratedReport: vi.fn(),
-  }))
+const {
+  getProgressReport,
+  getGeneratedRoutinesReport,
+  exportGeneratedReport,
+  getValidatedRoutinesReport,
+  exportValidatedReport,
+} = vi.hoisted(() => ({
+  getProgressReport: vi.fn(),
+  getGeneratedRoutinesReport: vi.fn(),
+  exportGeneratedReport: vi.fn(),
+  getValidatedRoutinesReport: vi.fn(),
+  exportValidatedReport: vi.fn(),
+}))
 
 vi.mock('../../../../infrastructure/repositories/clients/clientRepositoryFactory', () => ({
   createClientRepository: () => ({ getProgressReport }),
@@ -31,6 +40,16 @@ vi.mock(
     createGeneratedRoutinesReportRepository: () => ({
       getReport: getGeneratedRoutinesReport,
       exportPdf: exportGeneratedReport,
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../../infrastructure/repositories/reports/validatedRoutinesReportRepositoryFactory',
+  () => ({
+    createValidatedRoutinesReportRepository: () => ({
+      getReport: getValidatedRoutinesReport,
+      exportPdf: exportValidatedReport,
     }),
   }),
 )
@@ -219,17 +238,44 @@ const GENERATED_REPORT: GeneratedRoutinesReportPage = {
   totalPages: 1,
 }
 
-function renderSection(initialFilters?: {
-  clientId: number
-  programId: number
-  routineId: number
-}) {
+const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
+  validator: { id: 6, name: 'Satoru Gojo' },
+  validations: [
+    {
+      validationId: 12,
+      routineId: 3,
+      routineName: 'Movilidad general',
+      programs: [{ id: 3, name: 'Movilidad y Bienestar' }],
+      state: 'Aprobada',
+      validationDate: '2026-12-10T00:00:00.000Z',
+      observations: 'Cumple con los requisitos del programa',
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+}
+
+function renderSection(
+  initialFilters?: {
+    clientId: number
+    programId: number
+    routineId: number
+  },
+  viewer: { id: number; name: string; role: UserRole } = {
+    id: 6,
+    name: 'Satoru Gojo',
+    role: 'HEAD_TRAINER',
+  },
+) {
   render(
     <ReportsSection
       enrollments={ENROLLMENTS}
       programs={[PROGRAM, OTHER_PROGRAM, UNATTENDED_PROGRAM]}
       routines={ROUTINES}
       initialFilters={initialFilters}
+      viewer={viewer}
     />,
   )
 }
@@ -242,6 +288,9 @@ beforeEach(() => {
   getGeneratedRoutinesReport.mockReset()
   getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
   exportGeneratedReport.mockReset()
+  getValidatedRoutinesReport.mockReset()
+  getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
+  exportValidatedReport.mockReset()
 })
 
 describe('ReportsSection', () => {
@@ -259,7 +308,6 @@ describe('ReportsSection', () => {
 
     for (const name of [
       'Ejercicios populares',
-      'Validación',
       'Comparación de rutinas',
       'Análisis de rendimiento',
     ]) {
@@ -273,6 +321,51 @@ describe('ReportsSection', () => {
         ),
       ).toBeInTheDocument()
     }
+  })
+
+  it('oculta la pestaña Validación a un entrenador', () => {
+    renderSection(undefined, {
+      id: 3,
+      name: 'Carlos Pérez',
+      role: 'TRAINER',
+    })
+
+    expect(
+      screen.queryByRole('tab', { name: 'Validación' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('muestra las propias validaciones del jefe de sala sin selector', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validación' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Validación' })
+    expect(panel).toBeVisible()
+    expect(
+      within(panel).getByText('Estas son tus propias validaciones.'),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('button', {
+        name: 'Jefe de sala del reporte de validaciones',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(panel).getByText('Cargando reporte de validaciones…'),
+    ).toBeInTheDocument()
+
+    expect(
+      await within(panel).findByText('Movilidad general'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(getValidatedRoutinesReport).toHaveBeenCalledWith({
+        validatorId: 6,
+        sortBy: 'date',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 20,
+      }),
+    )
   })
 
   it('muestra Rutinas generadas y consulta el primer programa permitido', async () => {
