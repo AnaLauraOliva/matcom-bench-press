@@ -8,7 +8,7 @@ import type { AuthForm, AuthMode } from '../types/auth'
 import type { Location } from '../../domain/entities/Location'
 
 import type { AuthSession } from '../../application/dtos/auth'
-import { getApiErrorMessage } from '../utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../shared/http/apiErrorMessage'
 
 const INITIAL_FORM: AuthForm = {
   name: '',

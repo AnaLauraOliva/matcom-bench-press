@@ -121,6 +121,7 @@ const intensityFromApi: Record<ApiIntensityLevel, IntensityLevel> = {
   ALTA: 'Alto',
 }
 
+/** Convierte un grupo muscular del API al modelo de dominio. */
 export function mapMuscleGroup(group: ApiMuscleGroup): MuscleGroup {
   return { id: group.id, name: group.name }
 }

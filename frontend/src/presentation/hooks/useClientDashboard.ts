@@ -25,6 +25,7 @@ import { createExerciseRepository } from '../../infrastructure/repositories/exer
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
+/** Filtros de programa y rutina para el reporte de progreso del cliente. */
 export type ProgressFilters = {
   programId?: number
   routineId?: number

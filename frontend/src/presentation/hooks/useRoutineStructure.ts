@@ -6,6 +6,7 @@ import type { RoutineStructure, RoutineSummary } from '../../domain/entities/Rou
 
 const getRoutineStructure = new GetRoutineStructure(createRoutineRepository())
 
+/** Estructura de la rutina seleccionada y estado de su carga. */
 export type SelectedRoutineStructure = {
   routineId: number
   routineName: string

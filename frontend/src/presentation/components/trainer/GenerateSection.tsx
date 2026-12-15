@@ -15,7 +15,7 @@ import type { GeneratedRoutine } from '../../../domain/entities/GeneratedRoutine
 import { INTENSITY_LEVELS } from '../../../domain/entities/Exercise'
 import { GenerateRoutine } from '../../../application/use-cases/routines/GenerateRoutine'
 import { createGenerateRoutinePort } from '../../../infrastructure/repositories/generateRoutineFactory'
-import { getApiErrorMessage } from '../../utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 
 import MuscleGroupGrid from './MuscleGroupGrid'
 import ScrollArea from '../common/ScrollArea'

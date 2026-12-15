@@ -20,7 +20,7 @@ import type { GymProgram } from '../../domain/entities/ClientProfile'
 import type { IntensityLevel } from '../../domain/entities/Exercise'
 import type { ProgramEnrollmentRequest } from '../../domain/entities/ClientProfile'
 import type { RoutineStructureBlock } from '../../domain/entities/Routine'
-import { getApiErrorMessage } from '../../presentation/utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../shared/http/apiErrorMessage'
 import type { ApiRoutineDetail, ApiRoutinePage } from './httpMappers'
 import {
   mapAdjustmentRequest,

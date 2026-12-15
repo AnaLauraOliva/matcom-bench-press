@@ -19,7 +19,7 @@ import type { TrainingProgramSummary } from '../../../domain/entities/TrainingPr
 import { createAdjustmentRequestRepository } from '../../../infrastructure/repositories/adjustmentRequestRepositoryFactory'
 import { createProgramRepository } from '../../../infrastructure/repositories/programRepositoryFactory'
 import { createRoutineRepository } from '../../../infrastructure/repositories/routineRepositoryFactory'
-import { getApiErrorMessage } from '../../utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'

@@ -1,7 +1,7 @@
 import type { SessionRepository } from '../../application/ports/SessionRepository'
 import type { AuthSession } from '../../application/dtos/auth'
 
-// Clave única utilizada para guardar la sesión.
+/** Clave de `localStorage` donde se persiste la sesión autenticada. */
 export const AUTH_SESSION_KEY = 'matcom_auth_session'
 
 /** Roles que la aplicación sabe enrutar; cualquier otro invalida la sesión. */

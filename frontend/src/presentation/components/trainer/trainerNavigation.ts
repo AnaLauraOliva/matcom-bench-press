@@ -10,6 +10,7 @@ import {
   Wrench,
 } from 'lucide-react'
 
+/** Secciones navegables del panel del entrenador. */
 export type TrainerSection =
   | 'profile'
   | 'overview'

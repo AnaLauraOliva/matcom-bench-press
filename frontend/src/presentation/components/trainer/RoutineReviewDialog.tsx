@@ -6,7 +6,7 @@ import type {
   RoutineValidationDecision,
   RoutineValidationInput,
 } from '../../../domain/entities/Routine'
-import { getApiErrorMessage } from '../../utils/apiErrorMessage'
+import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 import { formatDate } from '../../utils/formatDate'
 
 import RoutineStructurePanel from './RoutineStructurePanel'
