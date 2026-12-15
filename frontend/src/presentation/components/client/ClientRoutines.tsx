@@ -25,8 +25,6 @@ import { RoutineBlockCard } from './routineBlockStrategies'
 type ClientRoutinesProps = {
   routines: ClientRoutine[]
   enrolledPrograms?: ClientProgram[]
-  availableRoutinesByProgram?: any
-  routineAssignmentRequests?: any
   adjustmentRequests: RoutineAdjustmentRequest[]
   trainersByRoutine: Record<number, TrainerOption[]>
   isSubmittingAdjustment: boolean

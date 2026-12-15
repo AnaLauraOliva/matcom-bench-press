@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GetLocations } from './GetLocations'
-import { MockLocationRepository } from '../../../infrastructure/repositories/MockLocationRepository'
+import { MockLocationRepository } from '../../../infrastructure/repositories/locations/MockLocationRepository'
 
 // Verifica que el caso de uso devuelve las sedes del repositorio.
 describe('GetLocations', () => {

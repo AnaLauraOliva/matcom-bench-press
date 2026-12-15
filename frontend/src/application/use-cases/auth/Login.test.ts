@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Login } from './Login'
-import { MockAuthRepository } from '../../../infrastructure/repositories/MockAuthRepository'
+import { MockAuthRepository } from '../../../infrastructure/repositories/auth/MockAuthRepository'
 
 // Verifica la delegación del caso de uso con el repositorio mock real.
 describe('Login', () => {

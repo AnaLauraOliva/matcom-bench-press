@@ -158,8 +158,6 @@ function ClientPage() {
             <ClientRoutines
               routines={routines}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
-              availableRoutinesByProgram={undefined}
-              routineAssignmentRequests={undefined}
               trainersByRoutine={trainersByRoutine}
               adjustmentRequests={adjustmentRequests}
               isSubmittingAdjustment={isSubmittingAdjustment}
