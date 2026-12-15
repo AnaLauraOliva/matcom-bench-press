@@ -8,7 +8,7 @@ export const MAX_ROUTINE_EXERCISES = 50;
 export const ROUTINE_NAME_MAX_LENGTH = 100;
 
 // Cobertura mínima de los grupos musculares del programa que deben aportar los
-// ejercicios elegidos a mano (salvo que la petición envíe force=true).
+// ejercicios elegidos a mano.
 export const MIN_MANUAL_MUSCLE_COVERAGE = 0.7;
 
 export type TypeProportions = Readonly<Record<ExerciseTypeName, number>>;
@@ -71,6 +71,4 @@ export interface IManualRoutineInput {
     readonly programIds: readonly number[];
     readonly exerciseIds: readonly number[];
     readonly structure: IManualRoutineStructureInput;
-    // Permite guardar la rutina aunque no se alcance la cobertura mínima.
-    readonly force: boolean;
 }

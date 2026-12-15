@@ -36,7 +36,6 @@ export type ManualRoutineInput = {
   programIds: readonly number[]
   exerciseIds: readonly number[]
   structure: ManualRoutineStructure
-  force?: boolean
 }
 
 /** Contrato de acceso a las rutinas visibles y a su estructura de bloques. */

@@ -122,7 +122,6 @@ function input(overrides: Partial<IManualRoutineInput> = {}): IManualRoutineInpu
             version: 1,
             blocks: [block(exerciseIds)],
         },
-        force: false,
         ...overrides,
     };
 }
@@ -407,7 +406,7 @@ describe("UpdateManualRoutineInteractor", () => {
         assert.equal(accepted.markedPending.length, 0);
     });
 
-    test("rechaza la falta de cobertura salvo con force=true", async () => {
+    test("rechaza la falta de cobertura mínima", async () => {
         const fakes = createFakes();
         const presenter = new TestPresenter();
 
@@ -422,18 +421,6 @@ describe("UpdateManualRoutineInteractor", () => {
         assert.equal(presenter.status, 422);
         assert.equal(presenter.failure?.code, "INSUFFICIENT_MUSCLE_COVERAGE");
         assert.equal(fakes.updates.length, 0);
-
-        const forced = new TestPresenter();
-        await fakes.interactor.execute(
-            {
-                actor: headTrainer,
-                routineId: 10,
-                data: input({ exerciseIds: [3], force: true }),
-            },
-            forced,
-        );
-        assert.equal(forced.status, 200);
-        assert.equal(fakes.updates.length, 1);
     });
 
     test("restaura PostgreSQL y MongoDB si falla la escritura documental", async () => {

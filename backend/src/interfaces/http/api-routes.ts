@@ -343,9 +343,9 @@ const insufficientMuscleCoverage: ApiErrorDoc = {
     status: 422,
     code: "INSUFFICIENT_MUSCLE_COVERAGE",
     message:
-        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos). Envía force=true para guardar la rutina de todos modos.',
+        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos).',
     description:
-        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas. Con `force: true` la rutina se guarda igualmente.",
+        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas, por lo que la rutina no se guarda.",
 };
 
 const programNotFound: ApiErrorDoc = {
@@ -2063,7 +2063,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "createManualRoutine",
         summary: "Crear rutina manualmente",
         description:
-            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
+            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
         tag: "Rutinas",
         auth: "required",
         requestSchema: manualRoutineBodySchema,
@@ -2141,7 +2141,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateManualRoutine",
         summary: "Modificar rutina manualmente",
         description:
-            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas no eliminadas lógicamente que estén pendientes o rechazadas; una rutina con `is_deleted` o ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas no eliminadas lógicamente que estén pendientes o rechazadas; una rutina con `is_deleted` o ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",
