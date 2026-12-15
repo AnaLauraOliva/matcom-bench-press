@@ -11,7 +11,8 @@ import {
 } from '../../../domain/entities/TrainingProgram'
 import { createClientRepository } from '../../../infrastructure/repositories/clientRepositoryFactory'
 
-import ClientProgressReportView, {
+import {
+  ClientProgressReportView,
   type ProgressReportFilters,
 } from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'

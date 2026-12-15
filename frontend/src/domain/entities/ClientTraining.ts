@@ -50,6 +50,7 @@ export type WorkoutSession = {
 export type LogWorkoutSessionInput = {
   routineId: number
   durationMinutes: number
+  date?: string
   overallNotes?: string
   exerciseResults: {
     exerciseId: number
@@ -127,4 +128,43 @@ export type ClientProgressReport = {
   totalMinutes: number
   byIntensity: IntensityProgressMetric[]
   history: SessionProgressRow[]
+}
+
+/** Rutina aprobada de un programa aún no asignada al cliente. */
+export type AvailableProgramRoutine = {
+  id: number
+  name: string
+  programId: number
+  programName: string
+}
+
+/** Solicitud pendiente de asignación de una rutina a un cliente. */
+export type ClientRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  routineId: number
+  routineName: string
+  programId: number
+  programName: string
+  state: 'Pendiente' | 'Aprobada' | 'Rechazada' | 'Cancelada'
+  createdAt: string
+}
+
+/** Métrica de abandono de un ejercicio (RF-28). */
+export type AbandonedExerciseMetric = {
+  exerciseId: number
+  name: string
+  creator: { name: string }
+  programs: { name: string }[]
+  rank: number
+  assignedClients: number
+  abandonedClients: number
+  abandonmentRate: number
+}
+
+/** Reporte de ejercicios con mayor tasa de abandono. */
+export type ExerciseAbandonmentReport = {
+  period: { cutoffDate: string }
+  summary: { abandonmentRate: number }
+  exercises: AbandonedExerciseMetric[]
 }

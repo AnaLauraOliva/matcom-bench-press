@@ -5,15 +5,20 @@ import type {
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type { GymProgram } from '../../domain/entities/ClientProfile'
 import type { IntensityLevel } from '../../domain/entities/Exercise'
+import type { ProgramEnrollmentRequest } from '../../domain/entities/ClientProfile'
 import type { RoutineStructureBlock } from '../../domain/entities/Routine'
 import { getApiErrorMessage } from '../../presentation/utils/apiErrorMessage'
 import type { ApiRoutineDetail, ApiRoutinePage } from './httpMappers'
@@ -335,5 +340,59 @@ export class HttpClientRepository implements ClientRepository {
       collectIntensitiesFromBlocks(routine.blocks, intensities)
     }
     return intensities
+  }
+
+  async getGymPrograms(): Promise<GymProgram[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getAvailableRoutinesForProgram(
+    _programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestProgramEnrollment(
+    _clientId: number,
+    _programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestProgramStateChange(
+    _clientId: number,
+    _programId: number,
+    _state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async cancelEnrollmentRequest(_requestId: number): Promise<void> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async requestRoutineAssignment(
+    _clientId: number,
+    _routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async cancelRoutineAssignmentRequest(_requestId: number): Promise<void> {
+    throw new Error('No implementado en HttpClientRepository.')
+  }
+
+  async getExerciseAbandonmentReport(
+    _programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    throw new Error('No implementado en HttpClientRepository.')
   }
 }

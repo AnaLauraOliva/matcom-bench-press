@@ -5,12 +5,13 @@ import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
 import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
-import ClientProgressReportView from '../common/ClientProgressReportView'
+import { ClientProgressReportView } from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
 import { extractRoutineExercises } from './routineBlockStrategies'
@@ -21,8 +22,11 @@ type ClientSessionsProps = {
   sessions: WorkoutSession[]
   enrolledPrograms: ClientProgram[]
   progressReport: ClientProgressReport | null
+  abandonmentReport?: ExerciseAbandonmentReport | null
   selectedProgramId?: number
   selectedRoutineId?: number
+  selectedDateFrom?: string
+  selectedDateTo?: string
   isLoggingSession: boolean
   onLogSession: (input: LogWorkoutSessionInput) => Promise<WorkoutSession>
   onFilterProgress: (filters: ProgressFilters) => Promise<void>

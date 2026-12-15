@@ -4,15 +4,20 @@ import type {
   UpdateClientProfileInput,
 } from '../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type { GymProgram } from '../../domain/entities/ClientProfile'
 import type { Location } from '../../domain/entities/Location'
+import type { ProgramEnrollmentRequest } from '../../domain/entities/ClientProfile'
 import { buildProgressReportFromSessions } from './clientMappers'
 
 const MOCK_LOCATIONS: Location[] = [
@@ -504,5 +509,63 @@ export class MockClientRepository implements ClientRepository {
       programName,
       routineId,
     )
+  }
+
+  async getGymPrograms(): Promise<GymProgram[]> {
+    return []
+  }
+
+  async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
+    return []
+  }
+
+  async getAvailableRoutinesForProgram(
+    _programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    return []
+  }
+
+  async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
+    return []
+  }
+
+  async requestProgramEnrollment(
+    _clientId: number,
+    _programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async requestProgramStateChange(
+    _clientId: number,
+    _programId: number,
+    _state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async cancelEnrollmentRequest(_requestId: number): Promise<void> {
+    // No-op en mock.
+  }
+
+  async requestRoutineAssignment(
+    _clientId: number,
+    _routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    throw new Error('No implementado en mock.')
+  }
+
+  async cancelRoutineAssignmentRequest(_requestId: number): Promise<void> {
+    // No-op en mock.
+  }
+
+  async getExerciseAbandonmentReport(
+    _programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    return {
+      period: { cutoffDate: new Date().toISOString().slice(0, 10) },
+      summary: { abandonmentRate: 0 },
+      exercises: [],
+    }
   }
 }

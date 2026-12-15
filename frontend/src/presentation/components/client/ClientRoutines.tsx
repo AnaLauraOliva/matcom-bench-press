@@ -15,6 +15,7 @@ import type {
   RoutineAdjustmentRequest,
   TrainerOption,
 } from '../../../domain/entities/ClientTraining'
+import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import { formatDate } from '../../utils/formatDate'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
@@ -23,14 +24,24 @@ import { RoutineBlockCard } from './routineBlockStrategies'
 
 type ClientRoutinesProps = {
   routines: ClientRoutine[]
-  trainersByRoutine: Record<number, TrainerOption[]>
+  enrolledPrograms?: ClientProgram[]
+  availableRoutinesByProgram?: any
+  routineAssignmentRequests?: any
   adjustmentRequests: RoutineAdjustmentRequest[]
+  trainersByRoutine: Record<number, TrainerOption[]>
   isSubmittingAdjustment: boolean
+  isSubmittingRoutineRequest?: boolean
   onLoadTrainersForRoutine: (routineId: number) => Promise<TrainerOption[]>
+  onLoadAvailableRoutines?: (programId: number) => Promise<void>
   onRequestAdjustment: (
     input: RequestRoutineAdjustmentInput,
   ) => Promise<RoutineAdjustmentRequest>
   onCancelAdjustment: (requestId: number) => Promise<RoutineAdjustmentRequest>
+  onRequestRoutineAssignment?: (
+    clientId: number,
+    routineId: number,
+  ) => Promise<void>
+  onCancelRoutineAssignment?: (requestId: number) => Promise<void>
   onGoToSessions: () => void
 }
 
@@ -48,8 +59,8 @@ const ADJUSTMENT_STATUS_STYLES: Record<AdjustmentRequestStatus, string> = {
  */
 function ClientRoutines({
   routines,
-  trainersByRoutine,
   adjustmentRequests,
+  trainersByRoutine,
   isSubmittingAdjustment,
   onLoadTrainersForRoutine,
   onRequestAdjustment,

@@ -45,22 +45,24 @@ describe('Casos de uso del módulo Cliente', () => {
     const useCase = new UpdateClientProfile(repository)
 
     await expect(
-      useCase.execute(9, { name: '  ', phone: '55501019', age: 23, idLocation: 1 }),
+      useCase.execute(9, { name: '  ', email: 'a@b.com', phone: '55501019', age: 23, idLocation: 1, gender: 'MASCULINO' }),
     ).rejects.toThrow('El nombre es obligatorio')
 
     await expect(
-      useCase.execute(9, { name: 'Light', phone: '  ', age: 23, idLocation: 1 }),
+      useCase.execute(9, { name: 'Light', email: 'a@b.com', phone: '  ', age: 23, idLocation: 1, gender: 'MASCULINO' }),
     ).rejects.toThrow('El teléfono es obligatorio')
 
     await expect(
-      useCase.execute(9, { name: 'Light', phone: '55501019', age: 0, idLocation: 1 }),
+      useCase.execute(9, { name: 'Light', email: 'a@b.com', phone: '55501019', age: 0, idLocation: 1, gender: 'MASCULINO' }),
     ).rejects.toThrow('La edad debe ser un entero entre 1 y 120 años')
 
     const updated = await useCase.execute(9, {
       name: '  Light Yagami Actualizado ',
+      email: 'light.updated@gym.test',
       phone: ' 55509999 ',
       age: 25,
       idLocation: 2,
+      gender: 'MASCULINO',
     })
 
     expect(updated.name).toBe('Light Yagami Actualizado')
