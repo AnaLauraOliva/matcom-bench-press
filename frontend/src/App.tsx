@@ -11,9 +11,9 @@ import AppRouter from './presentation/routes/AppRouter'
 import { getRolePath } from './presentation/routes/rolePaths'
 
 // Repositorios concretos de infraestructura.
-import { createAuthRepository } from './infrastructure/repositories/authRepositoryFactory'
-import { createLocationRepository } from './infrastructure/repositories/locationRepositoryFactory'
-import { LocalStorageSessionRepository } from './infrastructure/repositories/LocalStorageSessionRepository'
+import { createAuthRepository } from './infrastructure/repositories/auth/authRepositoryFactory'
+import { createLocationRepository } from './infrastructure/repositories/locations/locationRepositoryFactory'
+import { LocalStorageSessionRepository } from './infrastructure/repositories/auth/LocalStorageSessionRepository'
 
 // Casos de uso de la aplicación.
 import { Login } from './application/use-cases/auth/Login'

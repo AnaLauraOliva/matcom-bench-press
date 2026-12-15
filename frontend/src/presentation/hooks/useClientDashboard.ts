@@ -20,11 +20,12 @@ import type {
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
 import type { Exercise, MuscleGroup } from '../../domain/entities/Exercise'
-import { createClientRepository } from '../../infrastructure/repositories/clientRepositoryFactory'
-import { createExerciseRepository } from '../../infrastructure/repositories/exerciseRepositoryFactory'
+import { createClientRepository } from '../../infrastructure/repositories/clients/clientRepositoryFactory'
+import { createExerciseRepository } from '../../infrastructure/repositories/exercises/exerciseRepositoryFactory'
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
+/** Filtros de programa y rutina para el reporte de progreso del cliente. */
 export type ProgressFilters = {
   programId?: number
   routineId?: number

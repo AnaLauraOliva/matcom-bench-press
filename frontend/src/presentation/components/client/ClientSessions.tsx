@@ -14,7 +14,7 @@ import { formatDate } from '../../utils/formatDate'
 import { ClientProgressReportView } from '../common/ClientProgressReportView'
 import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
-import { extractRoutineExercises } from './routineBlockStrategies'
+import { extractRoutineExercises } from '../../utils/extractRoutineExercises'
 
 type ClientSessionsProps = {
   clientName: string

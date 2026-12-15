@@ -8,7 +8,7 @@ import type {
   SessionProgressRow,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
-import { sortProgressRows } from '../common/ClientProgressCharts'
+import { sortProgressRows } from '../../utils/sortProgressRows'
 import ClientSessions from './ClientSessions'
 
 afterEach(() => {

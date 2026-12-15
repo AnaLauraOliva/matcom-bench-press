@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react'
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
-import type { ClientProgressReport } from '../../../domain/entities/ClientTraining'
+import type {
+  AbandonedExerciseMetric,
+  ClientProgressReport,
+  ExerciseAbandonmentReport,
+} from '../../../domain/entities/ClientTraining'
 import { formatDate } from '../../utils/formatDate'
+import {
+  sortProgressRows,
+  type ProgressSortColumn,
+  type SortDirection,
+} from '../../utils/sortProgressRows'
 import CustomSelect from './CustomSelect'
 import ExportPdfButton from './ExportPdfButton'
 import ScrollArea from './ScrollArea'
 import {
   IntensityCompletionChart,
   SessionEvolutionChart,
-  sortProgressRows,
-  type ProgressSortColumn,
-  type SortDirection,
 } from './ClientProgressCharts'
 
 /** Opción genérica de filtro para programa o rutina (ISP). */
@@ -26,25 +32,6 @@ export type ProgressReportFilters = {
   routineId?: number
   dateFrom?: string
   dateTo?: string
-}
-
-/** Métrica de abandono de un ejercicio (definida localmente al no existir en ClientTraining). */
-export type AbandonedExerciseMetric = {
-  exerciseId: number
-  name: string
-  creator: { name: string }
-  programs: { name: string }[]
-  rank: number
-  assignedClients: number
-  abandonedClients: number
-  abandonmentRate: number
-}
-
-/** Reporte de abandono de ejercicios (definido localmente al no existir en ClientTraining). */
-export type ExerciseAbandonmentReport = {
-  period: { cutoffDate: string }
-  summary: { abandonmentRate: number }
-  exercises: AbandonedExerciseMetric[]
 }
 
 type AbandonmentSortColumn =

@@ -8,7 +8,7 @@ import type {
   TrainerProfile,
   UpdateTrainerProfileInput,
 } from '../../domain/entities/TrainerProfile'
-import { createTrainerProfileRepository } from '../../infrastructure/repositories/trainerProfileRepositoryFactory'
+import { createTrainerProfileRepository } from '../../infrastructure/repositories/trainer/trainerProfileRepositoryFactory'
 
 /**
  * ViewModel del perfil del entrenador: consulta, actualización de datos
