@@ -1,4 +1,4 @@
-import type { AdminReportRepository } from '../../application/ports/AdminReportRepository'
+import type { AdminReportRepository } from '../../../application/ports/AdminReportRepository'
 import { HttpAdminReportRepository } from './HttpAdminReportRepository'
 import { MockAdminReportRepository } from './MockAdminReportRepository'
 

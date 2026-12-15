@@ -12,7 +12,7 @@ import type {
   TopExercisesReport,
   ValidationsReport,
 } from '../../../domain/entities/AdminReports'
-import { createAdminReportRepository } from '../../../infrastructure/repositories/adminReportRepositoryFactory'
+import { createAdminReportRepository } from '../../../infrastructure/repositories/admin/adminReportRepositoryFactory'
 import { createProgramRepository } from '../../../infrastructure/repositories/programs/programRepositoryFactory'
 import { createRoutineRepository } from '../../../infrastructure/repositories/routines/routineRepositoryFactory'
 import { formatDate } from '../../utils/formatDate'

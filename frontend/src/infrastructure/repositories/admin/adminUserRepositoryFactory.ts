@@ -1,4 +1,4 @@
-import type { AdminUserRepository } from '../../application/ports/AdminUserRepository'
+import type { AdminUserRepository } from '../../../application/ports/AdminUserRepository'
 import { HttpAdminUserRepository } from './HttpAdminUserRepository'
 import { MockAdminUserRepository } from './MockAdminUserRepository'
 

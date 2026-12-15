@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   getRoutines: vi.fn(),
 }))
 
-vi.mock('../../../infrastructure/repositories/adminReportRepositoryFactory', () => ({
+vi.mock('../../../infrastructure/repositories/admin/adminReportRepositoryFactory', () => ({
   createAdminReportRepository: () => ({
     getValidators: mocks.getValidators,
     getGeneratedRoutines: mocks.getGeneratedRoutines,

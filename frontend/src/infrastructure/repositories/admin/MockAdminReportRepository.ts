@@ -1,6 +1,6 @@
 import type {
   AdminReportRepository,
-} from '../../application/ports/AdminReportRepository'
+} from '../../../application/ports/AdminReportRepository'
 import type {
   AdjustmentPerformanceReport,
   ExerciseAbandonmentReport,
@@ -11,7 +11,7 @@ import type {
   RoutinePerformanceReport,
   TopExercisesReport,
   ValidationsReport,
-} from '../../domain/entities/AdminReports'
+} from '../../../domain/entities/AdminReports'
 
 const PROGRAM = { id: 1, name: 'Hipertrofia' }
 const VALIDATORS: ReportValidator[] = [

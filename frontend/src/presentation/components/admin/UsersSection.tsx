@@ -7,7 +7,7 @@ import type {
   AdminUser,
   ManagedUserRole,
 } from '../../../domain/entities/AdminUser'
-import { createAdminUserRepository } from '../../../infrastructure/repositories/adminUserRepositoryFactory'
+import { createAdminUserRepository } from '../../../infrastructure/repositories/admin/adminUserRepositoryFactory'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
 import SectionCard from '../common/SectionCard'

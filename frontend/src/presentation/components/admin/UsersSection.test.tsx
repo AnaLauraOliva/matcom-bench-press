@@ -16,7 +16,7 @@ const { getAll, deleteUser, deactivateUser } = vi.hoisted(() => ({
   deactivateUser: vi.fn(),
 }))
 
-vi.mock('../../../infrastructure/repositories/adminUserRepositoryFactory', () => ({
+vi.mock('../../../infrastructure/repositories/admin/adminUserRepositoryFactory', () => ({
   createAdminUserRepository: () => ({ getAll, deleteUser, deactivateUser }),
 }))
 

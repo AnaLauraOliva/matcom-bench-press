@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({
   patch: vi.fn(),
 }))
 
-vi.mock('../http/apiClient', () => ({ default: api }))
+vi.mock('../../http/apiClient', () => ({ default: api }))
 
 import { HttpAdminUserRepository } from './HttpAdminUserRepository'
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ get: vi.fn() }))
 
-vi.mock('../http/apiClient', () => ({ default: api }))
+vi.mock('../../http/apiClient', () => ({ default: api }))
 
 import {
   HttpAdminReportRepository,

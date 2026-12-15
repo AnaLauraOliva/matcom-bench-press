@@ -1,8 +1,8 @@
-import apiClient from '../http/apiClient'
+import apiClient from '../../http/apiClient'
 import type {
   AdminReportRepository,
   ReportFilters,
-} from '../../application/ports/AdminReportRepository'
+} from '../../../application/ports/AdminReportRepository'
 import type {
   AdjustmentPerformanceReport,
   ExerciseAbandonmentReport,
@@ -15,8 +15,8 @@ import type {
   TopExercisesReport,
   ValidationRow,
   ValidationsReport,
-} from '../../domain/entities/AdminReports'
-import { getApiErrorMessage } from '../../shared/http/apiErrorMessage'
+} from '../../../domain/entities/AdminReports'
+import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 
 const PAGE_LIMIT = 100
 

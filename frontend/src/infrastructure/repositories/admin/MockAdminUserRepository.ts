@@ -1,5 +1,5 @@
-import type { AdminUserRepository } from '../../application/ports/AdminUserRepository'
-import type { AdminUser } from '../../domain/entities/AdminUser'
+import type { AdminUserRepository } from '../../../application/ports/AdminUserRepository'
+import type { AdminUser } from '../../../domain/entities/AdminUser'
 
 /** Repositorio en memoria usado por pruebas y por `VITE_USE_MOCK=true`. */
 export class MockAdminUserRepository implements AdminUserRepository {
