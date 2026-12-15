@@ -4371,7 +4371,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "listRequestableRoutines",
         summary: "Listar rutinas disponibles para solicitar asignación",
         description:
-            "Devuelve el `id` y el `name` de todas las rutinas que comparten al menos un programa activo con una inscripción `Activo` del cliente, para que este elija una al crear una solicitud de asignación. El `clientId` se indica por query y debe ser el propio cliente autenticado. Es un listado no ordenable: no acepta `sortBy` ni `sortOrder`.",
+            "Devuelve las rutinas que comparten al menos un programa activo con una inscripción `Activo` del cliente, para que este elija una al crear una solicitud de asignación. Cada rutina incluye su `id`, `name`, los nombres de sus `exercises`, `idCreator`, `creatorName` y `programs`, un arreglo de `{ id, name }` con los programas activos que comparte con el cliente. No incluye la estructura de bloques. El `clientId` se indica por query y debe ser el propio cliente autenticado. Es un listado no ordenable: no acepta `sortBy` ni `sortOrder`.",
         tag: "Solicitudes de rutinas",
         auth: "required",
         querySchema: requestableRoutinesQuerySchema,
@@ -4385,15 +4385,65 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                     clientId: { type: "integer", minimum: 1 },
                     routines: {
                         type: "array",
-                        items: requestOptionJsonSchema,
+                        items: {
+                            type: "object",
+                            required: [
+                                "id",
+                                "name",
+                                "exercises",
+                                "idCreator",
+                                "creatorName",
+                                "programs",
+                            ],
+                            properties: {
+                                id: { type: "integer", minimum: 1 },
+                                name: { type: "string" },
+                                exercises: {
+                                    type: "array",
+                                    items: { type: "string" },
+                                    description:
+                                        "Nombres de los ejercicios de la rutina, sin sus bloques.",
+                                },
+                                idCreator: {
+                                    type: "integer",
+                                    minimum: 1,
+                                },
+                                creatorName: { type: "string" },
+                                programs: {
+                                    type: "array",
+                                    description:
+                                        "Programas activos de la rutina en los que el cliente tiene una inscripción Activo.",
+                                    items: {
+                                        type: "object",
+                                        required: ["id", "name"],
+                                        properties: {
+                                            id: {
+                                                type: "integer",
+                                                minimum: 1,
+                                            },
+                                            name: { type: "string" },
+                                        },
+                                    },
+                                },
+                            },
+                        },
                     },
                 },
             },
             example: {
                 clientId: 9,
                 routines: [
-                    { id: 2, name: "Resistencia básica" },
-                    { id: 5, name: "Fuerza total" },
+                    {
+                        id: 2,
+                        name: "Resistencia básica",
+                        exercises: ["Press banca", "Sentadilla"],
+                        idCreator: 7,
+                        creatorName: "Anthony Stark",
+                        programs: [
+                            { id: 3, name: "Fuerza total" },
+                            { id: 5, name: "Resistencia general" },
+                        ],
+                    },
                 ],
             },
         },

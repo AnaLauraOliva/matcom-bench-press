@@ -139,8 +139,17 @@ Respuesta `200`:
 {
   "clientId": 9,
   "routines": [
-    { "id": 2, "name": "Resistencia básica" },
-    { "id": 5, "name": "Fuerza total" }
+    {
+      "id": 2,
+      "name": "Resistencia básica",
+      "exercises": ["Press banca", "Sentadilla"],
+      "idCreator": 7,
+      "creatorName": "Anthony Stark",
+      "programs": [
+        { "id": 3, "name": "Fuerza total" },
+        { "id": 5, "name": "Resistencia general" }
+      ]
+    }
   ]
 }
 ```
@@ -149,7 +158,8 @@ Reglas:
 
 - Solo el propio `CLIENT` puede consultarlo (`403 ROUTINE_ASSIGNMENT_REQUEST_ACCESS_DENIED` en caso contrario).
 - El cliente debe existir y estar activo (`404 CLIENT_NOT_FOUND`).
-- Devuelve todas las rutinas que pertenecen a al menos un programa activo en el que el cliente tiene una inscripción `Activo`, con su `id` y `name`.
+- Devuelve todas las rutinas que pertenecen a al menos un programa activo en el que el cliente tiene una inscripción `Activo`.
+- Cada rutina incluye `id`, `name`, los nombres de sus `exercises`, `idCreator`, `creatorName` y `programs`, un arreglo de `{ id, name }` con los programas activos que comparte con el cliente. No incluye la estructura de bloques.
 - Es un listado no ordenable: no acepta `sortBy` ni `sortOrder`.
 
 ### 4.3 Listar solicitudes pendientes

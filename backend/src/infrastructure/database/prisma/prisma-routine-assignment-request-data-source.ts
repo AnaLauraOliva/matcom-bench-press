@@ -5,6 +5,7 @@ import type {
 import type {
     RoutineAssignmentRequestType,
 } from "../../../domain/entities/routine-assignment-request.js";
+import type { IRequestableRoutine } from "../../../domain/entities/requestable-routine.js";
 import type { IUserActor } from "../../../domain/entities/user-actor.js";
 import type {
     IRoutineAssignmentRequestDataSource,
@@ -136,7 +137,9 @@ export class PrismaRoutineAssignmentRequestDataSource
         return row?.user.active === true;
     }
 
-    async findRoutinesSharingActiveProgram(idClient: number) {
+    async findRoutinesSharingActiveProgram(
+        idClient: number,
+    ): Promise<readonly IRequestableRoutine[]> {
         const rows = await this.prisma.routine.findMany({
             where: {
                 routineBelongProgram: {
@@ -150,12 +153,49 @@ export class PrismaRoutineAssignmentRequestDataSource
                     },
                 },
             },
-            select: { idRoutine: true, name: true },
+            select: {
+                idRoutine: true,
+                name: true,
+                idCreator: true,
+                creator: {
+                    select: { user: { select: { name: true } } },
+                },
+                includesExercises: {
+                    select: { exercise: { select: { name: true } } },
+                },
+                routineBelongProgram: {
+                    where: {
+                        trainingProgram: {
+                            active: true,
+                            programEnrollments: {
+                                some: { idClient, state: "Activo" },
+                            },
+                        },
+                    },
+                    select: {
+                        idProgram: true,
+                        trainingProgram: { select: { name: true } },
+                    },
+                    orderBy: { idProgram: "asc" },
+                },
+            },
             // No es un listado ordenable, pero el orden alfabético hace que la
             // respuesta sea estable entre llamadas.
             orderBy: [{ name: "asc" }, { idRoutine: "asc" }],
         });
-        return rows.map((row) => ({ id: row.idRoutine, name: row.name }));
+        return rows.map((row) => ({
+            id: row.idRoutine,
+            name: row.name,
+            exercises: row.includesExercises
+                .map((include) => include.exercise.name)
+                .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" })),
+            idCreator: row.idCreator,
+            creatorName: row.creator.user.name ?? "Desconocido",
+            programs: row.routineBelongProgram.map((program) => ({
+                id: program.idProgram,
+                name: program.trainingProgram.name,
+            })),
+        }));
     }
 
     async findRoutine(

@@ -1,6 +1,6 @@
 import type { IUserActor } from "../../../domain/entities/user-actor.js";
 import type { IFailureOutputBoundary } from "../../boundaries/failure-output-boundary.js";
-import type { IRequestOptionResponse } from "../../models/request-option-response.js";
+import type { IRequestableRoutineResponse } from "../../models/requestable-routine-response.js";
 
 export interface IListRequestableRoutinesRequest {
     readonly actor: IUserActor;
@@ -9,7 +9,7 @@ export interface IListRequestableRoutinesRequest {
 
 export interface IListRequestableRoutinesResponse {
     readonly clientId: number;
-    readonly routines: readonly IRequestOptionResponse[];
+    readonly routines: readonly IRequestableRoutineResponse[];
 }
 
 export interface IListRequestableRoutinesInputBoundary {

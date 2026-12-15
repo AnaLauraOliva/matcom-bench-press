@@ -40,6 +40,7 @@ import type {
     IListRequestableRoutinesResponse,
 } from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-boundaries.js";
 import { ListRequestableRoutinesInteractor } from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-interactor.js";
+import type { IRequestableRoutine } from "../src/domain/entities/requestable-routine.js";
 import { requestableRoutinesQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
 import { listRoutineAssignmentRequestsQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
 import { AssignRoutineInteractor } from "../src/application/use-cases/assign-routine/assign-routine-interactor.js";
@@ -82,7 +83,7 @@ class FakeRoutineAssignmentRequests
 {
     activeClient = true;
     routine: IRoutineAssignmentRequestStatus | null = { approved: true };
-    requestableRoutines: { id: number; name: string }[] = [];
+    requestableRoutines: IRequestableRoutine[] = [];
     assigned = false;
     sharedPrograms: number[] = [2];
     permissionInAllPrograms = true;
@@ -93,7 +94,7 @@ class FakeRoutineAssignmentRequests
         return Promise.resolve(this.activeClient);
     }
     findRoutinesSharingActiveProgram(): Promise<
-        readonly { id: number; name: string }[]
+        readonly IRequestableRoutine[]
     > {
         return Promise.resolve(this.requestableRoutines);
     }
@@ -673,11 +674,20 @@ describe("ListRequestableRoutinesInteractor", () => {
         assert.equal(output.failure?.code, "CLIENT_NOT_FOUND");
     });
 
-    test("devuelve id y nombre de las rutinas que comparten un programa activo", async () => {
+    test("devuelve id, nombre, ejercicios, creador y programas compartidos", async () => {
         const gateway = new FakeRoutineAssignmentRequests();
         gateway.requestableRoutines = [
-            { id: 2, name: "Resistencia básica" },
-            { id: 5, name: "Fuerza total" },
+            {
+                id: 2,
+                name: "Resistencia básica",
+                exercises: ["Press banca", "Sentadilla"],
+                idCreator: 7,
+                creatorName: "Anthony Stark",
+                programs: [
+                    { id: 3, name: "Fuerza total" },
+                    { id: 5, name: "Resistencia general" },
+                ],
+            },
         ];
         const output = new RequestableRoutinesOutput();
         await new ListRequestableRoutinesInteractor(
@@ -687,8 +697,17 @@ describe("ListRequestableRoutinesInteractor", () => {
         assert.deepEqual(output.success, {
             clientId: 9,
             routines: [
-                { id: 2, name: "Resistencia básica" },
-                { id: 5, name: "Fuerza total" },
+                {
+                    id: 2,
+                    name: "Resistencia básica",
+                    exercises: ["Press banca", "Sentadilla"],
+                    idCreator: 7,
+                    creatorName: "Anthony Stark",
+                    programs: [
+                        { id: 3, name: "Fuerza total" },
+                        { id: 5, name: "Resistencia general" },
+                    ],
+                },
             ],
         });
     });

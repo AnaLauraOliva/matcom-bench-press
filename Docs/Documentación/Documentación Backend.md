@@ -155,7 +155,7 @@ Resumen:
 
 - `POST /api/request/routine_assignment` crea una solicitud `ASIGNAR` para una rutina aprobada que pertenezca a algún programa del cliente.
 - `GET /api/request/routine_assignment` lista las solicitudes visibles según el rol. Acepta `search` (nombre de cliente o rutina), `type`, `date=YYYY-MM-DD`, rango `dateFrom`/`dateTo` y orden `sortBy`/`sortOrder`.
-- `GET /api/request/routine_assignment/options?clientId=...` devuelve `id` y `name` de todas las rutinas que comparten al menos un programa activo con una inscripción `Activo` del cliente, para que este elija una en su solicitud. Listado no ordenable, solo para el propio `CLIENT`.
+- `GET /api/request/routine_assignment/options?clientId=...` devuelve las rutinas que comparten al menos un programa activo con una inscripción `Activo` del cliente, con su `id`, `name`, nombres de `exercises`, `idCreator`, `creatorName` y `programs` (`{ id, name }`) compartidos. No incluye bloques. Listado no ordenable, solo para el propio `CLIENT`.
 - `DELETE /api/request/routine_assignment/:id` rechaza (ADMIN, o TRAINER/HEAD_TRAINER que atiendan todos los programas compartidos) o cancela (cliente dueño) una solicitud.
 - `POST /api/routines/:id/assignments` crea la asignación y consume la solicitud si existe. Para `TRAINER` y `HEAD_TRAINER` la solicitud es opcional, pero deben atender **todos** los programas compartidos por el cliente y la rutina. Un `ADMIN` puede asignar directamente sin solicitud.
 - La asignación y el borrado de la solicitud se hacen en una única transacción.

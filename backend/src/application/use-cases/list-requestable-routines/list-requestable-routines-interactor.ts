@@ -6,7 +6,7 @@ import {
     RoutineAssignmentRequestAccessDeniedError,
 } from "../../errors/routine-assignment-request-errors.js";
 import type { IRoutineAssignmentRequestGateway } from "../../gateways/routine-assignment-request-gateway.js";
-import { toRequestOptionResponse } from "../../models/request-option-response.js";
+import { toRequestableRoutineResponse } from "../../models/requestable-routine-response.js";
 import type {
     IListRequestableRoutinesInputBoundary,
     IListRequestableRoutinesOutputBoundary,
@@ -51,7 +51,7 @@ export class ListRequestableRoutinesInteractor
             await this.requests.findRoutinesSharingActiveProgram(clientId);
         output.presentSuccess({
             clientId,
-            routines: routines.map(toRequestOptionResponse),
+            routines: routines.map(toRequestableRoutineResponse),
         });
     }
 }
