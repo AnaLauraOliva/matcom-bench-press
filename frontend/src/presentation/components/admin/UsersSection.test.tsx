@@ -24,6 +24,15 @@ import UsersSection from './UsersSection'
 
 const USERS: AdminUser[] = [
   {
+    idUser: 1,
+    name: 'Diana Martínez',
+    email: 'diana@gym.test',
+    phone: '+5355550001',
+    role: 'ADMIN',
+    active: true,
+    registerDate: '2026-01-10',
+  },
+  {
     idUser: 2,
     name: 'Ana Pérez',
     email: 'ana@gym.test',
@@ -41,7 +50,6 @@ const USERS: AdminUser[] = [
     role: 'TRAINER',
     active: true,
     registerDate: '2026-09-14',
-    detail: 'Fuerza',
   },
   {
     idUser: 4,
@@ -51,7 +59,6 @@ const USERS: AdminUser[] = [
     role: 'HEAD_TRAINER',
     active: false,
     registerDate: '2026-08-20',
-    detail: 'Movilidad',
   },
 ]
 
@@ -71,14 +78,16 @@ describe('UsersSection', () => {
 
   afterEach(cleanup)
 
-  it('muestra los usuarios con su rol y bloquea las acciones sobre la propia cuenta', async () => {
-    render(<UsersSection currentUserId={2} />)
+  it('muestra los usuarios con su rol (incluido ADMIN) y bloquea las acciones sobre la propia cuenta', async () => {
+    render(<UsersSection currentUserId={1} />)
 
     expect(await screen.findByText('Carlos Pérez')).toBeInTheDocument()
+    expect(within(rowFor('Diana Martínez')).getByText('Administrador')).toBeInTheDocument()
+    expect(screen.getByText('Desde 2026-01-10')).toBeInTheDocument()
     expect(screen.getByText('Jefe de sala')).toBeInTheDocument()
     expect(screen.getByText('Sede Centro · Desde 2026-10-02')).toBeInTheDocument()
 
-    const selfRow = rowFor('Ana Pérez')
+    const selfRow = rowFor('Diana Martínez')
     expect(within(selfRow).getByRole('button', { name: 'Eliminar' })).toBeDisabled()
     expect(within(selfRow).getByRole('button', { name: 'Desactivar' })).toBeDisabled()
 
@@ -98,14 +107,15 @@ describe('UsersSection', () => {
     expect(screen.queryByText('Carlos Pérez')).not.toBeInTheDocument()
   })
 
-  it('filtra usuarios por rol', async () => {
+  it('filtra usuarios por rol incluyendo administradores', async () => {
     render(<UsersSection currentUserId={100} />)
 
     await screen.findByText('Carlos Pérez')
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar usuarios por rol' }))
-    fireEvent.click(screen.getByRole('option', { name: 'Clientes' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Administradores' }))
 
-    expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getByText('Diana Martínez')).toBeInTheDocument()
+    expect(screen.queryByText('Ana Pérez')).not.toBeInTheDocument()
     expect(screen.queryByText('Carlos Pérez')).not.toBeInTheDocument()
   })
 

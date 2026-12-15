@@ -18,6 +18,7 @@ const deleteAdminUser = new DeleteAdminUser(repository)
 const deactivateAdminUser = new DeactivateAdminUser(repository)
 
 const ROLE_LABELS: Record<ManagedUserRole, string> = {
+  ADMIN: 'Administrador',
   CLIENT: 'Cliente',
   TRAINER: 'Entrenador',
   HEAD_TRAINER: 'Jefe de sala',
@@ -25,6 +26,7 @@ const ROLE_LABELS: Record<ManagedUserRole, string> = {
 
 const ROLE_OPTIONS = [
   { value: 'ALL', label: 'Todos los roles' },
+  { value: 'ADMIN', label: 'Administradores' },
   { value: 'CLIENT', label: 'Clientes' },
   { value: 'TRAINER', label: 'Entrenadores' },
   { value: 'HEAD_TRAINER', label: 'Jefes de sala' },
@@ -98,7 +100,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
       if (statusFilter === 'inactive' && user.active) return false
       if (term.length === 0) return true
 
-      return [user.name, user.email, user.phone, user.detail]
+      return [user.name, user.email, user.phone, user.detail ?? '']
         .some((value) => value.toLocaleLowerCase('es').includes(term))
     })
   }, [users, search, roleFilter, statusFilter])
@@ -168,7 +170,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nombre, email, teléfono o sede"
+              placeholder="Nombre, email o teléfono"
               className="w-full rounded-lg border border-[#dce8e7] bg-white px-3 py-2.5 text-sm text-[#315652] outline-none transition placeholder:text-[#9aaba8] focus:border-[#00a699]"
             />
           </div>
@@ -268,7 +270,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
                       <td className="px-3 py-4">
                         <p className="font-bold text-[#214c48]">{user.name}</p>
                         <p className="text-xs text-[#7b928e]">
-                          {user.detail || 'Sin detalle'} · Desde{' '}
+                          {user.detail ? `${user.detail} · ` : ''}Desde{' '}
                           {user.registerDate}
                         </p>
                       </td>

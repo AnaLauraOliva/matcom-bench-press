@@ -18,7 +18,7 @@ type AdminTab = (typeof TABS)[number]['id']
 const PAGE_CONTENT: Record<AdminTab, { title: string; description: string }> = {
   users: {
     title: 'Gestión de usuarios',
-    description: 'Consulta, desactiva o elimina las cuentas de clientes y entrenadores.',
+    description: 'Consulta, desactiva o elimina las cuentas de usuario del gimnasio.',
   },
   duplicates: {
     title: 'Rutinas duplicadas',
