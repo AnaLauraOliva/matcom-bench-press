@@ -89,10 +89,11 @@ export function IntensityCompletionChart({
 
               <svg
                 viewBox="0 0 100 6"
-                className="h-3 w-full overflow-hidden rounded-full bg-[#edf4f2]"
+                className="h-3 w-full overflow-hidden rounded-full"
                 role="img"
                 aria-label={`Intensidad ${item.intensity}: ${item.completionRate}% de finalización`}
               >
+                <rect x="0" y="0" width="100" height="6" rx="3" fill="#edf4f2" />
                 <rect
                   x="0"
                   y="0"
@@ -151,10 +152,10 @@ export function SessionEvolutionChart({
         Porcentaje de cumplimiento en las últimas {ordered.length} sesiones
       </p>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 overflow-x-auto print:overflow-visible">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-44 w-full min-w-80"
+          className="h-44 w-full min-w-80 print:min-w-0"
           role="img"
           aria-label="Gráfico de evolución de cumplimiento por sesión"
         >

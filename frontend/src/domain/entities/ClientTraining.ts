@@ -4,8 +4,8 @@ import type {
   RoutineValidationStatus,
 } from './Routine'
 
-/** Estado de asignación de una rutina para el cliente. */
-export type ClientRoutineAssignmentState = 'Activo' | 'Inactivo' | 'Completado'
+/** Estados posibles de asignación de una rutina al cliente. */
+export type RoutineAssignmentState = 'Activo' | 'Inactivo' | 'Completado'
 
 /** Rutina asignada al cliente junto con su estructura de bloques opcional. */
 export type ClientRoutine = {
@@ -19,31 +19,8 @@ export type ClientRoutine = {
   validationStatus: RoutineValidationStatus
   blocks: RoutineStructureBlock[]
   hasStructure: boolean
+  assignmentState?: RoutineAssignmentState
   isActive: boolean
-  assignmentState?: ClientRoutineAssignmentState
-}
-
-/** Rutina aprobada disponible en un programa que aún no está asignada al cliente. */
-export type AvailableProgramRoutine = {
-  id: number
-  name: string
-  date: string
-  creatorName: string
-  programNames: string[]
-}
-
-/** Tipos de solicitud de asignación de rutina. */
-export type RoutineAssignmentRequestType = 'ASIGNAR' | 'REASIGNAR' | 'DESASIGNAR'
-
-/** Solicitud pendiente de asignación de rutina creada por el cliente. */
-export type ClientRoutineAssignmentRequest = {
-  id: number
-  clientId: number
-  clientName: string
-  routineId: number
-  routineName: string
-  date: string
-  type: RoutineAssignmentRequestType
 }
 
 /** Resultado individual de un ejercicio dentro de una sesión ejecutada. */
@@ -72,8 +49,8 @@ export type WorkoutSession = {
 /** Datos de entrada para registrar una sesión ejecutada. */
 export type LogWorkoutSessionInput = {
   routineId: number
-  date?: string
   durationMinutes: number
+  date?: string
   overallNotes?: string
   exerciseResults: {
     exerciseId: number
@@ -153,30 +130,41 @@ export type ClientProgressReport = {
   history: SessionProgressRow[]
 }
 
-/** Fila del reporte de ejercicios con mayor tasa de abandono (`RF-28`). */
+/** Rutina aprobada de un programa aún no asignada al cliente. */
+export type AvailableProgramRoutine = {
+  id: number
+  name: string
+  programId: number
+  programName: string
+}
+
+/** Solicitud pendiente de asignación de una rutina a un cliente. */
+export type ClientRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  routineId: number
+  routineName: string
+  programId: number
+  programName: string
+  state: 'Pendiente' | 'Aprobada' | 'Rechazada' | 'Cancelada'
+  createdAt: string
+}
+
+/** Métrica de abandono de un ejercicio (RF-28). */
 export type AbandonedExerciseMetric = {
-  rank: number
   exerciseId: number
   name: string
-  creator: { id: number; name: string }
-  programs: { id: number; name: string }[]
+  creator: { name: string }
+  programs: { name: string }[]
+  rank: number
   assignedClients: number
   abandonedClients: number
   abandonmentRate: number
 }
 
-/** Reporte de abandono de ejercicios (`GET /api/report/exercise-abandonment`). */
+/** Reporte de ejercicios con mayor tasa de abandono. */
 export type ExerciseAbandonmentReport = {
-  generatedAt: string
-  period: {
-    months: number
-    cutoffDate: string
-  }
-  summary: {
-    exercisesAnalyzed: number
-    assignments: number
-    abandonedAssignments: number
-    abandonmentRate: number
-  }
+  period: { cutoffDate: string }
+  summary: { abandonmentRate: number }
   exercises: AbandonedExerciseMetric[]
 }

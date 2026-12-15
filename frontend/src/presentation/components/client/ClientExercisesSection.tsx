@@ -206,8 +206,8 @@ function ClientExercisesSection({
           No hay ejercicios que coincidan con los filtros seleccionados.
         </p>
       ) : (
-        <ScrollArea className="overflow-x-auto">
-          <table className="w-full min-w-160 text-left text-sm">
+        <ScrollArea className="overflow-x-auto print:overflow-visible">
+          <table className="w-full min-w-160 text-left text-sm print:min-w-0">
             <thead>
               <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
                 <th className="px-3 py-3 font-bold">
