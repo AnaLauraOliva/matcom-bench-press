@@ -163,7 +163,7 @@ function ManageLocationsSection() {
   return (
     <div className="space-y-5">
       <SectionCard>
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-bold text-[#214c48]">Sedes del gimnasio</h2>
             <p className="mt-1 text-xs text-[#91a29f]">
@@ -171,45 +171,43 @@ function ManageLocationsSection() {
               {locations.length === 1 ? 'sede registrada' : 'sedes registradas'}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={openCreateDialog}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00645d]"
+          >
+            <Plus size={16} />
+            Nueva sede
+          </button>
+        </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <SearchField
-              value={searchTerm}
-              onChange={setSearchTerm}
-              placeholder="Buscar por nombre o dirección"
-              ariaLabel="Buscar sede"
-            />
-            <button
-              type="button"
-              onClick={openCreateDialog}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00645d]"
-            >
-              <Plus size={16} />
-              Nueva sede
-            </button>
+        <div className="mb-4">
+          <SearchField
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Buscar por nombre o dirección"
+            ariaLabel="Buscar sede"
+          />
+        </div>
+
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {loadError}
           </div>
-        </div>
-      </SectionCard>
+        )}
 
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {loadError}
-        </div>
-      )}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+          >
+            {actionSuccess}
+          </div>
+        )}
 
-      {actionSuccess && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
-        >
-          {actionSuccess}
-        </div>
-      )}
-
-      <SectionCard>
         {isLoading ? (
           <p className="py-10 text-center text-sm text-[#829693]">
             Cargando sedes…
@@ -223,7 +221,12 @@ function ManageLocationsSection() {
             No hay sedes que coincidan con la búsqueda.
           </p>
         ) : (
-          <ScrollArea className="overflow-x-auto">
+          <ScrollArea
+            className="max-h-100 overflow-auto"
+            role="region"
+            aria-label="Listado de sedes"
+            tabIndex={0}
+          >
             <table className="w-full min-w-160 border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e3ecea] text-xs uppercase tracking-wide text-[#7b928e]">

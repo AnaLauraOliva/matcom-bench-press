@@ -27,6 +27,7 @@ import { createProgramRepository } from '../../../infrastructure/repositories/pr
 import ScrollArea from '../common/ScrollArea'
 import SearchField from '../common/SearchField'
 import SectionCard from '../common/SectionCard'
+import SectionTabs from '../common/SectionTabs'
 import EnrollClientDialog from './EnrollClientDialog'
 import PermissionsDialog from './PermissionsDialog'
 import ProgramFormDialog from './ProgramFormDialog'
@@ -61,8 +62,16 @@ function labelType(type: ProgramEnrollmentRequest['type']): string {
   }
 }
 
+const TABS = [
+  { id: 'programs', label: 'Programas de entrenamiento' },
+  { id: 'requests', label: 'Solicitudes pendientes' },
+] as const
+
+type ProgramsTab = (typeof TABS)[number]['id']
+
 /** Panel de administración de programas, permisos e inscripciones. */
 function AdminProgramsSection() {
+  const [activeTab, setActiveTab] = useState<ProgramsTab>('programs')
   const [programs, setPrograms] = useState<TrainingProgramSummary[]>([])
   const [requests, setRequests] = useState<ProgramEnrollmentRequest[]>([])
   const [trainers, setTrainers] = useState<AdminUser[]>([])
@@ -293,37 +302,13 @@ function AdminProgramsSection() {
 
   return (
     <div className="space-y-5">
-      <SectionCard>
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-bold text-[#214c48]">
-              Programas de entrenamiento
-            </h2>
-            <p className="mt-1 text-xs text-[#91a29f]">
-              {programs.length}{' '}
-              {programs.length === 1
-                ? 'programa registrado'
-                : 'programas registrados'}
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <SearchField
-              value={search}
-              onChange={setSearch}
-              placeholder="Buscar programa"
-              ariaLabel="Buscar programa"
-            />
-            <button
-              type="button"
-              onClick={openCreateDialog}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00645d]"
-            >
-              <Plus size={16} />
-              Nuevo programa
-            </button>
-          </div>
-        </div>
-      </SectionCard>
+      <SectionTabs
+        tabs={TABS}
+        activeId={activeTab}
+        ariaLabel="Secciones de programas"
+        idPrefix="programs"
+        onChange={setActiveTab}
+      />
 
       {loadError && (
         <div
@@ -350,8 +335,45 @@ function AdminProgramsSection() {
         </div>
       )}
 
-      <SectionCard>
-        {isLoading ? (
+      <div
+        role="tabpanel"
+        id="programs-panel-programs"
+        aria-labelledby="programs-tab-programs"
+        hidden={activeTab !== 'programs'}
+      >
+        <SectionCard>
+          <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-bold text-[#214c48]">
+                Programas de entrenamiento
+              </h2>
+              <p className="mt-1 text-xs text-[#91a29f]">
+                {programs.length}{' '}
+                {programs.length === 1
+                  ? 'programa registrado'
+                  : 'programas registrados'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateDialog}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#004c4c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#00645d]"
+            >
+              <Plus size={16} />
+              Nuevo programa
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <SearchField
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar programa"
+              ariaLabel="Buscar programa"
+            />
+          </div>
+
+          {isLoading ? (
           <p className="py-10 text-center text-sm text-[#829693]">
             Cargando programas…
           </p>
@@ -364,7 +386,12 @@ function AdminProgramsSection() {
             No hay programas que coincidan con la búsqueda.
           </p>
         ) : (
-          <ScrollArea className="overflow-x-auto">
+          <ScrollArea
+            className="max-h-100 overflow-auto"
+            role="region"
+            aria-label="Listado de programas"
+            tabIndex={0}
+          >
             <table
               aria-label="Programas registrados"
               className="w-full min-w-225 border-collapse text-left text-sm"
@@ -440,10 +467,17 @@ function AdminProgramsSection() {
             </table>
           </ScrollArea>
         )}
-      </SectionCard>
+        </SectionCard>
+      </div>
 
-      <SectionCard>
-        <div className="mb-4">
+      <div
+        role="tabpanel"
+        id="programs-panel-requests"
+        aria-labelledby="programs-tab-requests"
+        hidden={activeTab !== 'requests'}
+      >
+        <SectionCard>
+          <div className="mb-4">
           <h2 className="font-bold text-[#214c48]">
             Solicitudes pendientes de inscripción
           </h2>
@@ -457,7 +491,12 @@ function AdminProgramsSection() {
             No hay solicitudes pendientes.
           </p>
         ) : (
-          <ScrollArea className="overflow-x-auto">
+          <ScrollArea
+            className="max-h-100 overflow-auto"
+            role="region"
+            aria-label="Listado de solicitudes pendientes"
+            tabIndex={0}
+          >
             <table
               aria-label="Solicitudes pendientes de inscripción"
               className="w-full min-w-190 border-collapse text-left text-sm"
@@ -511,7 +550,8 @@ function AdminProgramsSection() {
             </table>
           </ScrollArea>
         )}
-      </SectionCard>
+        </SectionCard>
+      </div>
 
       {formOpen && (
         <ProgramFormDialog

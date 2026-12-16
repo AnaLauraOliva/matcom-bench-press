@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 describe('AdminPage', () => {
-  it('muestra el encabezado, la gestión de usuarios y permite cerrar sesión', async () => {
+  it('muestra la navegación lateral, la gestión de usuarios y permite cerrar sesión', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
 
@@ -49,7 +49,10 @@ describe('AdminPage', () => {
       </AuthSessionProvider>,
     )
 
-    expect(screen.getByText('Bienvenido, Admin Principal')).toBeInTheDocument()
+    expect(screen.getByText('Admin Principal')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Usuarios' }),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Gestión de usuarios' }),
     ).toBeInTheDocument()
@@ -59,7 +62,7 @@ describe('AdminPage', () => {
     expect(clearSession).toHaveBeenCalledTimes(1)
   })
 
-  it('abre la sección de rutinas duplicadas desde las pestañas', async () => {
+  it('abre la sección de rutinas duplicadas desde la barra lateral', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
 
@@ -71,14 +74,14 @@ describe('AdminPage', () => {
       </AuthSessionProvider>,
     )
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas duplicadas' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rutinas duplicadas' }))
 
     expect(
       screen.getByText(/Se agrupan las rutinas con el mismo nombre/),
     ).toBeInTheDocument()
   })
 
-  it('abre la sección de programas desde las pestañas', async () => {
+  it('abre la sección de programas desde la barra lateral', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
 
@@ -90,17 +93,20 @@ describe('AdminPage', () => {
       </AuthSessionProvider>,
     )
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Programas' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Programas' }))
 
     expect(
       screen.getByRole('heading', { name: 'Gestión de programas' }),
     ).toBeInTheDocument()
     expect(
-      await screen.findByText('Solicitudes pendientes de inscripción'),
+      screen.getByRole('tab', { name: 'Programas de entrenamiento' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('tab', { name: 'Solicitudes pendientes' }),
     ).toBeInTheDocument()
   })
 
-  it('abre la sección de reportes desde las pestañas', async () => {
+  it('abre la sección de reportes desde la barra lateral', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
 
@@ -112,7 +118,7 @@ describe('AdminPage', () => {
       </AuthSessionProvider>,
     )
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Reportes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reportes' }))
 
     expect(
       screen.getByRole('heading', { name: 'Reportes globales' }),

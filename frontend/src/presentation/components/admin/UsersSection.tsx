@@ -16,6 +16,7 @@ import { createAdminUserRepository } from '../../../infrastructure/repositories/
 import { createLocationRepository } from '../../../infrastructure/repositories/locations/locationRepositoryFactory'
 import ConfirmDialog from '../common/ConfirmDialog'
 import CustomSelect from '../common/CustomSelect'
+import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
 import CreateUserDialog from './CreateUserDialog'
 
@@ -222,7 +223,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
   return (
     <div className="space-y-5">
       <SectionCard>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:items-end">
+        <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:items-end">
           <div>
             <label
               htmlFor="admin-user-search"
@@ -277,36 +278,34 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
             Nuevo usuario
           </button>
         </div>
-      </SectionCard>
 
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {loadError}
-        </div>
-      )}
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {loadError}
+          </div>
+        )}
 
-      {actionError && !pending && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {actionError}
-        </div>
-      )}
+        {actionError && !pending && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {actionError}
+          </div>
+        )}
 
-      {actionSuccess && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
-        >
-          {actionSuccess}
-        </div>
-      )}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+          >
+            {actionSuccess}
+          </div>
+        )}
 
-      <SectionCard>
         {isLoading ? (
           <p className="py-10 text-center text-sm text-[#829693]">
             Cargando usuarios…
@@ -320,7 +319,12 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
             No hay usuarios que coincidan con los filtros.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollArea
+            className="max-h-100 overflow-auto"
+            role="region"
+            aria-label="Listado de usuarios"
+            tabIndex={0}
+          >
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e3ecea] text-xs uppercase tracking-wide text-[#7b928e]">
@@ -414,7 +418,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </SectionCard>
 

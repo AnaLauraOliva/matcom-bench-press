@@ -159,6 +159,9 @@ describe('AdminProgramsSection', () => {
 
     expect(await screen.findByText('Resistencia general')).toBeInTheDocument()
     expect(programRow('Hipertrofia inicial')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Solicitudes pendientes' }))
+
     expect(screen.getByText('Solicitudes pendientes de inscripción')).toBeInTheDocument()
     expect(within(requestRow('Ana Pérez')).getByText('Inscripción')).toBeInTheDocument()
   })
@@ -275,6 +278,7 @@ describe('AdminProgramsSection', () => {
     render(<AdminProgramsSection />)
     await screen.findByText('Resistencia general')
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Solicitudes pendientes' }))
     fireEvent.click(within(requestRow('Ana Pérez')).getByRole('button', { name: 'Aprobar' }))
 
     await waitFor(() =>
@@ -293,6 +297,7 @@ describe('AdminProgramsSection', () => {
     render(<AdminProgramsSection />)
     await screen.findByText('Resistencia general')
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Solicitudes pendientes' }))
     fireEvent.click(within(requestRow('Ana Pérez')).getByRole('button', { name: 'Rechazar' }))
 
     await waitFor(() => expect(mocks.rejectEnrollmentRequest).toHaveBeenCalledWith(9))
