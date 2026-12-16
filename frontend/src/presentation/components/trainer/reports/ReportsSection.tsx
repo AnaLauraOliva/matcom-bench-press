@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
+import type { UserRole } from '../../../../application/dtos/auth'
 import { GetClientProgressReport } from '../../../../application/use-cases/clients/GetClientProgressReport'
 import type { ClientProgramEnrollment } from '../../../../domain/entities/ClientAssignment'
 import type { ClientProgressReport } from '../../../../domain/entities/ClientTraining'
@@ -18,11 +19,20 @@ import {
 import CustomSelect from '../../common/CustomSelect'
 import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
+import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
+import PopularExercisesReport from '../../reports/PopularExercisesReport'
+import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
 const clientRepository = createClientRepository()
 const getClientProgressReport = new GetClientProgressReport(clientRepository)
 
 const PLACEHOLDER_TABS = [
+  { id: 'comparison', label: 'Comparación de rutinas' },
+  { id: 'performance', label: 'Análisis de rendimiento' },
+] as const
+
+const TABS = [
+  { id: 'progress', label: 'Progreso de clientes' },
   { id: 'generated', label: 'Rutinas generadas' },
   { id: 'popular', label: 'Ejercicios populares' },
   { id: 'validation', label: 'Validación' },
@@ -30,16 +40,13 @@ const PLACEHOLDER_TABS = [
   { id: 'performance', label: 'Análisis de rendimiento' },
 ] as const
 
-const TABS = [
-  { id: 'progress', label: 'Progreso de clientes' },
-  ...PLACEHOLDER_TABS,
-] as const
-
 type ReportsTab = (typeof TABS)[number]['id']
 
 /**
- * Agrupa los reportes del entrenador en subsecciones. La de progreso consulta
- * un cliente solo dentro de los programas que el entrenador atiende; las demás
+ * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
+ * cliente dentro de los programas que el entrenador atiende, Rutinas generadas
+ * usa esos mismos programas, Ejercicios populares se limita según el rol,
+ * Validación muestra las validaciones propias del jefe de sala y las demás
  * quedan como marcadores de próximas funcionalidades.
  */
 function ReportsSection({
@@ -47,13 +54,20 @@ function ReportsSection({
   programs,
   routines,
   initialFilters,
+  viewer,
 }: {
   enrollments: ClientProgramEnrollment[]
   programs: TrainingProgramSummary[]
   routines: RoutineSummary[]
   /** Cliente, programa y rutina con los que abrir el reporte de progreso. */
   initialFilters?: { clientId: number; programId: number; routineId: number }
+  /** Usuario autenticado; decide si puede ver sus validaciones. */
+  viewer: { id: number; name: string; role: UserRole }
 }) {
+  const canViewValidations = viewer.role === 'HEAD_TRAINER'
+  const visibleTabs = canViewValidations
+    ? TABS
+    : TABS.filter((tab) => tab.id !== 'validation')
   const [activeTab, setActiveTab] = useState<ReportsTab>('progress')
   const [selectedClientId, setSelectedClientId] = useState<number | undefined>(
     initialFilters?.clientId,
@@ -70,9 +84,27 @@ function ReportsSection({
     error: string | null
   } | null>(null)
 
-  const attendedProgramIds = useMemo(
-    () => new Set(programs.filter(attendsProgram).map((program) => program.id)),
+  const attendedPrograms = useMemo(
+    () => programs.filter(attendsProgram),
     [programs],
+  )
+
+  const popularPrograms = useMemo(() => {
+    if (viewer.role === 'ADMIN') return programs
+    if (viewer.role === 'HEAD_TRAINER') return programs.filter(attendsProgram)
+    return programs.filter((program) => program.canGenerate)
+  }, [programs, viewer.role])
+
+  const popularProgramScopeMessage =
+    viewer.role === 'ADMIN'
+      ? undefined
+      : viewer.role === 'HEAD_TRAINER'
+        ? 'Solo puedes ver los ejercicios populares de los programas que atiendes.'
+        : 'Solo puedes ver los ejercicios populares de los programas que puedes generar.'
+
+  const attendedProgramIds = useMemo(
+    () => new Set(attendedPrograms.map((program) => program.id)),
+    [attendedPrograms],
   )
 
   const clients = useMemo(() => {
@@ -205,7 +237,7 @@ function ReportsSection({
   return (
     <div className="space-y-6">
       <SectionTabs
-        tabs={TABS}
+        tabs={visibleTabs}
         activeId={activeTab}
         ariaLabel="Subsecciones de reportes"
         idPrefix="reports"
@@ -265,6 +297,51 @@ function ReportsSection({
           </div>
         )}
       </div>
+
+      <div
+        role="tabpanel"
+        id="reports-panel-generated"
+        aria-labelledby="reports-tab-generated"
+        hidden={activeTab !== 'generated'}
+      >
+        {activeTab === 'generated' && (
+          <GeneratedRoutinesReport
+            programs={attendedPrograms}
+            programScopeMessage="Solo puedes ver las rutinas generadas de los programas que atiendes."
+          />
+        )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="reports-panel-popular"
+        aria-labelledby="reports-tab-popular"
+        hidden={activeTab !== 'popular'}
+      >
+        {activeTab === 'popular' && (
+          <PopularExercisesReport
+            programs={popularPrograms}
+            programScopeMessage={popularProgramScopeMessage}
+          />
+        )}
+      </div>
+
+      {canViewValidations && (
+        <div
+          role="tabpanel"
+          id="reports-panel-validation"
+          aria-labelledby="reports-tab-validation"
+          hidden={activeTab !== 'validation'}
+        >
+          {activeTab === 'validation' && (
+            <ValidatedRoutinesReport
+              mode="own"
+              validator={{ id: viewer.id, name: viewer.name }}
+              notice="Estas son tus propias validaciones."
+            />
+          )}
+        </div>
+      )}
 
       {PLACEHOLDER_TABS.map((tab) => (
         <div

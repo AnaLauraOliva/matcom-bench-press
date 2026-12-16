@@ -278,6 +278,11 @@ function TrainerPage() {
                     programs={programs}
                     routines={routines}
                     initialFilters={progressReportFilters ?? undefined}
+                    viewer={{
+                      id: session?.user.idUser ?? 0,
+                      name: session?.user.name ?? '',
+                      role: session?.user.role ?? 'TRAINER',
+                    }}
                   />
                 )}
 
