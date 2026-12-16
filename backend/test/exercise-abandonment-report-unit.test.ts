@@ -79,7 +79,7 @@ describe("startOfUtcDay", () => {
 
 describe("buildExerciseAbandonmentReport", () => {
     const referenceDate = new Date("2026-12-13T10:30:00.000Z");
-    const cutoffDate = new Date("2026-11-13T00:00:00.000Z");
+    const cutoffDate = new Date("2026-12-13T00:00:00.000Z");
 
     test("calcula la tasa por cliente y expone el periodo", () => {
         const report = buildExerciseAbandonmentReport(
@@ -135,7 +135,7 @@ describe("buildExerciseAbandonmentReport", () => {
         assert.equal(report.summary.abandonedAssignments, 0);
     });
 
-    test("una ejecución justo en la fecha de corte no cuenta como abandono", () => {
+    test("una ejecución el mismo día de la fecha de corte no cuenta como abandono", () => {
         const report = buildExerciseAbandonmentReport(
             [
                 exercise(1, "Plancha", [
@@ -360,7 +360,7 @@ describe("GetExerciseAbandonmentReportInteractor", () => {
         assert.deepEqual(report.lastFilters, { programId: 2 });
         assert.equal(
             output.response?.period.cutoffDate.toISOString(),
-            "2026-11-13T00:00:00.000Z",
+            "2026-12-13T00:00:00.000Z",
         );
         assert.equal(output.response?.exercises.length, 1);
     });

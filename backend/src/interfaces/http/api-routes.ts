@@ -3942,7 +3942,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         supportsPdfExport: true,
         summary: "Ejercicios con mayor tasa de abandono",
         description:
-            "Devuelve el top de ejercicios con mayor tasa de abandono, con su entrenador creador y los programas a los que pertenecen sus rutinas. Una relación cliente-ejercicio se considera abandonada cuando el cliente realizó el ejercicio alguna vez pero no lo ha hecho en el último mes (`period.months = 1`); si nunca lo ejecutó, no se considera abandono. El universo son las rutinas asignadas en estado `Activo`: `assignedClients` es la cantidad de clientes con el ejercicio en alguna de esas rutinas (sin duplicar clientes) y `abandonedClients` los que lo abandonaron; `abandonmentRate` es el porcentaje abandonado. Las filas se ordenan por tasa descendente y se recortan con `limit` (por defecto 10, máximo 10); `summary` resume todo el conjunto. Ordenamiento opcional con `sortBy`/`sortOrder` (`exerciseId`, `name`, `creatorName`, `assignedClients`, `abandonedClients` o `abandonmentRate`): primero se elige el top por tasa y después se ordena la selección, recalculando `rank` según la posición visual. Un ADMIN ve todos los programas; TRAINER y HEAD_TRAINER solo los programas donde tienen permiso de generación o validación; un CLIENT solo ve su propio top de ejercicios abandonados (sin datos de otros clientes). `programId` limita el reporte a las rutinas de un programa.",
+            "Devuelve el top de ejercicios con mayor tasa de abandono, con su entrenador creador y los programas a los que pertenecen sus rutinas. Una relación cliente-ejercicio se considera abandonada cuando el cliente completó el ejercicio alguna vez pero no lo ha hecho en el último mes (`period.months = 1`) contado hacia atrás desde la fecha de corte (`period.cutoffDate`, inicio del día UTC actual); solo cuentan los ejercicios con `completed = true` en `Sesion_Ejercicio`; si nunca lo completó, no se considera abandono. El universo son las rutinas asignadas en estado `Activo`: `assignedClients` es la cantidad de clientes con el ejercicio en alguna de esas rutinas (sin duplicar clientes) y `abandonedClients` los que lo abandonaron; `abandonmentRate` es el porcentaje abandonado. Las filas se ordenan por tasa descendente y se recortan con `limit` (por defecto 10, máximo 10); `summary` resume todo el conjunto. Ordenamiento opcional con `sortBy`/`sortOrder` (`exerciseId`, `name`, `creatorName`, `assignedClients`, `abandonedClients` o `abandonmentRate`): primero se elige el top por tasa y después se ordena la selección, recalculando `rank` según la posición visual. Un ADMIN ve todos los programas; TRAINER y HEAD_TRAINER solo los programas donde tienen permiso de generación o validación; un CLIENT solo ve su propio top de ejercicios abandonados (sin datos de otros clientes). `programId` limita el reporte a las rutinas de un programa.",
         tag: "Reportes",
         auth: "required",
         querySchema: exerciseAbandonmentReportQuerySchema,
@@ -4049,7 +4049,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
                 generatedAt: "2026-12-13T10:00:00.000Z",
                 period: {
                     months: 1,
-                    cutoffDate: "2026-11-13T00:00:00.000Z",
+                    cutoffDate: "2026-12-13T00:00:00.000Z",
                 },
                 summary: {
                     exercisesAnalyzed: 14,
