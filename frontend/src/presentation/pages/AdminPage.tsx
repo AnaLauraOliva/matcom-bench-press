@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import AdminProgramsSection from '../components/admin/AdminProgramsSection'
 import AdminReportsSection from '../components/admin/AdminReportsSection'
 import DuplicateRoutinesSection from '../components/admin/DuplicateRoutinesSection'
 import ManageLocationsSection from '../components/admin/ManageLocationsSection'
@@ -11,6 +12,7 @@ import { useAuthSession } from '../contexts/useAuthSession'
 const TABS = [
   { id: 'users', label: 'Usuarios' },
   { id: 'locations', label: 'Sedes' },
+  { id: 'programs', label: 'Programas' },
   { id: 'duplicates', label: 'Rutinas duplicadas' },
   { id: 'reports', label: 'Reportes' },
 ] as const
@@ -25,6 +27,10 @@ const PAGE_CONTENT: Record<AdminTab, { title: string; description: string }> = {
   locations: {
     title: 'Gestión de sedes',
     description: 'Administra las sedes físicas del gimnasio, sus direcciones y clientes vinculados.',
+  },
+  programs: {
+    title: 'Gestión de programas',
+    description: 'Crea y edita programas, asigna permisos y gestiona inscripciones y solicitudes.',
   },
   duplicates: {
     title: 'Rutinas duplicadas',
@@ -90,6 +96,7 @@ function AdminPage() {
             <UsersSection currentUserId={session?.user.idUser ?? 0} />
           )}
           {activeTab === 'locations' && <ManageLocationsSection />}
+          {activeTab === 'programs' && <AdminProgramsSection />}
           {activeTab === 'duplicates' && <DuplicateRoutinesSection />}
           {activeTab === 'reports' && <AdminReportsSection />}
         </div>

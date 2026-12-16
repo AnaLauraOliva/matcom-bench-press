@@ -58,6 +58,11 @@ export type ApiProgram = {
   routineCount: number
   enrolledClientsCount: number
   attends: boolean
+  /** Permisos del actor sobre el programa (incluidos en detalle/create/update y, según endpoint, en listados). */
+  permissions?: {
+    canGenerate: boolean
+    canValidate: boolean
+  }
 }
 
 /** Programa de un entrenador con sus permisos, según GET /trainers/:id/programs. */
@@ -81,7 +86,7 @@ export type ApiProgramMuscleGroup = {
   name: string
 }
 
-/** Detalle de un programa devuelto por GET /programs/:id. */
+/** Detalle de un programa devuelto por GET/POST/PATCH /programs/:id. */
 export type ApiProgramDetail = ApiProgram & {
   muscleGroups: ApiProgramMuscleGroup[]
 }
@@ -319,6 +324,8 @@ export function mapProgram(
   program: ApiProgram,
   permissions?: ApiTrainerProgram['permissions'],
 ): TrainingProgramSummary {
+  const perms = permissions ?? program.permissions
+
   return {
     id: program.programId,
     name: program.name,
@@ -327,8 +334,8 @@ export function mapProgram(
     description: program.description,
     enrolledClientsCount: program.enrolledClientsCount,
     routineCount: program.routineCount,
-    canGenerate: permissions?.canGenerate ?? false,
-    canValidate: permissions?.canValidate ?? false,
+    canGenerate: perms?.canGenerate ?? false,
+    canValidate: perms?.canValidate ?? false,
   }
 }
 

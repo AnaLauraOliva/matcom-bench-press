@@ -5,6 +5,7 @@ import {
   AdminEnrollClient,
   CreateProgram,
   GetAdminEnrollmentRequests,
+  GetProgramMuscleGroups,
   RejectAdminEnrollmentRequest,
   SetTrainerProgramPermissions,
   UpdateProgram,
@@ -102,6 +103,17 @@ describe('Casos de uso de gestión de programas para Admin', () => {
       description: 'Plan avanzado',
       muscleGroupIds: [1, 2],
     })
+  })
+
+  it('valida la consulta de grupos musculares de un programa', async () => {
+    const repo = createMockRepository()
+    const getGroups = new GetProgramMuscleGroups(repo)
+
+    await expect(getGroups.execute(0)).rejects.toThrow(
+      'Identificador de programa no válido',
+    )
+    await getGroups.execute(3)
+    expect(repo.getMuscleGroups).toHaveBeenCalledWith(3)
   })
 
   it('valida actualización parcial de programas', async () => {

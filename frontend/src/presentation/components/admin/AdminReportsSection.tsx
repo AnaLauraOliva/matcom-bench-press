@@ -134,10 +134,25 @@ function AdminReportsSection() {
   const activeProgramId =
     activeTab === 'progress' ? programId : (programId ?? programs[0]?.id)
   const activeValidatorId = validatorId ?? validators[0]?.id
-  const selectedRoutineIds = routineIds.length
-    ? routineIds.slice(0, 5)
-    : routines.slice(0, 2).map((routine) => routine.id)
+  const selectedRoutineIds = useMemo(
+    () =>
+      routineIds.length
+        ? routineIds.slice(0, 5)
+        : routines.slice(0, 2).map((routine) => routine.id),
+    [routineIds, routines],
+  )
   const routineKey = selectedRoutineIds.join(',')
+  const requirementError = !optionsReady
+    ? null
+    : activeTab === 'generated' || activeTab === 'popular'
+      ? !activeProgramId
+        ? 'No hay programas registrados para consultar este reporte.'
+        : null
+      : activeTab === 'validations' && !activeValidatorId
+        ? 'No hay revisores registrados para consultar este reporte.'
+        : activeTab === 'comparison' && selectedRoutineIds.length < 2
+          ? 'Selecciona al menos dos rutinas para comparar.'
+          : null
   const requestKey = [
     activeTab,
     clientId ?? '',
@@ -156,11 +171,9 @@ function AdminReportsSection() {
   )
 
   useEffect(() => {
-    if (!optionsReady) return
+    if (!optionsReady || requirementError) return
     let isActive = true
-    const comparisonIds = routineKey
-      ? routineKey.split(',').map(Number)
-      : []
+    const comparisonIds = selectedRoutineIds
 
     let query: Promise<AdminReport>
     switch (activeTab) {
@@ -174,15 +187,18 @@ function AdminReportsSection() {
         break
       case 'generated':
         query = reportRepository.getGeneratedRoutines(
-          activeProgramId ?? 0,
+          activeProgramId as number,
           filters,
         )
         break
       case 'popular':
-        query = reportRepository.getTopExercises(activeProgramId ?? 0)
+        query = reportRepository.getTopExercises(activeProgramId as number)
         break
       case 'validations':
-        query = reportRepository.getValidations(activeValidatorId ?? 0, filters)
+        query = reportRepository.getValidations(
+          activeValidatorId as number,
+          filters,
+        )
         break
       case 'performance':
         query = reportRepository.getRoutinePerformance({
@@ -236,13 +252,15 @@ function AdminReportsSection() {
     filters,
     optionsReady,
     requestKey,
+    requirementError,
     routineIds,
     routineKey,
+    selectedRoutineIds,
   ])
 
   // Los datos de la consulta anterior no se muestran mientras cambian los filtros.
   const report = loaded?.key === requestKey ? loaded.data : null
-  const error = loadError?.key === requestKey ? loadError.message : null
+  const error = requirementError ?? (loadError?.key === requestKey ? loadError.message : null)
   const isLoading = !optionsReady || (!report && !error)
 
   function toggleRoutine(id: number) {
@@ -437,8 +455,9 @@ function AdminReportsSection() {
       window.print()
       return
     }
+    if (requirementError) throw new Error(requirementError)
 
-    const comparisonIds = routineKey ? routineKey.split(',').map(Number) : []
+    const comparisonIds = selectedRoutineIds
 
     switch (activeTab) {
       case 'progress':
@@ -459,7 +478,7 @@ function AdminReportsSection() {
         await reportRepository.downloadReportPdf(
           {
             tab: 'generated',
-            programId: activeProgramId ?? 0,
+            programId: activeProgramId as number,
             filters,
           },
           fallbackFileName,
@@ -469,7 +488,7 @@ function AdminReportsSection() {
         await reportRepository.downloadReportPdf(
           {
             tab: 'popular',
-            programId: activeProgramId ?? 0,
+            programId: activeProgramId as number,
           },
           fallbackFileName,
         )
@@ -478,7 +497,7 @@ function AdminReportsSection() {
         await reportRepository.downloadReportPdf(
           {
             tab: 'validations',
-            validatorId: activeValidatorId ?? 0,
+            validatorId: activeValidatorId as number,
             filters,
           },
           fallbackFileName,

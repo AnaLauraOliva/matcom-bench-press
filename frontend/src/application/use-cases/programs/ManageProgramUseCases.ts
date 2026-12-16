@@ -1,4 +1,5 @@
 import type { ProgramEnrollmentRequest } from '../../../domain/entities/ClientProfile'
+import type { MuscleGroup } from '../../../domain/entities/Exercise'
 import type {
   AdminEnrollClientInput,
   CreateProgramInput,
@@ -52,6 +53,23 @@ export class CreateProgram {
       description,
       muscleGroupIds: [...new Set(input.muscleGroupIds)],
     })
+  }
+}
+
+/** Consulta los grupos musculares cubiertos por un programa. */
+export class GetProgramMuscleGroups {
+  private readonly repository: ProgramRepository
+
+  constructor(repository: ProgramRepository) {
+    this.repository = repository
+  }
+
+  execute(programId: number): Promise<MuscleGroup[]> {
+    if (!Number.isInteger(programId) || programId <= 0) {
+      return Promise.reject(new Error('Identificador de programa no válido.'))
+    }
+
+    return this.repository.getMuscleGroups(programId)
   }
 }
 

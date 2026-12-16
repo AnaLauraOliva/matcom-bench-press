@@ -78,6 +78,28 @@ describe('AdminPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('abre la sección de programas desde las pestañas', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
+
+    const { default: AdminPage } = await import('./AdminPage')
+
+    render(
+      <AuthSessionProvider sessionRepository={sessionRepository()}>
+        <AdminPage />
+      </AuthSessionProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Programas' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Gestión de programas' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText('Solicitudes pendientes de inscripción'),
+    ).toBeInTheDocument()
+  })
+
   it('abre la sección de reportes desde las pestañas', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))

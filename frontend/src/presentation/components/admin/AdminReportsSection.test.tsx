@@ -301,4 +301,59 @@ describe('AdminReportsSection', () => {
       screen.getByRole('button', { name: 'Filtrar reporte por cliente' }),
     ).toBeInTheDocument()
   })
+
+  it('no consulta ni exporta rutinas generadas sin un programa', async () => {
+    mocks.getPrograms.mockResolvedValue([])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    expect(
+      await screen.findByText(
+        'No hay programas registrados para consultar este reporte.',
+      ),
+    ).toBeInTheDocument()
+    expect(mocks.getGeneratedRoutines).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+
+    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+  })
+
+  it('no consulta ni exporta la comparación con menos de dos rutinas', async () => {
+    mocks.getRoutines.mockResolvedValue([{ id: 1, name: 'Rutina A' }])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Comparación de rutinas' }))
+
+    expect(
+      await screen.findByText('Selecciona al menos dos rutinas para comparar.'),
+    ).toBeInTheDocument()
+    expect(mocks.getRoutineComparison).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+
+    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+  })
+
+  it('no consulta ni exporta validaciones sin revisores', async () => {
+    mocks.getValidators.mockResolvedValue([])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validaciones' }))
+
+    expect(
+      await screen.findByText(
+        'No hay revisores registrados para consultar este reporte.',
+      ),
+    ).toBeInTheDocument()
+    expect(mocks.getValidations).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+
+    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+  })
 })
