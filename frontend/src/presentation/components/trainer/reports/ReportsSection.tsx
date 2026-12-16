@@ -20,12 +20,12 @@ import CustomSelect from '../../common/CustomSelect'
 import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
 import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
+import PopularExercisesReport from '../../reports/PopularExercisesReport'
 import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
 const getClientProgressReport = new GetClientProgressReport(createClientRepository())
 
 const PLACEHOLDER_TABS = [
-  { id: 'popular', label: 'Ejercicios populares' },
   { id: 'comparison', label: 'Comparación de rutinas' },
   { id: 'performance', label: 'Análisis de rendimiento' },
 ] as const
@@ -44,8 +44,9 @@ type ReportsTab = (typeof TABS)[number]['id']
 /**
  * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
  * cliente dentro de los programas que el entrenador atiende, Rutinas generadas
- * usa esos mismos programas, Validación muestra las validaciones propias del
- * jefe de sala y las demás quedan como marcadores de próximas funcionalidades.
+ * usa esos mismos programas, Ejercicios populares se limita según el rol,
+ * Validación muestra las validaciones propias del jefe de sala y las demás
+ * quedan como marcadores de próximas funcionalidades.
  */
 function ReportsSection({
   enrollments,
@@ -86,6 +87,19 @@ function ReportsSection({
     () => programs.filter(attendsProgram),
     [programs],
   )
+
+  const popularPrograms = useMemo(() => {
+    if (viewer.role === 'ADMIN') return programs
+    if (viewer.role === 'HEAD_TRAINER') return programs.filter(attendsProgram)
+    return programs.filter((program) => program.canGenerate)
+  }, [programs, viewer.role])
+
+  const popularProgramScopeMessage =
+    viewer.role === 'ADMIN'
+      ? undefined
+      : viewer.role === 'HEAD_TRAINER'
+        ? 'Solo puedes ver los ejercicios populares de los programas que atiendes.'
+        : 'Solo puedes ver los ejercicios populares de los programas que puedes generar.'
 
   const attendedProgramIds = useMemo(
     () => new Set(attendedPrograms.map((program) => program.id)),
@@ -273,6 +287,20 @@ function ReportsSection({
           <GeneratedRoutinesReport
             programs={attendedPrograms}
             programScopeMessage="Solo puedes ver las rutinas generadas de los programas que atiendes."
+          />
+        )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="reports-panel-popular"
+        aria-labelledby="reports-tab-popular"
+        hidden={activeTab !== 'popular'}
+      >
+        {activeTab === 'popular' && (
+          <PopularExercisesReport
+            programs={popularPrograms}
+            programScopeMessage={popularProgramScopeMessage}
           />
         )}
       </div>

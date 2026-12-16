@@ -404,7 +404,7 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
             aria-busy={isRefreshing}
             tabIndex={0}
           >
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-225 text-left text-sm">
               <caption id={captionId} className="sr-only">
                 Rutinas validadas por el jefe de sala
               </caption>
