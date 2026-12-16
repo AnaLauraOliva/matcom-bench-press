@@ -31,6 +31,7 @@ export class ValidatorRoutinesGatewayImpl implements IValidatorRoutinesGateway {
             state: filters.state,
             dateFrom: filters.dateFrom,
             dateTo: filters.dateTo,
+            sortBy: filters.sortBy,
             sortOrder: filters.sortOrder,
             skip: (filters.page - 1) * filters.limit,
             take: filters.limit,

@@ -8,18 +8,66 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserRole } from '../../../../application/dtos/auth'
 import type { ClientProgramEnrollment } from '../../../../domain/entities/ClientAssignment'
 import type { ClientProgressReport } from '../../../../domain/entities/ClientTraining'
+import type { GeneratedRoutinesReportPage } from '../../../../domain/entities/GeneratedRoutinesReport'
+import type { PopularExercisesReport as PopularExercisesReportData } from '../../../../domain/entities/PopularExercisesReport'
 import type { RoutineSummary } from '../../../../domain/entities/Routine'
 import type { TrainingProgramSummary } from '../../../../domain/entities/TrainingProgram'
+import type { ValidatedRoutinesReportPage } from '../../../../domain/entities/ValidatedRoutinesReport'
 
-const { getProgressReport } = vi.hoisted(() => ({
+const {
+  getProgressReport,
+  getGeneratedRoutinesReport,
+  exportGeneratedReport,
+  getPopularExercisesReport,
+  exportPopularReport,
+  getValidatedRoutinesReport,
+  exportValidatedReport,
+} = vi.hoisted(() => ({
   getProgressReport: vi.fn(),
+  getGeneratedRoutinesReport: vi.fn(),
+  exportGeneratedReport: vi.fn(),
+  getPopularExercisesReport: vi.fn(),
+  exportPopularReport: vi.fn(),
+  getValidatedRoutinesReport: vi.fn(),
+  exportValidatedReport: vi.fn(),
 }))
 
 vi.mock('../../../../infrastructure/repositories/clients/clientRepositoryFactory', () => ({
   createClientRepository: () => ({ getProgressReport }),
 }))
+
+vi.mock(
+  '../../../../infrastructure/repositories/reports/generatedRoutinesReportRepositoryFactory',
+  () => ({
+    createGeneratedRoutinesReportRepository: () => ({
+      getReport: getGeneratedRoutinesReport,
+      exportPdf: exportGeneratedReport,
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../../infrastructure/repositories/reports/validatedRoutinesReportRepositoryFactory',
+  () => ({
+    createValidatedRoutinesReportRepository: () => ({
+      getReport: getValidatedRoutinesReport,
+      exportPdf: exportValidatedReport,
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../../infrastructure/repositories/reports/popularExercisesReportRepositoryFactory',
+  () => ({
+    createPopularExercisesReportRepository: () => ({
+      getReport: getPopularExercisesReport,
+      exportPdf: exportPopularReport,
+    }),
+  }),
+)
 
 import ReportsSection from './ReportsSection'
 
@@ -182,17 +230,105 @@ const REPORT: ClientProgressReport = {
   ],
 }
 
-function renderSection(initialFilters?: {
-  clientId: number
-  programId: number
-  routineId: number
-}) {
+const GENERATED_REPORT: GeneratedRoutinesReportPage = {
+  program: { id: 1, name: 'Hipertrofia inicial' },
+  routines: [
+    {
+      routineId: 1,
+      routineName: 'Fuerza · Tren superior',
+      creatorId: 3,
+      creatorName: 'Carlos Pérez',
+      date: '2026-12-09T00:00:00.000Z',
+      parameters: {
+        strength: 0.8,
+        cardio: 0.2,
+        flexibility: 0,
+        exercisesNumber: 5,
+      },
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    creatorsSummary: { 3: 1 },
+    byMonth: [{ month: '2026-12', creatorsSummary: { 3: 1 } }],
+  },
+}
+
+const POPULAR_REPORT: PopularExercisesReportData = {
+  program: { id: 1, name: 'Hipertrofia inicial' },
+  totalFinalRoutines: 2,
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 5,
+      name: 'Press de banca',
+      intensity: 'Alto',
+      muscleGroups: [{ id: 1, name: 'Pectorales' }],
+      routinesCount: 2,
+      usagePercentage: 100,
+    },
+  ],
+  summary: {
+    totalFinalRoutines: 2,
+    distinctExercises: 1,
+    totalUses: 2,
+    usageByIntensity: [
+      { intensity: 'Alto', exercises: 1, uses: 2, percentage: 100 },
+    ],
+    usageByMuscleGroup: [
+      { muscleGroupId: 1, name: 'Pectorales', exercises: 1, uses: 2, percentage: 100 },
+    ],
+  },
+}
+
+const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
+  validator: { id: 6, name: 'Satoru Gojo' },
+  validations: [
+    {
+      validationId: 12,
+      routineId: 3,
+      routineName: 'Movilidad general',
+      programs: [{ id: 3, name: 'Movilidad y Bienestar' }],
+      state: 'Aprobada',
+      validationDate: '2026-12-10T00:00:00.000Z',
+      observations: 'Cumple con los requisitos del programa',
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    approved: 1,
+    rejected: 0,
+    byMonth: [{ month: '2026-12', approved: 1, rejected: 0 }],
+  },
+}
+
+function renderSection(
+  initialFilters?: {
+    clientId: number
+    programId: number
+    routineId: number
+  },
+  viewer: { id: number; name: string; role: UserRole } = {
+    id: 6,
+    name: 'Satoru Gojo',
+    role: 'HEAD_TRAINER',
+  },
+) {
   render(
     <ReportsSection
       enrollments={ENROLLMENTS}
       programs={[PROGRAM, OTHER_PROGRAM, UNATTENDED_PROGRAM]}
       routines={ROUTINES}
       initialFilters={initialFilters}
+      viewer={viewer}
     />,
   )
 }
@@ -202,12 +338,21 @@ afterEach(cleanup)
 beforeEach(() => {
   getProgressReport.mockReset()
   getProgressReport.mockResolvedValue(REPORT)
+  getGeneratedRoutinesReport.mockReset()
+  getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
+  exportGeneratedReport.mockReset()
+  getPopularExercisesReport.mockReset()
+  getPopularExercisesReport.mockResolvedValue(POPULAR_REPORT)
+  exportPopularReport.mockReset()
+  getValidatedRoutinesReport.mockReset()
+  getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
+  exportValidatedReport.mockReset()
 })
 
 describe('ReportsSection', () => {
   // El caso de uso reenvía también dateFrom/dateTo al repositorio; estas
   // pruebas no filtran por fecha, así que llegan como undefined.
-  it('muestra Progreso de clientes por defecto y las nuevas subsecciones como marcadores', () => {
+  it('muestra Progreso de clientes por defecto y las subsecciones pendientes como marcadores', () => {
     renderSection()
 
     expect(
@@ -218,9 +363,6 @@ describe('ReportsSection', () => {
     ).toBeVisible()
 
     for (const name of [
-      'Rutinas generadas',
-      'Ejercicios populares',
-      'Validación',
       'Comparación de rutinas',
       'Análisis de rendimiento',
     ]) {
@@ -234,6 +376,218 @@ describe('ReportsSection', () => {
         ),
       ).toBeInTheDocument()
     }
+  })
+
+  it('muestra Ejercicios populares y ofrece los programas que atiende el jefe de sala', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejercicios populares' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
+    expect(panel).toBeVisible()
+    expect(
+      within(panel).getByText(
+        'Solo puedes ver los ejercicios populares de los programas que atiendes.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByText('Cargando reporte de ejercicios populares…'),
+    ).toBeInTheDocument()
+
+    expect(
+      await within(panel).findByRole('table', {
+        name: 'Ejercicios más usados en rutinas aprobadas del programa',
+      }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(getPopularExercisesReport).toHaveBeenCalledWith({
+        programId: 1,
+        limit: 10,
+        sortBy: 'routinesCount',
+        sortOrder: 'desc',
+      }),
+    )
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del reporte de ejercicios populares',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia general' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('en Ejercicios populares ofrece al entrenador solo los programas que puede generar', async () => {
+    renderSection(undefined, {
+      id: 3,
+      name: 'Carlos Pérez',
+      role: 'TRAINER',
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejercicios populares' }))
+    const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
+    expect(
+      within(panel).getByText(
+        'Solo puedes ver los ejercicios populares de los programas que puedes generar.',
+      ),
+    ).toBeInTheDocument()
+    await within(panel).findByRole('table', {
+      name: 'Ejercicios más usados en rutinas aprobadas del programa',
+    })
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del reporte de ejercicios populares',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Resistencia general' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('en Ejercicios populares ofrece al administrador todos los programas', async () => {
+    renderSection(undefined, {
+      id: 1,
+      name: 'Administrador',
+      role: 'ADMIN',
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejercicios populares' }))
+    const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
+    await within(panel).findByRole('table', {
+      name: 'Ejercicios más usados en rutinas aprobadas del programa',
+    })
+    expect(
+      within(panel).queryByText(/Solo puedes ver los ejercicios populares/),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del reporte de ejercicios populares',
+      }),
+    )
+    for (const name of [
+      'Hipertrofia inicial',
+      'Resistencia general',
+      'Preparación deportiva',
+    ]) {
+      expect(
+        within(panel).getByRole('option', { name }),
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('oculta la pestaña Validación a un entrenador', () => {
+    renderSection(undefined, {
+      id: 3,
+      name: 'Carlos Pérez',
+      role: 'TRAINER',
+    })
+
+    expect(
+      screen.queryByRole('tab', { name: 'Validación' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('muestra las propias validaciones del jefe de sala sin selector', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validación' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Validación' })
+    expect(panel).toBeVisible()
+    expect(
+      within(panel).getByText('Estas son tus propias validaciones.'),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('button', {
+        name: 'Jefe de sala del reporte de validaciones',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(panel).getByText('Cargando reporte de validaciones…'),
+    ).toBeInTheDocument()
+
+    expect(
+      await within(panel).findByText('Movilidad general'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(getValidatedRoutinesReport).toHaveBeenCalledWith({
+        validatorId: 6,
+        sortBy: 'date',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 20,
+      }),
+    )
+  })
+
+  it('muestra Rutinas generadas y consulta el primer programa permitido', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    expect(panel).toBeVisible()
+    expect(
+      within(panel).getByText(
+        'Solo puedes ver las rutinas generadas de los programas que atiendes.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Cargando reporte de rutinas generadas…')).toBeInTheDocument()
+
+    expect(await within(panel).findByText('Carlos Pérez')).toBeInTheDocument()
+    expect(
+      within(panel).queryByText(
+        'Esta subsección estará disponible próximamente.',
+      ),
+    ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(getGeneratedRoutinesReport).toHaveBeenCalledWith({
+        programId: 1,
+        sortBy: 'date',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 20,
+      }),
+    )
+  })
+
+  it('solo ofrece en Rutinas generadas los programas que atiende el entrenador', async () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    await within(panel).findByText('Carlos Pérez')
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del reporte de rutinas generadas',
+      }),
+    )
+
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia general' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
   })
 
   it('solo ofrece clientes inscritos en programas que atiende el entrenador', async () => {

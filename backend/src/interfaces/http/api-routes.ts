@@ -41,7 +41,7 @@ import {
     trainerPermissionsBodySchema,
     updateProgramBodySchema,
 } from "../validators/program-schemas.js";
-import { updateUserBodySchema } from "../validators/user-schemas.js";
+import { listUsersQuerySchema, updateUserBodySchema } from "../validators/user-schemas.js";
 import {
     changeEnrollmentStateBodySchema,
     clientProgramsQuerySchema,
@@ -120,6 +120,7 @@ export type ControllerName =
     | "updateProgram"
     | "setTrainerPermissions"
     | "enrollClient"
+    | "listUsers"
     | "listTrainers"
     | "listTrainerPrograms"
     | "listClients"
@@ -341,9 +342,9 @@ const insufficientMuscleCoverage: ApiErrorDoc = {
     status: 422,
     code: "INSUFFICIENT_MUSCLE_COVERAGE",
     message:
-        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos). Envía force=true para guardar la rutina de todos modos.',
+        'Los ejercicios cubren 4 de 6 grupos musculares del programa "Hipertrofia inicial". Se requiere al menos el 70% (5 grupos).',
     description:
-        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas. Con `force: true` la rutina se guarda igualmente.",
+        "La selección manual no cubre al menos el 70% de los grupos musculares de alguno de los programas, por lo que la rutina no se guarda.",
 };
 
 const programNotFound: ApiErrorDoc = {
@@ -471,6 +472,13 @@ const invalidProgramPermission: ApiErrorDoc = {
         "`canValidate` solo puede ser true para jefes de sala, y no se otorgan permisos a entrenadores inactivos.",
 };
 
+
+const userListAccessDenied: ApiErrorDoc = {
+    status: 403,
+    code: "USER_ACCESS_DENIED",
+    message: "El usuario no tiene permiso para consultar la lista de usuarios.",
+    description: "Solo un ADMIN puede consultar la lista de usuarios.",
+};
 
 const trainerAccessDenied: ApiErrorDoc = {
     status: 403,
@@ -873,6 +881,20 @@ const trainerPermissionJsonSchema = {
     type: "object",
     required: ["canGenerate", "canValidate"],
     properties: { canGenerate: { type: "boolean" }, canValidate: { type: "boolean" } },
+} as const;
+
+const userSummaryJsonSchema = {
+    type: "object",
+    required: ["idUser", "name", "email", "phone", "role", "active", "registerDate"],
+    properties: {
+        idUser: { type: "integer", minimum: 1 },
+        name: { type: "string" },
+        email: { type: "string" },
+        phone: { type: ["string", "null"] },
+        role: { type: "string", enum: ["CLIENT", "ADMIN", "TRAINER", "HEAD_TRAINER"] },
+        active: { type: "boolean" },
+        registerDate: { type: "string", format: "date-time" },
+    },
 } as const;
 
 const trainerSummaryJsonSchema = {
@@ -1661,6 +1683,61 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
     },
     {
         method: "get",
+        path: "/api/users",
+        controller: "listUsers",
+        summary: "Listar usuarios",
+        description:
+            "Lista paginada de todos los usuarios (clientes, entrenadores, jefes de sala y administradores). Solo un ADMIN puede consultarla. Cada elemento incluye su rol. Filtros: `search` (nombre), `active` y `role`. Ordena con `sortBy` (name, registerDate) y `sortOrder` (asc, desc); `page` por defecto 1, `limit` por defecto 20 (máximo 100).",
+        tag: "Usuarios",
+        auth: "required",
+        querySchema: listUsersQuerySchema,
+        success: {
+            status: 200,
+            description: "Página de usuarios.",
+            schema: {
+                type: "object",
+                required: ["items", "page", "limit", "total", "totalPages"],
+                properties: { items: { type: "array", items: userSummaryJsonSchema }, ...pageJsonProperties },
+            },
+            example: {
+                items: [
+                    {
+                        idUser: 1,
+                        name: "Diana Martínez",
+                        email: "diana.admin@gym.test",
+                        phone: "55501010",
+                        role: "ADMIN",
+                        active: true,
+                        registerDate: "2026-01-10T00:00:00.000Z",
+                    },
+                    {
+                        idUser: 9,
+                        name: "Carlos Pérez",
+                        email: "cliente9@gym.test",
+                        phone: "55501019",
+                        role: "CLIENT",
+                        active: true,
+                        registerDate: "2026-02-05T00:00:00.000Z",
+                    },
+                ],
+                page: 1,
+                limit: 20,
+                total: 2,
+                totalPages: 1,
+            },
+        },
+        errors: [
+            invalidData,
+            authenticationRequiredDoc,
+            invalidToken,
+            inactiveUser,
+            userDeleted,
+            userListAccessDenied,
+            ...commonErrors,
+        ],
+    },
+    {
+        method: "get",
         path: "/api/users/:id",
         controller: "getUser",
         summary: "Obtener usuario",
@@ -2041,7 +2118,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "createManualRoutine",
         summary: "Crear rutina manualmente",
         description:
-            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
+            "Crea una rutina indicando a mano el nombre, los programas, los ejercicios y la estructura de bloques. Solo TRAINER o HEAD_TRAINER con permiso de generación en todos los programas. Los parámetros de generación (proporciones por tipo y cantidad de ejercicios) se calculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422. Los ejercicios de la estructura deben coincidir exactamente con `exerciseIds`. Se guarda en PostgreSQL y MongoDB de forma compensada: si falla MongoDB se elimina la rutina relacional y el documento documental.",
         tag: "Rutinas",
         auth: "required",
         requestSchema: manualRoutineBodySchema,
@@ -2119,7 +2196,7 @@ export const API_ROUTES: readonly ApiRouteDoc[] = [
         controller: "updateManualRoutine",
         summary: "Modificar rutina manualmente",
         description:
-            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas no eliminadas lógicamente que estén pendientes o rechazadas; una rutina con `is_deleted` o ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422 salvo que se envíe `force: true`. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
+            "Reemplaza manualmente el nombre, los programas, los ejercicios y la estructura de una rutina existente. Solo el usuario que creó la rutina puede modificarla, y debe ser TRAINER o HEAD_TRAINER con permiso de generación en todos los programas actuales y en los nuevos. Solo se pueden modificar rutinas no eliminadas lógicamente que estén pendientes o rechazadas; una rutina con `is_deleted` o ya aprobada responde 409. Los parámetros de generación se recalculan a partir de los ejercicios seleccionados. Si la selección no cubre al menos el 70% de los grupos musculares de algún programa, la petición falla con 422. La actualización es compensada entre PostgreSQL y MongoDB: si falla la estructura documental se restaura la rutina relacional y su estructura anterior.",
         tag: "Rutinas",
         auth: "required",
         paramDescription: "Identificador entero positivo de la rutina.",

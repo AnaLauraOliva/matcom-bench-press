@@ -85,7 +85,6 @@ function body(overrides: Record<string, unknown> = {}) {
         programIds: [1],
         exerciseIds,
         structure: structureFor(exerciseIds),
-        force: false,
         ...overrides,
     };
 }
@@ -186,12 +185,13 @@ describe("PUT /api/routines/:id", () => {
         // Rutina creada por trainer7 en el programa 2, donde el jefe de sala
         // también tiene permiso de generación: el rechazo debe venir del
         // creador, no de los permisos de programa.
+        // Los ejercicios 5 y 7 cubren los 3 grupos del programa 2.
         const created = await request("POST", "/api/routines/manual", {
             token: sessions.trainer7,
             body: body({
                 name: `Rutina de entrenador ${uniqueSuffix()}`,
                 programIds: [2],
-                force: true,
+                exerciseIds: [5, 7],
             }),
         });
         assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -203,7 +203,10 @@ describe("PUT /api/routines/:id", () => {
             `/api/routines/${trainerRoutineId}`,
             {
                 token: sessions.headTrainer,
-                body: body({ programIds: [2], force: true }),
+                body: body({
+                    programIds: [2],
+                    exerciseIds: [5, 7],
+                }),
             },
         );
         assertError(response, 403, "ROUTINE_ACCESS_DENIED");
@@ -315,24 +318,13 @@ describe("PUT /api/routines/:id", () => {
         assert.equal(after.name, before.name);
     });
 
-    test("rechaza una selección que no cubre el 70% salvo con force", async () => {
+    test("rechaza una selección que no cubre el 70%", async () => {
         // El ejercicio 3 solo cubre 2 de los 6 grupos del programa 1.
         const rejected = await request("PUT", `/api/routines/${routineId}`, {
             token: sessions.headTrainer,
             body: body({ exerciseIds: [3] }),
         });
         assertError(rejected, 422, "INSUFFICIENT_MUSCLE_COVERAGE");
-
-        const forced = await request("PUT", `/api/routines/${routineId}`, {
-            token: sessions.headTrainer,
-            body: body({
-                name: `Rutina Forzada ${uniqueSuffix()}`,
-                exerciseIds: [3],
-                force: true,
-            }),
-        });
-        assert.equal(forced.status, 200, JSON.stringify(forced.body));
-        assert.equal(forced.body.routine.parameters.exercisesNumber, 1);
     });
 
     test("actualiza nombre, parámetros y estructura en PostgreSQL y MongoDB", async () => {

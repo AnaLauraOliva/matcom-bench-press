@@ -1,9 +1,22 @@
 import { z } from "zod";
+import { USER_LIST_SORT_FIELDS } from "../../application/gateways/user-list-gateway.js";
 import { GENDERS } from "../../domain/entities/gender.js";
+import { ROLES } from "../../domain/entities/role.js";
 import { email, newPassword } from "./auth-schemas.js";
+import { booleanQuery } from "./program-schemas.js";
 
 export const userIdParamsSchema = z.object({
     id: z.coerce.number().int().positive()
+});
+
+export const listUsersQuerySchema = z.object({
+    search: z.string().trim().min(1).max(100).optional(),
+    active: booleanQuery.optional(),
+    role: z.enum(ROLES).optional(),
+    sortBy: z.enum(USER_LIST_SORT_FIELDS).optional(),
+    sortOrder: z.enum(["asc", "desc"]).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 // Actualización parcial de la información del usuario. No se acepta `role`:
