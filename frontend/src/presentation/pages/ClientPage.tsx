@@ -73,6 +73,8 @@ function ClientPage() {
     progressReport,
     selectedProgramId,
     selectedRoutineId,
+    selectedDateFrom,
+    selectedDateTo,
     isLoading,
     loadError,
     isLoggingSession,
@@ -106,10 +108,8 @@ function ClientPage() {
     logout()
   }
 
-  // Valores por defecto para funcionalidades aún no expuestas por el ViewModel.
+  // Valor por defecto para la funcionalidad aún no expuesta por el ViewModel.
   const abandonmentReport: ClientProgressReport | null = null
-  const selectedDateFrom: string | undefined = undefined
-  const selectedDateTo: string | undefined = undefined
 
   return (
     <ClientLayout

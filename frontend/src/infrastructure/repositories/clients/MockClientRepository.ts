@@ -628,11 +628,18 @@ export class MockClientRepository implements ClientRepository {
     idUser: number,
     programId?: number,
     routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
   ): Promise<ClientProgressReport> {
-    const sessions =
+    const sessions = (
       idUser === this.profile.idUser
         ? this.sessions
         : (MockClientRepository.SESSIONS_BY_CLIENT[idUser] ?? [])
+    ).filter(
+      (session) =>
+        (!dateFrom || session.executedAt >= dateFrom) &&
+        (!dateTo || session.executedAt <= dateTo),
+    )
     const programName = programId
       ? this.profile.enrolledPrograms.find((item) => item.programId === programId)
           ?.programName ?? MOCK_PROGRAM_NAMES[programId]

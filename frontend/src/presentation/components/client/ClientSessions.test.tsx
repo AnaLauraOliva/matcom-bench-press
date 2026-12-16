@@ -233,6 +233,57 @@ describe('ClientSessions', () => {
     expect(printSpy).toHaveBeenCalledTimes(1)
   })
 
+  it('envía el rango de fechas seleccionado al filtrar el reporte', () => {
+    const onFilterProgress = vi.fn().mockResolvedValue(undefined)
+    const props = {
+      clientName: 'Light Yagami',
+      routines: [ROUTINE],
+      sessions: [],
+      enrolledPrograms: PROGRAMS,
+      progressReport: REPORT,
+      isLoggingSession: false,
+      onLogSession: vi.fn(),
+      onFilterProgress,
+    }
+
+    const { rerender } = render(
+      <ClientSessions
+        {...props}
+        selectedDateFrom="2026-10-01"
+        selectedDateTo="2026-10-15"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+
+    fireEvent.change(screen.getByLabelText('Fecha inicial del reporte'), {
+      target: { value: '2026-10-05' },
+    })
+    expect(onFilterProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dateFrom: '2026-10-05',
+        dateTo: '2026-10-15',
+      }),
+    )
+
+    rerender(
+      <ClientSessions
+        {...props}
+        selectedDateFrom="2026-10-05"
+        selectedDateTo="2026-10-15"
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Fecha final del reporte'), {
+      target: { value: '2026-10-20' },
+    })
+    expect(onFilterProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dateFrom: '2026-10-05',
+        dateTo: '2026-10-20',
+      }),
+    )
+  })
+
   it('impide registrar sesión si no hay rutinas activas pero permite filtrar rutinas históricas en reportes', () => {
     const inactiveRoutine: ClientRoutine = {
       ...ROUTINE,

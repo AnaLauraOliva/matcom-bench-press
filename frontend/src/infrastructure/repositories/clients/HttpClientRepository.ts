@@ -320,12 +320,16 @@ export class HttpClientRepository implements ClientRepository {
     idUser: number,
     programId?: number,
     routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
   ): Promise<ClientProgressReport> {
     try {
       const commonParams = {
         clientId: idUser,
         ...(programId !== undefined ? { programId } : {}),
         ...(routineId !== undefined ? { routineId } : {}),
+        ...(dateFrom ? { dateFrom } : {}),
+        ...(dateTo ? { dateTo } : {}),
       }
 
       const [progressRes, performanceRes, sessionsRes] = await Promise.all([

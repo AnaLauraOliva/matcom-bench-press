@@ -29,6 +29,40 @@ describe('MockClientRepository.getProgressReport', () => {
     expect(byRoutine.history[0].routineName).toBe('Empuje y tracción')
   })
 
+  it('filtra las sesiones del reporte por rango de fechas inclusive', async () => {
+    const repository = new MockClientRepository()
+
+    const december = await repository.getProgressReport(
+      15,
+      undefined,
+      undefined,
+      '2026-12-05',
+      '2026-12-15',
+    )
+    const earlyDecember = await repository.getProgressReport(
+      15,
+      undefined,
+      undefined,
+      '2026-12-01',
+      '2026-12-04',
+    )
+    const empty = await repository.getProgressReport(
+      15,
+      undefined,
+      undefined,
+      '2026-11-01',
+      '2026-11-30',
+    )
+
+    expect(december.history).toEqual([
+      expect.objectContaining({ executedAt: '2026-12-10' }),
+    ])
+    expect(earlyDecember.history).toEqual([
+      expect.objectContaining({ executedAt: '2026-12-03' }),
+    ])
+    expect(empty.totalSessions).toBe(0)
+  })
+
   it('devuelve un reporte vacío para un cliente sin sesiones', async () => {
     const repository = new MockClientRepository()
 

@@ -352,6 +352,62 @@ describe('HttpClientRepository', () => {
     })
   })
 
+  it('envía el rango de fechas a todos los endpoints del reporte de progreso', async () => {
+    api.get.mockImplementation((url: string) => {
+      if (url === '/report/progress') {
+        return Promise.resolve({
+          data: {
+            client: { id: 9, name: 'Light Yagami' },
+            summary: {
+              sessions: 0,
+              totalMinutes: 0,
+              averageDurationMinutes: 0,
+              averageCompletionRate: 0,
+              completedExercises: 0,
+              executedExercises: 0,
+              totalRoutineExercises: 0,
+              firstSessionDate: null,
+              lastSessionDate: null,
+            },
+            byProgram: [],
+            recentSessions: [],
+          },
+        })
+      }
+      if (url === '/report/routine-performance') {
+        return Promise.resolve({ data: { summary: { byIntensity: [] } } })
+      }
+      if (url === '/sessions') {
+        return Promise.resolve({ data: { items: [] } })
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`))
+    })
+
+    const report = await new HttpClientRepository().getProgressReport(
+      9,
+      undefined,
+      undefined,
+      '2026-10-01',
+      '2026-10-15',
+    )
+
+    const expectedFilters = {
+      clientId: 9,
+      dateFrom: '2026-10-01',
+      dateTo: '2026-10-15',
+    }
+    expect(api.get).toHaveBeenCalledWith('/report/progress', {
+      params: { ...expectedFilters, recentLimit: 50 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/report/routine-performance', {
+      params: expectedFilters,
+    })
+    expect(api.get).toHaveBeenCalledWith('/sessions', {
+      params: { ...expectedFilters, page: 1, limit: 50 },
+    })
+    expect(report.totalSessions).toBe(0)
+  })
+
   it('carga todas las páginas del catálogo de programas y lo mapea al dominio', async () => {
     const apiProgram = {
       programId: 1,

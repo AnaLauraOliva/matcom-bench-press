@@ -43,10 +43,12 @@ import { createExerciseRepository } from '../../infrastructure/repositories/exer
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
-/** Filtros de programa y rutina para el reporte de progreso del cliente. */
+/** Filtros de programa, rutina y rango de fechas del reporte de progreso. */
 export type ProgressFilters = {
   programId?: number
   routineId?: number
+  dateFrom?: string
+  dateTo?: string
 }
 
 /**
@@ -162,6 +164,12 @@ export function useClientDashboard(idUser: number) {
     undefined,
   )
   const [selectedRoutineId, setSelectedRoutineId] = useState<number | undefined>(
+    undefined,
+  )
+  const [selectedDateFrom, setSelectedDateFrom] = useState<string | undefined>(
+    undefined,
+  )
+  const [selectedDateTo, setSelectedDateTo] = useState<string | undefined>(
     undefined,
   )
 
@@ -393,16 +401,20 @@ export function useClientDashboard(idUser: number) {
     ],
   )
 
-  /** Filtra el reporte de progreso por programa y/o rutina. */
+  /** Filtra el reporte de progreso por programa, rutina y/o rango de fechas. */
   const filterProgress = useCallback(
     async (filters: ProgressFilters) => {
       setSelectedProgramId(filters.programId)
       setSelectedRoutineId(filters.routineId)
+      setSelectedDateFrom(filters.dateFrom)
+      setSelectedDateTo(filters.dateTo)
       try {
         const report = await getProgressUseCase.execute(
           idUser,
           filters.programId,
           filters.routineId,
+          filters.dateFrom,
+          filters.dateTo,
         )
         setProgressReport(report)
         setLoadError(null)
@@ -429,6 +441,8 @@ export function useClientDashboard(idUser: number) {
             idUser,
             selectedProgramId,
             selectedRoutineId,
+            selectedDateFrom,
+            selectedDateTo,
           ),
         ])
         setSessions(updatedSessions)
@@ -443,6 +457,8 @@ export function useClientDashboard(idUser: number) {
       getSessionsUseCase,
       idUser,
       logSessionUseCase,
+      selectedDateFrom,
+      selectedDateTo,
       selectedProgramId,
       selectedRoutineId,
     ],
@@ -499,6 +515,8 @@ export function useClientDashboard(idUser: number) {
     progressReport,
     selectedProgramId,
     selectedRoutineId,
+    selectedDateFrom,
+    selectedDateTo,
     isLoading,
     loadError,
     isLoggingSession,

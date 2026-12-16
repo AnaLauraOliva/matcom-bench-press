@@ -46,6 +46,8 @@ function ClientSessions({
   progressReport,
   selectedProgramId,
   selectedRoutineId,
+  selectedDateFrom,
+  selectedDateTo,
   isLoggingSession,
   onLogSession,
   onFilterProgress,
@@ -382,6 +384,8 @@ function ClientSessions({
           report={progressReport}
           selectedProgramId={selectedProgramId}
           selectedRoutineId={selectedRoutineId}
+          selectedDateFrom={selectedDateFrom}
+          selectedDateTo={selectedDateTo}
           onFilterChange={onFilterProgress}
         />
       )}

@@ -33,6 +33,23 @@ describe('Casos de uso del módulo Cliente', () => {
     expect(report.totalSessions).toBe(sessions.length)
   })
 
+  it('rechaza rangos de fechas invertidos al consultar el reporte de progreso', async () => {
+    const useCase = new GetClientProgressReport(new MockClientRepository())
+
+    await expect(
+      useCase.execute(9, undefined, undefined, '2026-12-10', '2026-12-01'),
+    ).rejects.toThrow('La fecha inicial no puede ser posterior a la fecha final.')
+
+    const report = await useCase.execute(
+      9,
+      undefined,
+      undefined,
+      '2026-12-01',
+      '2026-12-10',
+    )
+    expect(report.totalSessions).toBeGreaterThanOrEqual(0)
+  })
+
   it('valida el identificador de rutina al consultar entrenadores elegibles', async () => {
     const useCase = new GetEligibleTrainers(new MockClientRepository())
 
