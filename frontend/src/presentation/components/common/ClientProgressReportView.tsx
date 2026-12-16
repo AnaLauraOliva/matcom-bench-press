@@ -67,6 +67,7 @@ type ClientProgressReportViewProps = {
   isLoading?: boolean
   showExportButton?: boolean
   onFilterChange: (filters: ProgressReportFilters) => Promise<void> | void
+  onDownloadPdf?: () => Promise<void>
 }
 
 /**
@@ -88,6 +89,7 @@ export function ClientProgressReportView({
   isLoading = false,
   showExportButton = true,
   onFilterChange,
+  onDownloadPdf,
 }: ClientProgressReportViewProps) {
   const [sortColumn, setSortColumn] = useState<ProgressSortColumn>('executedAt')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
@@ -174,7 +176,10 @@ export function ClientProgressReportView({
           </div>
 
           {showExportButton && (
-            <ExportPdfButton documentTitle={`MatCom-Progreso-${clientName}`} />
+            <ExportPdfButton
+              documentTitle={`MatCom-Progreso-${clientName}`}
+              onExport={onDownloadPdf}
+            />
           )}
         </div>
 

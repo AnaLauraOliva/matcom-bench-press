@@ -63,6 +63,16 @@ export interface ClientQueryRepository {
   getExerciseAbandonmentReport(
     programId?: number,
   ): Promise<ExerciseAbandonmentReport>
+
+  /** Descarga el reporte consolidado de progreso directamente en PDF (`?format=pdf`). */
+  downloadProgressReportPdf?(
+    idUser: number,
+    programId?: number,
+    routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
+    fallbackFileName?: string,
+  ): Promise<void>
 }
 
 /**

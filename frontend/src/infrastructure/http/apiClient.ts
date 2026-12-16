@@ -4,12 +4,17 @@ import { LocalStorageSessionRepository } from '../repositories/auth/LocalStorage
 
 const sessionRepository = new LocalStorageSessionRepository()
 
+/** Cabecera interna para enviar el JWT también en `/auth/register` (alta desde admin). */
+export const AUTH_OPT_IN_HEADER = 'X-Use-Auth'
+
 /**
  * Cliente HTTP compartido por los adaptadores del backend.
  *
- * Adjunta el token guardado en cada petición salvo en el registro, que es
- * anónimo y fallaría si un token caducado viajara en la cabecera. Ante un 401
- * de una ruta protegida limpia la sesión y avisa a la aplicación.
+ * Adjunta el token guardado en cada petición salvo en el registro público, que
+ * es anónimo y fallaría si un token caducado viajara en la cabecera. Cuando el
+ * administrador crea usuarios desde su panel, incluye `AUTH_OPT_IN_HEADER`
+ * para adjuntar su JWT. Ante un 401 de una ruta protegida limpia la sesión y
+ * avisa a la aplicación.
  */
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -20,9 +25,23 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const isRegister = config.url?.endsWith('/auth/register')
+  const rawOptIn =
+    typeof config.headers.get === 'function'
+      ? config.headers.get(AUTH_OPT_IN_HEADER)
+      : config.headers[AUTH_OPT_IN_HEADER]
+  const forceAuth = rawOptIn === 'true'
+
+  if (rawOptIn !== undefined) {
+    if (typeof config.headers.delete === 'function') {
+      config.headers.delete(AUTH_OPT_IN_HEADER)
+    } else {
+      delete config.headers[AUTH_OPT_IN_HEADER]
+    }
+  }
+
   const token = sessionRepository.getSession()?.token
 
-  if (token && !isRegister) {
+  if (token && (!isRegister || forceAuth)) {
     config.headers.Authorization = `Bearer ${token}`
   }
 

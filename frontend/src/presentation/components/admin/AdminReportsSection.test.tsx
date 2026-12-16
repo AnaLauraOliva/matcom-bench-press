@@ -1,0 +1,489 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { GeneratedRoutinesReportPage } from '../../../domain/entities/GeneratedRoutinesReport'
+import type { PopularExercisesReport as PopularExercisesReportData } from '../../../domain/entities/PopularExercisesReport'
+import type { ValidatedRoutinesReportPage } from '../../../domain/entities/ValidatedRoutinesReport'
+
+const mocks = vi.hoisted(() => ({
+  getValidators: vi.fn(),
+  getClients: vi.fn(),
+  getProgressReport: vi.fn(),
+  getGeneratedRoutines: vi.fn(),
+  getTopExercises: vi.fn(),
+  getValidations: vi.fn(),
+  getRoutinePerformance: vi.fn(),
+  getRoutineComparison: vi.fn(),
+  getIntensityPerformance: vi.fn(),
+  getExerciseAbandonment: vi.fn(),
+  getAdjustmentPerformance: vi.fn(),
+  downloadReportPdf: vi.fn(),
+  getPrograms: vi.fn(),
+  getRoutines: vi.fn(),
+  getGeneratedRoutinesReport: vi.fn(),
+  getPopularExercisesReport: vi.fn(),
+  getValidatedRoutinesReport: vi.fn(),
+}))
+
+vi.mock('../../../infrastructure/repositories/admin/adminReportRepositoryFactory', () => ({
+  createAdminReportRepository: () => ({
+    getValidators: mocks.getValidators,
+    getClients: mocks.getClients,
+    getProgressReport: mocks.getProgressReport,
+    getGeneratedRoutines: mocks.getGeneratedRoutines,
+    getTopExercises: mocks.getTopExercises,
+    getValidations: mocks.getValidations,
+    getRoutinePerformance: mocks.getRoutinePerformance,
+    getRoutineComparison: mocks.getRoutineComparison,
+    getIntensityPerformance: mocks.getIntensityPerformance,
+    getExerciseAbandonment: mocks.getExerciseAbandonment,
+    getAdjustmentPerformance: mocks.getAdjustmentPerformance,
+    downloadReportPdf: mocks.downloadReportPdf,
+  }),
+}))
+
+vi.mock('../../../infrastructure/repositories/programs/programRepositoryFactory', () => ({
+  createProgramRepository: () => ({ getAll: mocks.getPrograms }),
+}))
+
+vi.mock('../../../infrastructure/repositories/routines/routineRepositoryFactory', () => ({
+  createRoutineRepository: () => ({ getAll: mocks.getRoutines }),
+}))
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/generatedRoutinesReportRepositoryFactory',
+  () => ({
+    createGeneratedRoutinesReportRepository: () => ({
+      getReport: mocks.getGeneratedRoutinesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/popularExercisesReportRepositoryFactory',
+  () => ({
+    createPopularExercisesReportRepository: () => ({
+      getReport: mocks.getPopularExercisesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/validatedRoutinesReportRepositoryFactory',
+  () => ({
+    createValidatedRoutinesReportRepository: () => ({
+      getReport: mocks.getValidatedRoutinesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+import AdminReportsSection from './AdminReportsSection'
+
+const PROGRAMS = [
+  { id: 1, name: 'Hipertrofia' },
+  { id: 2, name: 'Resistencia' },
+]
+
+const ROUTINES = [
+  { id: 1, name: 'Rutina A' },
+  { id: 2, name: 'Rutina B' },
+  { id: 3, name: 'Rutina C' },
+]
+
+const PROGRESS = {
+  client: null,
+  summary: {
+    sessions: 5,
+    totalMinutes: 300,
+    averageDurationMinutes: 60,
+    averageCompletionRate: 90,
+    completedExercises: 20,
+    executedExercises: 22,
+    totalRoutineExercises: 22,
+    firstSessionDate: '2026-10-01T00:00:00.000Z',
+    lastSessionDate: '2026-12-10T00:00:00.000Z',
+  },
+  byProgram: [
+    {
+      programId: 1,
+      programName: 'Hipertrofia',
+      sessions: 5,
+      totalMinutes: 300,
+      averageDurationMinutes: 60,
+      averageCompletionRate: 90,
+      completedExercises: 20,
+      executedExercises: 22,
+      totalRoutineExercises: 22,
+      firstSessionDate: '2026-10-01T00:00:00.000Z',
+      lastSessionDate: '2026-12-10T00:00:00.000Z',
+    },
+  ],
+  byMonth: [{ month: '2026-12', sessions: 5, totalMinutes: 300 }],
+  byRoutine: [
+    {
+      routineId: 1,
+      routineName: 'Rutina A',
+      sessions: 5,
+      totalMinutes: 300,
+      averageCompletionRate: 90,
+    },
+  ],
+  byClient: [
+    {
+      clientId: 9,
+      clientName: 'Ana Pérez',
+      sessions: 5,
+      totalMinutes: 300,
+      averageDurationMinutes: 60,
+      averageCompletionRate: 90,
+      completedExercises: 20,
+      executedExercises: 22,
+      totalRoutineExercises: 22,
+    },
+  ],
+  recentSessions: [
+    {
+      id: 10,
+      clientId: 9,
+      clientName: 'Ana Pérez',
+      routineId: 1,
+      routineName: 'Rutina A',
+      date: '2026-12-10T00:00:00.000Z',
+      durationMinutes: 60,
+      completionRate: 100,
+      executedExercises: 5,
+      completedExercises: 5,
+      totalRoutineExercises: 5,
+    },
+  ],
+}
+
+const GENERATED_REPORT: GeneratedRoutinesReportPage = {
+  program: { id: 1, name: 'Hipertrofia' },
+  routines: [
+    {
+      routineId: 1,
+      routineName: 'Rutina A',
+      creatorId: 3,
+      creatorName: 'Zoe Entrenadora',
+      date: '2026-12-10T00:00:00.000Z',
+      parameters: {
+        strength: 0.8,
+        cardio: 0.2,
+        flexibility: 0,
+        exercisesNumber: 8,
+      },
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    creatorsSummary: { 3: 1 },
+    byMonth: [{ month: '2026-12', creatorsSummary: { 3: 1 } }],
+  },
+}
+
+const POPULAR_REPORT: PopularExercisesReportData = {
+  program: { id: 1, name: 'Hipertrofia' },
+  totalFinalRoutines: 2,
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 5,
+      name: 'Press de banca',
+      intensity: 'Alto',
+      muscleGroups: [{ id: 1, name: 'Pectorales' }],
+      routinesCount: 2,
+      usagePercentage: 100,
+    },
+  ],
+  summary: {
+    totalFinalRoutines: 2,
+    distinctExercises: 1,
+    totalUses: 2,
+    usageByIntensity: [
+      { intensity: 'Alto', exercises: 1, uses: 2, percentage: 100 },
+    ],
+    usageByMuscleGroup: [
+      { muscleGroupId: 1, name: 'Pectorales', exercises: 1, uses: 2, percentage: 100 },
+    ],
+  },
+}
+
+const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
+  validator: { id: 4, name: 'María González' },
+  validations: [
+    {
+      validationId: 12,
+      routineId: 3,
+      routineName: 'Movilidad general',
+      programs: [{ id: 1, name: 'Hipertrofia' }],
+      state: 'Aprobada',
+      validationDate: '2026-12-10T00:00:00.000Z',
+      observations: 'Cumple con los requisitos del programa',
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    approved: 1,
+    rejected: 0,
+    byMonth: [{ month: '2026-12', approved: 1, rejected: 0 }],
+  },
+}
+
+describe('AdminReportsSection', () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) mock.mockReset()
+
+    mocks.getPrograms.mockResolvedValue(PROGRAMS)
+    mocks.getRoutines.mockResolvedValue(ROUTINES)
+    mocks.getClients.mockResolvedValue([
+      { id: 9, name: 'Ana Pérez' },
+      { id: 15, name: 'Sofía Herrera' },
+    ])
+    mocks.getValidators.mockResolvedValue([
+      { id: 4, name: 'María González' },
+      { id: 5, name: 'Satoru Gojo' },
+    ])
+    mocks.getProgressReport.mockResolvedValue(PROGRESS)
+    mocks.getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
+    mocks.getPopularExercisesReport.mockResolvedValue(POPULAR_REPORT)
+    mocks.getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
+    mocks.downloadReportPdf.mockResolvedValue(undefined)
+  })
+
+  afterEach(cleanup)
+
+  it('muestra el reporte general de progreso por defecto y permite descargar el PDF', async () => {
+    render(<AdminReportsSection />)
+
+    expect(await screen.findByText('Progreso por cliente')).toBeInTheDocument()
+    expect(screen.getAllByText('Ana Pérez').length).toBeGreaterThan(0)
+    expect(screen.getByText('300 min')).toBeInTheDocument()
+    expect(mocks.getProgressReport).toHaveBeenCalledWith({
+      clientId: undefined,
+      programId: undefined,
+      routineId: undefined,
+      dateFrom: undefined,
+      dateTo: undefined,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+
+    await waitFor(() =>
+      expect(mocks.downloadReportPdf).toHaveBeenCalledWith(
+        {
+          tab: 'progress',
+          filters: {
+            clientId: undefined,
+            programId: undefined,
+            routineId: undefined,
+            dateFrom: undefined,
+            dateTo: undefined,
+          },
+        },
+        'MatCom-Reportes-Progreso general',
+      ),
+    )
+  })
+
+  it('filtra el progreso general por cliente y programa', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por cliente' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Ana Pérez' }))
+
+    await waitFor(() =>
+      expect(mocks.getProgressReport).toHaveBeenCalledWith({
+        clientId: 9,
+        programId: undefined,
+        routineId: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+      }),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Filtrar reporte por programa' }),
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Hipertrofia' }))
+
+    await waitFor(() =>
+      expect(mocks.getProgressReport).toHaveBeenCalledWith({
+        clientId: 9,
+        programId: 1,
+        routineId: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+      }),
+    )
+  })
+
+  it('muestra Rutinas generadas con el componente reutilizable sin Reportes globales', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('table', {
+        name: 'Rutinas generadas automáticamente',
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Zoe Entrenadora')).toBeInTheDocument()
+    expect(mocks.getGeneratedRoutinesReport).toHaveBeenCalledWith({
+      programId: 1,
+      sortBy: 'date',
+      sortOrder: 'desc',
+      page: 1,
+      limit: 20,
+    })
+    expect(mocks.getGeneratedRoutines).not.toHaveBeenCalled()
+  })
+
+  it('muestra Ejercicios populares con el componente reutilizable sin Reportes globales', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejercicios populares' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('table', {
+        name: 'Ejercicios más usados en rutinas aprobadas del programa',
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Press de banca')).toBeInTheDocument()
+    expect(mocks.getPopularExercisesReport).toHaveBeenCalledWith({
+      programId: 1,
+      limit: 10,
+      sortBy: 'routinesCount',
+      sortOrder: 'desc',
+    })
+  })
+
+  it('muestra Validaciones con el selector de revisores sin Reportes globales', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validaciones' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Validaciones' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(await within(panel).findByText('Movilidad general')).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('button', {
+        name: 'Jefe de sala del reporte de validaciones',
+      }),
+    ).toBeInTheDocument()
+    expect(mocks.getValidatedRoutinesReport).toHaveBeenCalledWith({
+      validatorId: 4,
+      sortBy: 'date',
+      sortOrder: 'desc',
+      page: 1,
+      limit: 20,
+    })
+  })
+
+  it('ordena las filas por la columna elegida', async () => {
+    render(<AdminReportsSection />)
+    const tables = await screen.findAllByRole('table')
+    const clientTable = tables[0]
+
+    fireEvent.click(
+      within(clientTable).getByRole('button', { name: 'Ordenar por Minutos' }),
+    )
+
+    expect(within(clientTable).getByText('300')).toBeInTheDocument()
+  })
+
+  it('muestra el error del backend sin ocultar los filtros', async () => {
+    mocks.getProgressReport.mockRejectedValue(
+      new Error('No se pudo cargar el progreso.'),
+    )
+    render(<AdminReportsSection />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo cargar el progreso.',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Filtrar reporte por cliente' }),
+    ).toBeInTheDocument()
+  })
+
+  it('no consulta rutinas generadas si no hay programas', async () => {
+    mocks.getPrograms.mockResolvedValue([])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
+
+    expect(
+      await screen.findByText(
+        'No hay programas disponibles para consultar este reporte.',
+      ),
+    ).toBeInTheDocument()
+    expect(mocks.getGeneratedRoutinesReport).not.toHaveBeenCalled()
+  })
+
+  it('no consulta ni exporta la comparación con menos de dos rutinas', async () => {
+    mocks.getRoutines.mockResolvedValue([{ id: 1, name: 'Rutina A' }])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Comparación de rutinas' }))
+
+    expect(
+      await screen.findByText('Selecciona al menos dos rutinas para comparar.'),
+    ).toBeInTheDocument()
+    expect(mocks.getRoutineComparison).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+
+    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+  })
+
+  it('no consulta validaciones si no hay revisores', async () => {
+    mocks.getValidators.mockResolvedValue([])
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validaciones' }))
+
+    expect(
+      await screen.findByText(
+        'No hay jefes de sala disponibles para consultar este reporte.',
+      ),
+    ).toBeInTheDocument()
+    expect(mocks.getValidatedRoutinesReport).not.toHaveBeenCalled()
+  })
+})

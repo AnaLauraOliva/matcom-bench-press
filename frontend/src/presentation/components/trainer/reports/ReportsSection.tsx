@@ -23,7 +23,8 @@ import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../../reports/PopularExercisesReport'
 import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
-const getClientProgressReport = new GetClientProgressReport(createClientRepository())
+const clientRepository = createClientRepository()
+const getClientProgressReport = new GetClientProgressReport(clientRepository)
 
 const PLACEHOLDER_TABS = [
   { id: 'comparison', label: 'Comparación de rutinas' },
@@ -214,6 +215,25 @@ function ReportsSection({
     setSelectedRoutineId(filters.routineId)
   }
 
+  const handleDownloadPdf = async (): Promise<void> => {
+    if (
+      activeClientId === undefined ||
+      !clientRepository.downloadProgressReportPdf
+    ) {
+      window.print()
+      return
+    }
+
+    await clientRepository.downloadProgressReportPdf(
+      activeClientId,
+      selectedProgramId,
+      selectedRoutineId,
+      undefined,
+      undefined,
+      `MatCom-Progreso-${activeClientName}`,
+    )
+  }
+
   return (
     <div className="space-y-6">
       <SectionTabs
@@ -272,6 +292,7 @@ function ReportsSection({
               selectedRoutineId={selectedRoutineId}
               isLoading={isLoading}
               onFilterChange={handleFilterChange}
+              onDownloadPdf={handleDownloadPdf}
             />
           </div>
         )}

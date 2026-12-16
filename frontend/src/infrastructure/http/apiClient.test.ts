@@ -5,7 +5,7 @@ import { UNAUTHORIZED_EVENT } from '../../application/events/authEvents'
 import type { AuthSession } from '../../application/dtos/auth'
 import { AUTH_SESSION_KEY } from '../repositories/auth/LocalStorageSessionRepository'
 
-import apiClient from './apiClient'
+import apiClient, { AUTH_OPT_IN_HEADER } from './apiClient'
 
 const SESSION: AuthSession = {
   token: 'token-123',
@@ -73,6 +73,40 @@ describe('apiClient', () => {
     })
 
     expect(authorization).toBe(`Bearer ${SESSION.token}`)
+  })
+
+  it('no adjunta el token en el registro público', async () => {
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
+    let authorization: unknown
+
+    await apiClient.post('/auth/register', {}, {
+      adapter: adapterWith(201, (config) => {
+        authorization = config.headers.Authorization
+      }),
+    })
+
+    expect(authorization).toBeUndefined()
+  })
+
+  it('adjunta el token en /auth/register cuando se indica la cabecera de opt-in y la elimina', async () => {
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
+    let authorization: unknown
+    let optInHeader: unknown
+
+    await apiClient.post(
+      '/auth/register',
+      {},
+      {
+        headers: { [AUTH_OPT_IN_HEADER]: 'true' },
+        adapter: adapterWith(201, (config) => {
+          authorization = config.headers.Authorization
+          optInHeader = config.headers[AUTH_OPT_IN_HEADER]
+        }),
+      },
+    )
+
+    expect(authorization).toBe(`Bearer ${SESSION.token}`)
+    expect(optInHeader).toBeUndefined()
   })
 
   it('ante un 401 limpia la sesión y avisa a la aplicación', async () => {

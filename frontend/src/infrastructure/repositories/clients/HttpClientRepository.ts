@@ -1,4 +1,5 @@
 import apiClient from '../../http/apiClient'
+import { downloadReportPdf } from '../../http/downloadReportPdf'
 import type { ClientRepository } from '../../../application/ports/ClientRepository'
 import type {
   ClientProfile,
@@ -357,6 +358,28 @@ export class HttpClientRepository implements ClientRepository {
     } catch (error) {
       throw extractApiError(error, 'No se pudo cargar el reporte de progreso.')
     }
+  }
+
+  downloadProgressReportPdf(
+    idUser: number,
+    programId?: number,
+    routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
+    fallbackFileName = 'MatCom-Reporte-Progreso',
+  ): Promise<void> {
+    return downloadReportPdf(
+      '/report/progress',
+      {
+        clientId: idUser,
+        programId,
+        routineId,
+        dateFrom,
+        dateTo,
+        recentLimit: PROGRESS_RECENT_LIMIT,
+      },
+      fallbackFileName,
+    )
   }
 
   private buildExerciseIntensityMap(): Map<number, IntensityLevel> {
