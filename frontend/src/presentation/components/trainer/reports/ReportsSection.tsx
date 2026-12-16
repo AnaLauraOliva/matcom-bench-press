@@ -19,7 +19,8 @@ import CustomSelect from '../../common/CustomSelect'
 import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
 
-const getClientProgressReport = new GetClientProgressReport(createClientRepository())
+const clientRepository = createClientRepository()
+const getClientProgressReport = new GetClientProgressReport(clientRepository)
 
 const PLACEHOLDER_TABS = [
   { id: 'generated', label: 'Rutinas generadas' },
@@ -182,6 +183,25 @@ function ReportsSection({
     setSelectedRoutineId(filters.routineId)
   }
 
+  const handleDownloadPdf = async (): Promise<void> => {
+    if (
+      activeClientId === undefined ||
+      !clientRepository.downloadProgressReportPdf
+    ) {
+      window.print()
+      return
+    }
+
+    await clientRepository.downloadProgressReportPdf(
+      activeClientId,
+      selectedProgramId,
+      selectedRoutineId,
+      undefined,
+      undefined,
+      `MatCom-Progreso-${activeClientName}`,
+    )
+  }
+
   return (
     <div className="space-y-6">
       <SectionTabs
@@ -240,6 +260,7 @@ function ReportsSection({
               selectedRoutineId={selectedRoutineId}
               isLoading={isLoading}
               onFilterChange={handleFilterChange}
+              onDownloadPdf={handleDownloadPdf}
             />
           </div>
         )}

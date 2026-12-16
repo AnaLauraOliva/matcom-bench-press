@@ -9,6 +9,7 @@ import type {
   LogWorkoutSessionInput,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
+import { createClientRepository } from '../../../infrastructure/repositories/clients/clientRepositoryFactory'
 import type { ProgressFilters } from '../../hooks/useClientDashboard'
 import { formatDate } from '../../utils/formatDate'
 import { ClientProgressReportView } from '../common/ClientProgressReportView'
@@ -16,7 +17,10 @@ import CustomSelect from '../common/CustomSelect'
 import NumberField from '../common/NumberField'
 import { extractRoutineExercises } from '../../utils/extractRoutineExercises'
 
+const clientRepository = createClientRepository()
+
 type ClientSessionsProps = {
+  clientId?: number
   clientName: string
   routines: ClientRoutine[]
   sessions: WorkoutSession[]
@@ -39,6 +43,7 @@ type SessionsTab = 'log' | 'reports'
  * y delega la pestaña de reportes al componente compartido `ClientProgressReportView`.
  */
 function ClientSessions({
+  clientId,
   clientName,
   routines,
   sessions,
@@ -46,6 +51,8 @@ function ClientSessions({
   progressReport,
   selectedProgramId,
   selectedRoutineId,
+  selectedDateFrom,
+  selectedDateTo,
   isLoggingSession,
   onLogSession,
   onFilterProgress,
@@ -131,6 +138,22 @@ function ClientSessions({
           : 'No se pudo registrar la sesión.',
       )
     }
+  }
+
+  const handleDownloadPdf = async (): Promise<void> => {
+    if (clientId === undefined || !clientRepository.downloadProgressReportPdf) {
+      window.print()
+      return
+    }
+
+    await clientRepository.downloadProgressReportPdf(
+      clientId,
+      selectedProgramId,
+      selectedRoutineId,
+      selectedDateFrom,
+      selectedDateTo,
+      `MatCom-Progreso-${clientName}`,
+    )
   }
 
   return (
@@ -382,7 +405,10 @@ function ClientSessions({
           report={progressReport}
           selectedProgramId={selectedProgramId}
           selectedRoutineId={selectedRoutineId}
+          selectedDateFrom={selectedDateFrom}
+          selectedDateTo={selectedDateTo}
           onFilterChange={onFilterProgress}
+          onDownloadPdf={handleDownloadPdf}
         />
       )}
     </div>
