@@ -32,6 +32,8 @@ export type RoutineSummary = {
   assignedClientsCount: number
   validationStatus: RoutineValidationStatus
   validationObservations?: string | null
+  /** Verdadero si la rutina fue creada forzadamente (excluida de duplicados). */
+  force?: boolean
 }
 
 /** Ejercicio dentro de un bloque de la estructura de una rutina. */

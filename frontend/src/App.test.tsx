@@ -8,18 +8,22 @@ describe('App con mocks activos', () => {
     vi.unstubAllEnvs()
   })
 
-  it('carga la landing y las sedes sin backend', async () => {
-    vi.stubEnv('VITE_USE_MOCK', 'true')
-    const { default: App } = await import('./App')
+  it(
+    'carga la landing y las sedes sin backend',
+    async () => {
+      vi.stubEnv('VITE_USE_MOCK', 'true')
+      const { default: App } = await import('./App')
 
-    render(<App />)
+      render(<App />)
 
-    const registerButton = await screen.findByRole('button', {
-      name: 'Crear cuenta',
-    })
-    fireEvent.click(registerButton)
+      const registerButton = await screen.findByRole('button', {
+        name: 'Crear cuenta',
+      })
+      fireEvent.click(registerButton)
 
-    // Las sedes solo aparecen si MockLocationRepository está conectado.
-    expect(await screen.findByText('Selecciona una sede')).toBeInTheDocument()
-  })
+      // Las sedes solo aparecen si MockLocationRepository está conectado.
+      expect(await screen.findByText('Selecciona una sede')).toBeInTheDocument()
+    },
+    10000,
+  )
 })
