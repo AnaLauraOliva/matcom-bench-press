@@ -8,6 +8,8 @@ import {
   mapClientProfile,
   mapClientProgressReport,
   mapClientRoutine,
+  mapEnrollmentRequest,
+  mapGymProgram,
   mapTrainerOption,
   mapTrainingSession,
 } from './clientMappers'
@@ -397,6 +399,51 @@ describe('clientMappers', () => {
           completionRate: 100,
         },
       ],
+    })
+  })
+})
+
+describe('mapGymProgram y mapEnrollmentRequest', () => {
+  it('conserva los datos del catálogo y normaliza la fecha de la solicitud', () => {
+    expect(
+      mapGymProgram({
+        programId: 3,
+        name: 'Movilidad',
+        active: true,
+        objective: 'Mejorar postura',
+        description: 'Estiramiento',
+        routineCount: 1,
+        enrolledClientsCount: 4,
+        attends: false,
+      }),
+    ).toEqual({
+      programId: 3,
+      name: 'Movilidad',
+      objective: 'Mejorar postura',
+      description: 'Estiramiento',
+      active: true,
+      routineCount: 1,
+      enrolledClientsCount: 4,
+    })
+
+    expect(
+      mapEnrollmentRequest({
+        id: 7,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        programId: 3,
+        programName: 'Movilidad',
+        date: '2026-10-15T00:00:00.000Z',
+        type: 'REASIGNAR',
+      }),
+    ).toEqual({
+      id: 7,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      programId: 3,
+      programName: 'Movilidad',
+      date: '2026-10-15',
+      type: 'REASIGNAR',
     })
   })
 })

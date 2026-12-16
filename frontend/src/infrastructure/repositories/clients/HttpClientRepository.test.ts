@@ -4,6 +4,7 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  delete: vi.fn(),
 }))
 
 vi.mock('../../http/apiClient', () => ({ default: api }))
@@ -15,7 +16,28 @@ describe('HttpClientRepository', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
   })
+
+  const apiEnrollmentRequest = {
+    id: 101,
+    clientId: 9,
+    clientName: 'Light Yagami',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    date: '2026-10-15T00:00:00.000Z',
+    type: 'ASIGNAR',
+  }
+
+  const mappedEnrollmentRequest = {
+    id: 101,
+    clientId: 9,
+    clientName: 'Light Yagami',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    date: '2026-10-15',
+    type: 'ASIGNAR',
+  }
 
   it('determina la rutina activa según active y assignmentState del backend, no por index === 0', async () => {
     api.get.mockImplementation((url: string) => {
@@ -328,5 +350,109 @@ describe('HttpClientRepository', () => {
         },
       ],
     })
+  })
+
+  it('carga todas las páginas del catálogo de programas y lo mapea al dominio', async () => {
+    const apiProgram = {
+      programId: 1,
+      name: 'Hipertrofia inicial',
+      active: true,
+      objective: 'Aumentar fuerza',
+      description: 'Programa de fuerza progresiva.',
+      routineCount: 2,
+      enrolledClientsCount: 10,
+      attends: false,
+    }
+
+    api.get.mockImplementation(
+      (url: string, config?: { params?: { page?: number } }) => {
+        if (url === '/programs') {
+          const page = config?.params?.page ?? 1
+          return Promise.resolve({
+            data: {
+              programs: [
+                page === 1
+                  ? apiProgram
+                  : {
+                      ...apiProgram,
+                      programId: 3,
+                      name: 'Movilidad y Bienestar',
+                    },
+              ],
+              page,
+              limit: 100,
+              total: 2,
+              totalPages: 2,
+            },
+          })
+        }
+        return Promise.reject(new Error(`URL inesperada: ${url}`))
+      },
+    )
+
+    const programs = await new HttpClientRepository().getGymPrograms()
+
+    expect(api.get).toHaveBeenCalledWith('/programs', {
+      params: { page: 1, limit: 100 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/programs', {
+      params: { page: 2, limit: 100 },
+    })
+    expect(programs).toEqual([
+      {
+        programId: 1,
+        name: 'Hipertrofia inicial',
+        objective: 'Aumentar fuerza',
+        description: 'Programa de fuerza progresiva.',
+        active: true,
+        routineCount: 2,
+        enrolledClientsCount: 10,
+      },
+      {
+        programId: 3,
+        name: 'Movilidad y Bienestar',
+        objective: 'Aumentar fuerza',
+        description: 'Programa de fuerza progresiva.',
+        active: true,
+        routineCount: 2,
+        enrolledClientsCount: 10,
+      },
+    ])
+  })
+
+  it('gestiona solicitudes de inscripción con los endpoints de training_program', async () => {
+    api.get.mockResolvedValue({
+      data: { requests: [apiEnrollmentRequest] },
+    })
+    api.post.mockResolvedValue({ data: { request: apiEnrollmentRequest } })
+    api.patch.mockResolvedValue({
+      data: { request: { ...apiEnrollmentRequest, type: 'DESASIGNAR' } },
+    })
+    api.delete.mockResolvedValue({ status: 204 })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getEnrollmentRequests()).toEqual([
+      mappedEnrollmentRequest,
+    ])
+    expect(api.get).toHaveBeenCalledWith('/request/training_program')
+
+    expect(await repository.requestProgramEnrollment(9, 3)).toEqual(
+      mappedEnrollmentRequest,
+    )
+    expect(api.post).toHaveBeenCalledWith('/request/training_program', {
+      clientId: 9,
+      programId: 3,
+    })
+
+    expect(
+      await repository.requestProgramStateChange(9, 3, 'Inactivo'),
+    ).toEqual({ ...mappedEnrollmentRequest, type: 'DESASIGNAR' })
+    expect(api.patch).toHaveBeenCalledWith('/clients/9/programs/3', {
+      state: 'Inactivo',
+    })
+
+    await repository.cancelEnrollmentRequest(101)
+    expect(api.delete).toHaveBeenCalledWith('/request/training_program/101')
   })
 })

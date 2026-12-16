@@ -27,17 +27,21 @@ import {
   mapClientProfile,
   mapClientProgressReport,
   mapClientRoutine,
+  mapEnrollmentRequest,
+  mapGymProgram,
   mapTrainerOption,
   mapTrainingSession,
   type ApiAdjustmentRequest,
   type ApiAdjustmentTrainerOption,
   type ApiClientProgramEnrollment,
   type ApiClientUserDetails,
+  type ApiEnrollmentRequest,
   type ApiProgressReport,
   type ApiRoutinePerformanceReport,
   type ApiTrainingSession,
   type ApiTrainingSessionPage,
 } from './clientMappers'
+import type { ApiProgram, ApiProgramPage } from '../shared/httpMappers'
 
 const PAGE_SIZE = 100
 const PROGRESS_RECENT_LIMIT = 50
@@ -343,11 +347,49 @@ export class HttpClientRepository implements ClientRepository {
   }
 
   async getGymPrograms(): Promise<GymProgram[]> {
-    throw new Error('No implementado en HttpClientRepository.')
+    try {
+      const firstPage = await apiClient
+        .get<ApiProgramPage>('/programs', {
+          params: { page: 1, limit: PAGE_SIZE },
+        })
+        .then((response) => response.data)
+
+      const remainingPages = await Promise.all(
+        Array.from(
+          { length: Math.max(0, firstPage.totalPages - 1) },
+          (_, index) =>
+            apiClient
+              .get<ApiProgramPage>('/programs', {
+                params: { page: index + 2, limit: PAGE_SIZE },
+              })
+              .then((response) => response.data),
+        ),
+      )
+
+      const programs: ApiProgram[] = [firstPage, ...remainingPages].flatMap(
+        (page) => page.programs,
+      )
+      return programs.map(mapGymProgram)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudieron cargar los programas del gimnasio.',
+      )
+    }
   }
 
   async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
-    throw new Error('No implementado en HttpClientRepository.')
+    try {
+      const response = await apiClient.get<{ requests: ApiEnrollmentRequest[] }>(
+        '/request/training_program',
+      )
+      return response.data.requests.map(mapEnrollmentRequest)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudieron cargar tus solicitudes de inscripción.',
+      )
+    }
   }
 
   async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
@@ -358,16 +400,60 @@ export class HttpClientRepository implements ClientRepository {
     throw new Error('No implementado en HttpClientRepository.')
   }
 
-  async requestProgramEnrollment(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async requestProgramEnrollment(
+    clientId: number,
+    programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    try {
+      const response = await apiClient.post<{ request: ApiEnrollmentRequest }>(
+        '/request/training_program',
+        { clientId, programId },
+      )
+      return mapEnrollmentRequest(response.data.request)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudo enviar la solicitud de inscripción.',
+      )
+    }
   }
 
-  async requestProgramStateChange(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async requestProgramStateChange(
+    clientId: number,
+    programId: number,
+    state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    try {
+      const response = await apiClient.patch<{
+        request?: ApiEnrollmentRequest
+      }>(`/clients/${clientId}/programs/${programId}`, { state })
+
+      if (!response.data.request) {
+        throw new Error(
+          'La respuesta del servidor no incluyó la solicitud pendiente.',
+        )
+      }
+
+      return mapEnrollmentRequest(response.data.request)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        state === 'Inactivo'
+          ? 'No se pudo solicitar la baja del programa.'
+          : 'No se pudo solicitar la reincorporación al programa.',
+      )
+    }
   }
 
-  async cancelEnrollmentRequest(): Promise<void> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async cancelEnrollmentRequest(requestId: number): Promise<void> {
+    try {
+      await apiClient.delete(`/request/training_program/${requestId}`)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudo cancelar la solicitud de inscripción.',
+      )
+    }
   }
 
   async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {

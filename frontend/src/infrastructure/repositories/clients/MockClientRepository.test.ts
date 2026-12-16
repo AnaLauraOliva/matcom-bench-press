@@ -38,3 +38,48 @@ describe('MockClientRepository.getProgressReport', () => {
     expect(report.history).toEqual([])
   })
 })
+
+describe('MockClientRepository de programas', () => {
+  it('expone el catálogo y permite solicitar y cancelar inscripciones', async () => {
+    const repository = new MockClientRepository()
+
+    const programs = await repository.getGymPrograms()
+    expect(programs.map((program) => program.programId)).toEqual([1, 2, 3])
+
+    await repository.cancelEnrollmentRequest(201)
+    const created = await repository.requestProgramEnrollment(9, 3)
+    expect(created).toMatchObject({
+      clientId: 9,
+      programId: 3,
+      type: 'ASIGNAR',
+    })
+
+    await expect(repository.requestProgramEnrollment(9, 3)).rejects.toThrow(
+      'Ya existe una solicitud pendiente',
+    )
+
+    const requests = await repository.getEnrollmentRequests()
+    const pending = requests.find(
+      (request) => request.programId === 3 && request.type === 'ASIGNAR',
+    )
+    expect(pending).toBeDefined()
+
+    await repository.cancelEnrollmentRequest(pending!.id)
+    expect(
+      (await repository.getEnrollmentRequests()).some(
+        (request) => request.id === pending!.id,
+      ),
+    ).toBe(false)
+  })
+
+  it('solicita baja de un programa inscrito como DESASIGNAR', async () => {
+    const repository = new MockClientRepository()
+
+    const request = await repository.requestProgramStateChange(9, 1, 'Inactivo')
+
+    expect(request).toMatchObject({
+      programId: 1,
+      type: 'DESASIGNAR',
+    })
+  })
+})

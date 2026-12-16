@@ -32,6 +32,36 @@ const MOCK_PROGRAM_NAMES: Record<number, string> = {
   3: 'Movilidad y Bienestar',
 }
 
+const MOCK_GYM_PROGRAMS: GymProgram[] = [
+  {
+    programId: 1,
+    name: 'Hipertrofia inicial',
+    objective: 'Aumentar fuerza y masa muscular con progresión gradual',
+    description: 'Programa de fuerza progresiva para principiantes.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 10,
+  },
+  {
+    programId: 2,
+    name: 'Resistencia general',
+    objective: 'Mejorar capacidad cardiovascular y resistencia muscular',
+    description: 'Trabajo de base aeróbica y resistencia muscular.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 8,
+  },
+  {
+    programId: 3,
+    name: 'Movilidad y Bienestar',
+    objective: 'Mejorar flexibilidad y postura',
+    description: 'Sesiones suaves de estiramiento y movilidad articular.',
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 5,
+  },
+]
+
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
   1: [
     {
@@ -93,6 +123,18 @@ export class MockClientRepository implements ClientRepository {
       },
     ],
   }
+
+  private enrollmentRequests: ProgramEnrollmentRequest[] = [
+    {
+      id: 201,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      programId: 3,
+      programName: 'Movilidad y Bienestar',
+      date: '2026-10-15',
+      type: 'ASIGNAR',
+    },
+  ]
 
   private routines: ClientRoutine[] = [
     {
@@ -591,11 +633,11 @@ export class MockClientRepository implements ClientRepository {
   }
 
   async getGymPrograms(): Promise<GymProgram[]> {
-    return []
+    return MOCK_GYM_PROGRAMS.map((program) => ({ ...program }))
   }
 
   async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
-    return []
+    return this.enrollmentRequests.map((request) => ({ ...request }))
   }
 
   async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
@@ -606,16 +648,82 @@ export class MockClientRepository implements ClientRepository {
     return []
   }
 
-  async requestProgramEnrollment(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en mock.')
+  async requestProgramEnrollment(
+    clientId: number,
+    programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    const program = MOCK_GYM_PROGRAMS.find((item) => item.programId === programId)
+    if (!program || !program.active) {
+      throw new Error('El programa seleccionado no está disponible.')
+    }
+    if (
+      this.profile.enrolledPrograms.some((item) => item.programId === programId)
+    ) {
+      throw new Error('Ya estás inscrito en este programa.')
+    }
+    return this.createEnrollmentRequest(clientId, programId, program.name, 'ASIGNAR')
   }
 
-  async requestProgramStateChange(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en mock.')
+  async requestProgramStateChange(
+    clientId: number,
+    programId: number,
+    state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    const enrollment = this.profile.enrolledPrograms.find(
+      (item) => item.programId === programId,
+    )
+    if (!enrollment) {
+      throw new Error('No estás inscrito en este programa.')
+    }
+    const type = state === 'Activo' ? 'REASIGNAR' : 'DESASIGNAR'
+    return this.createEnrollmentRequest(
+      clientId,
+      programId,
+      enrollment.programName,
+      type,
+    )
   }
 
-  async cancelEnrollmentRequest(): Promise<void> {
-    // No-op en mock.
+  async cancelEnrollmentRequest(requestId: number): Promise<void> {
+    const exists = this.enrollmentRequests.some(
+      (request) => request.id === requestId,
+    )
+    if (!exists) {
+      throw new Error('La solicitud de inscripción no existe.')
+    }
+    this.enrollmentRequests = this.enrollmentRequests.filter(
+      (request) => request.id !== requestId,
+    )
+  }
+
+  /** Crea una solicitud pendiente respetando la unicidad por cliente-programa. */
+  private createEnrollmentRequest(
+    clientId: number,
+    programId: number,
+    programName: string,
+    type: ProgramEnrollmentRequest['type'],
+  ): ProgramEnrollmentRequest {
+    if (
+      this.enrollmentRequests.some(
+        (request) =>
+          request.clientId === clientId &&
+          request.programId === programId,
+      )
+    ) {
+      throw new Error('Ya existe una solicitud pendiente para este programa.')
+    }
+
+    const request: ProgramEnrollmentRequest = {
+      id: Math.max(0, ...this.enrollmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      programId,
+      programName,
+      date: new Date().toISOString().slice(0, 10),
+      type,
+    }
+    this.enrollmentRequests = [...this.enrollmentRequests, request]
+    return { ...request }
   }
 
   async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {

@@ -2,6 +2,8 @@ import type {
   ClientGender,
   ClientProfile,
   ClientProgram,
+  GymProgram,
+  ProgramEnrollmentRequest,
 } from '../../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
@@ -19,6 +21,7 @@ import {
   mapRoutine,
   mapRoutineStructure,
   type ApiIntensityLevel,
+  type ApiProgram,
   type ApiRoutineDetail,
   type ApiRoutineSummary,
 } from '../shared/httpMappers'
@@ -173,6 +176,17 @@ export type ApiRoutinePerformanceReport = {
   }
 }
 
+/** Solicitud pendiente de inscripción a programa devuelta por `/api/request/training_program`. */
+export type ApiEnrollmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  programId: number
+  programName: string
+  date: string
+  type: ProgramEnrollmentRequest['type']
+}
+
 /** Convierte una inscripción del API al modelo de dominio. */
 export function mapClientProgram(
   enrollment: ApiClientProgramEnrollment,
@@ -251,6 +265,34 @@ export function mapTrainerOption(
     name: trainer.name,
     specialty: trainer.specialty,
     isHeadTrainer: trainer.isHeadTrainer,
+  }
+}
+
+/** Convierte un programa del catálogo (`GET /api/programs`) al dominio del cliente. */
+export function mapGymProgram(program: ApiProgram): GymProgram {
+  return {
+    programId: program.programId,
+    name: program.name,
+    objective: program.objective,
+    description: program.description,
+    active: program.active,
+    routineCount: program.routineCount,
+    enrolledClientsCount: program.enrolledClientsCount,
+  }
+}
+
+/** Convierte una solicitud pendiente de inscripción (`/api/request/training_program`) al dominio. */
+export function mapEnrollmentRequest(
+  request: ApiEnrollmentRequest,
+): ProgramEnrollmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    programId: request.programId,
+    programName: request.programName,
+    date: request.date.slice(0, 10),
+    type: request.type,
   }
 }
 

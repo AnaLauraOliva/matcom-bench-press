@@ -58,6 +58,8 @@ function ClientPage() {
   const {
     section,
     setSection,
+    gymPrograms,
+    enrollmentRequests,
     routines,
     activeRoutine,
     exercises,
@@ -73,6 +75,9 @@ function ClientPage() {
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
+    isSubmittingProgramRequest,
+    requestProgramChange,
+    cancelProgramRequest,
     filterProgress,
     logSession,
     requestAdjustment,
@@ -145,12 +150,12 @@ function ClientPage() {
 
           {section === 'programs' && (
             <ClientProgramsSection
-              gymPrograms={undefined}
+              gymPrograms={gymPrograms}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
-              enrollmentRequests={undefined}
-              isSubmittingRequest={undefined}
-              onRequestProgramChange={undefined}
-              onCancelEnrollmentRequest={undefined}
+              enrollmentRequests={enrollmentRequests}
+              isSubmittingRequest={isSubmittingProgramRequest}
+              onRequestProgramChange={requestProgramChange}
+              onCancelEnrollmentRequest={cancelProgramRequest}
             />
           )}
 

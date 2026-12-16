@@ -6,6 +6,12 @@ import { GetClientProgressReport } from '../../application/use-cases/clients/Get
 import { GetClientRoutines } from '../../application/use-cases/clients/GetClientRoutines'
 import { GetClientSessions } from '../../application/use-cases/clients/GetClientSessions'
 import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
+import {
+  CancelEnrollmentRequest,
+  GetEnrollmentRequests,
+  RequestProgramEnrollmentChange,
+} from '../../application/use-cases/clients/ProgramEnrollmentRequests'
+import { GetGymPrograms } from '../../application/use-cases/clients/GetGymPrograms'
 import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
 import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
@@ -19,6 +25,10 @@ import type {
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type {
+  GymProgram,
+  ProgramEnrollmentRequest,
+} from '../../domain/entities/ClientProfile'
 import type { Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { createClientRepository } from '../../infrastructure/repositories/clients/clientRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exercises/exerciseRepositoryFactory'
@@ -39,6 +49,22 @@ export function useClientDashboard(idUser: number) {
   const repository = useMemo(() => createClientRepository(), [])
   const exerciseRepository = useMemo(() => createExerciseRepository(), [])
 
+  const getGymProgramsUseCase = useMemo(
+    () => new GetGymPrograms(repository),
+    [repository],
+  )
+  const getEnrollmentRequestsUseCase = useMemo(
+    () => new GetEnrollmentRequests(repository),
+    [repository],
+  )
+  const requestProgramEnrollmentUseCase = useMemo(
+    () => new RequestProgramEnrollmentChange(repository),
+    [repository],
+  )
+  const cancelEnrollmentRequestUseCase = useMemo(
+    () => new CancelEnrollmentRequest(repository),
+    [repository],
+  )
   const getRoutinesUseCase = useMemo(
     () => new GetClientRoutines(repository),
     [repository],
@@ -84,6 +110,10 @@ export function useClientDashboard(idUser: number) {
   const { loadProfile } = profileState
 
   const [section, setSection] = useState<ClientSection>('overview')
+  const [gymPrograms, setGymPrograms] = useState<GymProgram[]>([])
+  const [enrollmentRequests, setEnrollmentRequests] = useState<
+    ProgramEnrollmentRequest[]
+  >([])
   const [routines, setRoutines] = useState<ClientRoutine[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
@@ -107,6 +137,8 @@ export function useClientDashboard(idUser: number) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isLoggingSession, setIsLoggingSession] = useState(false)
   const [isSubmittingAdjustment, setIsSubmittingAdjustment] = useState(false)
+  const [isSubmittingProgramRequest, setIsSubmittingProgramRequest] =
+    useState(false)
 
   /** Carga bajo demanda los entrenadores elegibles para una rutina dada. */
   const loadTrainersForRoutine = useCallback(
@@ -133,6 +165,8 @@ export function useClientDashboard(idUser: number) {
 
     Promise.all([
       loadProfile(),
+      getGymProgramsUseCase.execute().catch(() => []),
+      getEnrollmentRequestsUseCase.execute().catch(() => []),
       getRoutinesUseCase.execute(),
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
@@ -143,6 +177,8 @@ export function useClientDashboard(idUser: number) {
       .then(
         async ([
           ,
+          loadedGymPrograms,
+          loadedEnrollmentRequests,
           loadedRoutines,
           loadedRequests,
           loadedSessions,
@@ -151,6 +187,8 @@ export function useClientDashboard(idUser: number) {
           loadedGroups,
         ]) => {
           if (!isMounted) return
+          setGymPrograms(loadedGymPrograms)
+          setEnrollmentRequests(loadedEnrollmentRequests)
           setRoutines(loadedRoutines)
           setAdjustmentRequests(loadedRequests)
           setSessions(loadedSessions)
@@ -189,8 +227,10 @@ export function useClientDashboard(idUser: number) {
     }
   }, [
     getAdjustmentRequestsUseCase,
+    getEnrollmentRequestsUseCase,
     getEligibleTrainersUseCase,
     getExercisesUseCase,
+    getGymProgramsUseCase,
     getMuscleGroupsUseCase,
     getProgressUseCase,
     getRoutinesUseCase,
@@ -203,6 +243,52 @@ export function useClientDashboard(idUser: number) {
   const activeRoutine = useMemo(
     () => routines.find((routine) => routine.isActive) ?? null,
     [routines],
+  )
+
+  /** Envía una solicitud de inscripción, reasignación o baja de programa. */
+  const requestProgramChange = useCallback(
+    async (
+      programId: number,
+      action: 'enroll' | 'reactivate' | 'drop',
+    ) => {
+      setIsSubmittingProgramRequest(true)
+      try {
+        const created = await requestProgramEnrollmentUseCase.execute({
+          clientId: idUser,
+          programId,
+          action,
+        })
+        const requests = await getEnrollmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setEnrollmentRequests(requests)
+        return created
+      } finally {
+        setIsSubmittingProgramRequest(false)
+      }
+    },
+    [
+      getEnrollmentRequestsUseCase,
+      idUser,
+      requestProgramEnrollmentUseCase,
+    ],
+  )
+
+  /** Cancela una solicitud de inscripción pendiente y refresca el listado. */
+  const cancelProgramRequest = useCallback(
+    async (requestId: number) => {
+      setIsSubmittingProgramRequest(true)
+      try {
+        await cancelEnrollmentRequestUseCase.execute(requestId)
+        const requests = await getEnrollmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setEnrollmentRequests(requests)
+      } finally {
+        setIsSubmittingProgramRequest(false)
+      }
+    },
+    [cancelEnrollmentRequestUseCase, getEnrollmentRequestsUseCase],
   )
 
   /** Filtra el reporte de progreso por programa y/o rutina. */
@@ -295,6 +381,8 @@ export function useClientDashboard(idUser: number) {
   return {
     section,
     setSection,
+    gymPrograms,
+    enrollmentRequests,
     routines,
     activeRoutine,
     exercises,
@@ -310,6 +398,9 @@ export function useClientDashboard(idUser: number) {
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
+    isSubmittingProgramRequest,
+    requestProgramChange,
+    cancelProgramRequest,
     filterProgress,
     logSession,
     requestAdjustment,
