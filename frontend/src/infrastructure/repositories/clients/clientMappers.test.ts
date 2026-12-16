@@ -10,6 +10,7 @@ import {
   mapClientProgressReport,
   mapClientRoutine,
   mapEnrollmentRequest,
+  mapExerciseAbandonmentReport,
   mapGymProgram,
   mapRoutineAssignmentRequest,
   mapTrainerOption,
@@ -399,6 +400,48 @@ describe('clientMappers', () => {
           completedCount: 5,
           totalCount: 5,
           completionRate: 100,
+        },
+      ],
+    })
+  })
+
+  it('mapea el reporte RF-28 al subconjunto mostrado al cliente', () => {
+    expect(
+      mapExerciseAbandonmentReport({
+        generatedAt: '2026-12-15T10:00:00.000Z',
+        period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+        summary: {
+          exercisesAnalyzed: 2,
+          assignments: 5,
+          abandonedAssignments: 3,
+          abandonmentRate: 60,
+        },
+        exercises: [
+          {
+            rank: 1,
+            exerciseId: 1,
+            name: 'Press de banca',
+            creator: { id: 6, name: 'Satoru Gojo' },
+            programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+            assignedClients: 5,
+            abandonedClients: 3,
+            abandonmentRate: 60,
+          },
+        ],
+      }),
+    ).toEqual({
+      period: { cutoffDate: '2026-11-15' },
+      summary: { abandonmentRate: 60 },
+      exercises: [
+        {
+          rank: 1,
+          exerciseId: 1,
+          name: 'Press de banca',
+          creator: { name: 'Satoru Gojo' },
+          programs: [{ name: 'Hipertrofia inicial' }],
+          assignedClients: 5,
+          abandonedClients: 3,
+          abandonmentRate: 60,
         },
       ],
     })

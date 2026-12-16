@@ -609,4 +609,47 @@ describe('HttpClientRepository', () => {
     await repository.cancelRoutineAssignmentRequest(55)
     expect(api.delete).toHaveBeenCalledWith('/request/routine_assignment/55')
   })
+
+  it('carga el reporte RF-28 de abandono de ejercicios y filtra por programa', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        generatedAt: '2026-12-15T10:00:00.000Z',
+        period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+        summary: {
+          exercisesAnalyzed: 1,
+          assignments: 5,
+          abandonedAssignments: 3,
+          abandonmentRate: 60,
+        },
+        exercises: [
+          {
+            rank: 1,
+            exerciseId: 1,
+            name: 'Press de banca',
+            creator: { id: 6, name: 'Satoru Gojo' },
+            programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+            assignedClients: 5,
+            abandonedClients: 3,
+            abandonmentRate: 60,
+          },
+        ],
+      },
+    })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getExerciseAbandonmentReport()).toMatchObject({
+      period: { cutoffDate: '2026-11-15' },
+      summary: { abandonmentRate: 60 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/report/exercise-abandonment', {
+      params: {},
+    })
+
+    await repository.getExerciseAbandonmentReport(3)
+    expect(api.get).toHaveBeenLastCalledWith(
+      '/report/exercise-abandonment',
+      { params: { programId: 3 } },
+    )
+  })
 })

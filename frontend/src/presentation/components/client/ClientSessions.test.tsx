@@ -5,6 +5,7 @@ import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
+  ExerciseAbandonmentReport,
   SessionProgressRow,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
@@ -100,6 +101,23 @@ const REPORT: ClientProgressReport = {
       completedCount: 2,
       totalCount: 2,
       completionRate: 100,
+    },
+  ],
+}
+
+const ABANDONMENT_REPORT: ExerciseAbandonmentReport = {
+  period: { cutoffDate: '2026-11-15' },
+  summary: { abandonmentRate: 60 },
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 1,
+      name: 'Press de banca',
+      creator: { name: 'Satoru Gojo' },
+      programs: [{ name: 'Hipertrofia inicial' }],
+      assignedClients: 5,
+      abandonedClients: 3,
+      abandonmentRate: 60,
     },
   ],
 }
@@ -282,6 +300,30 @@ describe('ClientSessions', () => {
         dateTo: '2026-10-20',
       }),
     )
+  })
+
+  it('muestra el top de abandono RF-28 entregado por el ViewModel', () => {
+    render(
+      <ClientSessions
+        clientName="Light Yagami"
+        routines={[ROUTINE]}
+        sessions={[]}
+        enrolledPrograms={PROGRAMS}
+        progressReport={REPORT}
+        abandonmentReport={ABANDONMENT_REPORT}
+        isLoggingSession={false}
+        onLogSession={vi.fn()}
+        onFilterProgress={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+
+    expect(
+      screen.getByText('Ejercicios con mayor tasa de abandono'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Press de banca')).toBeInTheDocument()
+    expect(screen.getByText(/Tasa global: 60%/)).toBeInTheDocument()
   })
 
   it('impide registrar sesión si no hay rutinas activas pero permite filtrar rutinas históricas en reportes', () => {

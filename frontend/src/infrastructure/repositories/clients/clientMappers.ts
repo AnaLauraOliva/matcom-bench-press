@@ -11,6 +11,7 @@ import type {
   ClientProgressReport,
   ClientRoutine,
   ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   IntensityProgressMetric,
   RoutineAdjustmentRequest,
   SessionProgressRow,
@@ -159,6 +160,48 @@ export type ApiProgressReport = {
     completedExercises: number
     totalRoutineExercises: number
   }[]
+}
+
+/** Reporte RF-28 devuelto por `GET /api/report/exercise-abandonment`. */
+export type ApiExerciseAbandonmentReport = {
+  generatedAt: string
+  period: { months: number; cutoffDate: string }
+  summary: {
+    exercisesAnalyzed: number
+    assignments: number
+    abandonedAssignments: number
+    abandonmentRate: number
+  }
+  exercises: {
+    rank: number
+    exerciseId: number
+    name: string
+    creator: { id: number; name: string }
+    programs: { id: number; name: string }[]
+    assignedClients: number
+    abandonedClients: number
+    abandonmentRate: number
+  }[]
+}
+
+/** Convierte el reporte de abandono al subconjunto que muestra el panel del cliente. */
+export function mapExerciseAbandonmentReport(
+  report: ApiExerciseAbandonmentReport,
+): ExerciseAbandonmentReport {
+  return {
+    period: { cutoffDate: report.period.cutoffDate.slice(0, 10) },
+    summary: { abandonmentRate: report.summary.abandonmentRate },
+    exercises: report.exercises.map((exercise) => ({
+      rank: exercise.rank,
+      exerciseId: exercise.exerciseId,
+      name: exercise.name,
+      creator: { name: exercise.creator.name },
+      programs: exercise.programs.map((program) => ({ name: program.name })),
+      assignedClients: exercise.assignedClients,
+      abandonedClients: exercise.abandonedClients,
+      abandonmentRate: exercise.abandonmentRate,
+    })),
+  }
 }
 
 /** Reporte de desempeño por intensidad devuelto por `GET /api/report/routine-performance`. */

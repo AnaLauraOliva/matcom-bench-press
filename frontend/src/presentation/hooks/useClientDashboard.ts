@@ -6,6 +6,7 @@ import { GetClientProgressReport } from '../../application/use-cases/clients/Get
 import { GetClientRoutines } from '../../application/use-cases/clients/GetClientRoutines'
 import { GetClientSessions } from '../../application/use-cases/clients/GetClientSessions'
 import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
+import { GetExerciseAbandonmentReport } from '../../application/use-cases/clients/GetExerciseAbandonmentReport'
 import {
   CancelEnrollmentRequest,
   GetEnrollmentRequests,
@@ -27,6 +28,7 @@ import type {
   ClientProgressReport,
   ClientRoutine,
   ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
@@ -111,6 +113,10 @@ export function useClientDashboard(idUser: number) {
     () => new GetClientProgressReport(repository),
     [repository],
   )
+  const getAbandonmentUseCase = useMemo(
+    () => new GetExerciseAbandonmentReport(repository),
+    [repository],
+  )
   const requestAdjustmentUseCase = useMemo(
     () => new RequestRoutineAdjustment(repository),
     [repository],
@@ -160,6 +166,8 @@ export function useClientDashboard(idUser: number) {
   const [sessions, setSessions] = useState<WorkoutSession[]>([])
   const [progressReport, setProgressReport] =
     useState<ClientProgressReport | null>(null)
+  const [abandonmentReport, setAbandonmentReport] =
+    useState<ExerciseAbandonmentReport | null>(null)
   const [selectedProgramId, setSelectedProgramId] = useState<number | undefined>(
     undefined,
   )
@@ -216,6 +224,7 @@ export function useClientDashboard(idUser: number) {
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
       getProgressUseCase.execute(idUser),
+      getAbandonmentUseCase.execute().catch(() => null),
       getExercisesUseCase.execute().catch(() => []),
       getMuscleGroupsUseCase.execute().catch(() => []),
     ])
@@ -229,6 +238,7 @@ export function useClientDashboard(idUser: number) {
           loadedRequests,
           loadedSessions,
           report,
+          abandonment,
           loadedExercises,
           loadedGroups,
         ]) => {
@@ -240,6 +250,7 @@ export function useClientDashboard(idUser: number) {
           setAdjustmentRequests(loadedRequests)
           setSessions(loadedSessions)
           setProgressReport(report)
+          setAbandonmentReport(abandonment)
           setExercises(loadedExercises)
           setMuscleGroups(loadedGroups)
           setLoadError(null)
@@ -273,6 +284,7 @@ export function useClientDashboard(idUser: number) {
       isMounted = false
     }
   }, [
+    getAbandonmentUseCase,
     getAdjustmentRequestsUseCase,
     getClientRoutineAssignmentRequestsUseCase,
     getEnrollmentRequestsUseCase,
@@ -417,6 +429,10 @@ export function useClientDashboard(idUser: number) {
           filters.dateTo,
         )
         setProgressReport(report)
+        const abandonment = await getAbandonmentUseCase
+          .execute(filters.programId)
+          .catch(() => null)
+        if (abandonment) setAbandonmentReport(abandonment)
         setLoadError(null)
       } catch (error) {
         setLoadError(
@@ -426,7 +442,7 @@ export function useClientDashboard(idUser: number) {
         )
       }
     },
-    [getProgressUseCase, idUser],
+    [getAbandonmentUseCase, getProgressUseCase, idUser],
   )
 
   /** Registra una sesión ejecutada y refresca el historial y el reporte. */
@@ -435,24 +451,28 @@ export function useClientDashboard(idUser: number) {
       setIsLoggingSession(true)
       try {
         const created = await logSessionUseCase.execute(idUser, input)
-        const [updatedSessions, updatedReport] = await Promise.all([
-          getSessionsUseCase.execute(idUser),
-          getProgressUseCase.execute(
-            idUser,
-            selectedProgramId,
-            selectedRoutineId,
-            selectedDateFrom,
-            selectedDateTo,
-          ),
-        ])
+        const [updatedSessions, updatedReport, updatedAbandonment] =
+          await Promise.all([
+            getSessionsUseCase.execute(idUser),
+            getProgressUseCase.execute(
+              idUser,
+              selectedProgramId,
+              selectedRoutineId,
+              selectedDateFrom,
+              selectedDateTo,
+            ),
+            getAbandonmentUseCase.execute(selectedProgramId).catch(() => null),
+          ])
         setSessions(updatedSessions)
         setProgressReport(updatedReport)
+        if (updatedAbandonment) setAbandonmentReport(updatedAbandonment)
         return created
       } finally {
         setIsLoggingSession(false)
       }
     },
     [
+      getAbandonmentUseCase,
       getProgressUseCase,
       getSessionsUseCase,
       idUser,
@@ -513,6 +533,7 @@ export function useClientDashboard(idUser: number) {
     adjustmentRequests,
     sessions,
     progressReport,
+    abandonmentReport,
     selectedProgramId,
     selectedRoutineId,
     selectedDateFrom,

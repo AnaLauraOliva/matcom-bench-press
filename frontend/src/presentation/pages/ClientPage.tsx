@@ -9,7 +9,6 @@ import ClientProgramsSection from '../components/client/ClientProgramsSection'
 import ClientRoutines from '../components/client/ClientRoutines'
 import ClientSessions from '../components/client/ClientSessions'
 import type { ClientSection } from '../components/client/clientNavigation'
-import type { ClientProgressReport } from '../../domain/entities/ClientTraining'
 
 const PAGE_TITLES: Record<
   ClientSection,
@@ -71,6 +70,7 @@ function ClientPage() {
     adjustmentRequests,
     sessions,
     progressReport,
+    abandonmentReport,
     selectedProgramId,
     selectedRoutineId,
     selectedDateFrom,
@@ -107,9 +107,6 @@ function ClientPage() {
     await profileState.deactivateAccount()
     logout()
   }
-
-  // Valor por defecto para la funcionalidad aún no expuesta por el ViewModel.
-  const abandonmentReport: ClientProgressReport | null = null
 
   return (
     <ClientLayout

@@ -146,3 +146,21 @@ describe('MockClientRepository de asignación de rutinas', () => {
     expect(await repository.getRoutineAssignmentRequests()).toEqual([])
   })
 })
+
+describe('MockClientRepository de abandono de ejercicios', () => {
+  it('devuelve un top RF-28 y lo filtra por programa', async () => {
+    const repository = new MockClientRepository()
+
+    const all = await repository.getExerciseAbandonmentReport()
+    expect(all.exercises).toHaveLength(3)
+    expect(all.exercises[0]).toMatchObject({
+      name: 'Press de banca',
+      abandonmentRate: 60,
+    })
+    expect(all.summary.abandonmentRate).toBeGreaterThan(0)
+
+    const byProgram = await repository.getExerciseAbandonmentReport(2)
+    expect(byProgram.exercises).toHaveLength(1)
+    expect(byProgram.exercises[0].name).toBe('Caminata rápida')
+  })
+})

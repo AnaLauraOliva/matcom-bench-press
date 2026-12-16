@@ -30,6 +30,7 @@ import {
   mapClientRoutine,
   mapAvailableProgramRoutine,
   mapEnrollmentRequest,
+  mapExerciseAbandonmentReport,
   mapGymProgram,
   mapRoutineAssignmentRequest,
   mapTrainerOption,
@@ -39,6 +40,7 @@ import {
   type ApiClientProgramEnrollment,
   type ApiClientUserDetails,
   type ApiEnrollmentRequest,
+  type ApiExerciseAbandonmentReport,
   type ApiProgressReport,
   type ApiRoutineAssignmentRequest,
   type ApiRoutinePerformanceReport,
@@ -564,7 +566,20 @@ export class HttpClientRepository implements ClientRepository {
     }
   }
 
-  async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async getExerciseAbandonmentReport(
+    programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    try {
+      const response = await apiClient.get<ApiExerciseAbandonmentReport>(
+        '/report/exercise-abandonment',
+        { params: programId !== undefined ? { programId } : {} },
+      )
+      return mapExerciseAbandonmentReport(response.data)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudo cargar el reporte de abandono de ejercicios.',
+      )
+    }
   }
 }

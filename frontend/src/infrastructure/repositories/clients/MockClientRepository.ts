@@ -4,6 +4,7 @@ import type {
   UpdateClientProfileInput,
 } from '../../../domain/entities/ClientProfile'
 import type {
+  AbandonedExerciseMetric,
   AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
@@ -67,6 +68,45 @@ const MOCK_AVAILABLE_ROUTINES: AvailableProgramRoutine[] = [
   { id: 4, name: 'Movilidad inicial', programId: 3, programName: 'Movilidad y Bienestar' },
   { id: 5, name: 'Fuerza avanzada', programId: 1, programName: 'Hipertrofia inicial' },
   { id: 6, name: 'Resistencia intermedia', programId: 2, programName: 'Resistencia general' },
+]
+
+/** Top RF-28 demo: ejercicios del cliente sin ejecución en el último mes. */
+const MOCK_ABANDONED_EXERCISES: (AbandonedExerciseMetric & {
+  programId: number
+})[] = [
+  {
+    rank: 1,
+    exerciseId: 1,
+    name: 'Press de banca',
+    creator: { name: 'Satoru Gojo' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[1] }],
+    programId: 1,
+    assignedClients: 5,
+    abandonedClients: 3,
+    abandonmentRate: 60,
+  },
+  {
+    rank: 2,
+    exerciseId: 2,
+    name: 'Sentadilla',
+    creator: { name: 'Satoru Gojo' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[1] }],
+    programId: 1,
+    assignedClients: 4,
+    abandonedClients: 1,
+    abandonmentRate: 25,
+  },
+  {
+    rank: 3,
+    exerciseId: 4,
+    name: 'Caminata rápida',
+    creator: { name: 'Anthony Stark' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[2] }],
+    programId: 2,
+    assignedClients: 6,
+    abandonedClients: 2,
+    abandonmentRate: 33,
+  },
 ]
 
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
@@ -790,11 +830,37 @@ export class MockClientRepository implements ClientRepository {
     )
   }
 
-  async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {
+  async getExerciseAbandonmentReport(
+    programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    const exercises = MOCK_ABANDONED_EXERCISES.filter(
+      (exercise) => programId === undefined || exercise.programId === programId,
+    ).map((exercise) => ({
+      rank: exercise.rank,
+      exerciseId: exercise.exerciseId,
+      name: exercise.name,
+      creator: { name: exercise.creator.name },
+      programs: exercise.programs.map((program) => ({ name: program.name })),
+      assignedClients: exercise.assignedClients,
+      abandonedClients: exercise.abandonedClients,
+      abandonmentRate: exercise.abandonmentRate,
+    }))
+    const assignments = exercises.reduce(
+      (total, exercise) => total + exercise.assignedClients,
+      0,
+    )
+    const abandoned = exercises.reduce(
+      (total, exercise) => total + exercise.abandonedClients,
+      0,
+    )
+
     return {
-      period: { cutoffDate: new Date().toISOString().slice(0, 10) },
-      summary: { abandonmentRate: 0 },
-      exercises: [],
+      period: { cutoffDate: '2026-11-15' },
+      summary: {
+        abandonmentRate:
+          assignments > 0 ? Math.round((abandoned / assignments) * 100) : 0,
+      },
+      exercises,
     }
   }
 }
