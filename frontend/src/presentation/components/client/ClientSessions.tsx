@@ -49,6 +49,7 @@ function ClientSessions({
   sessions,
   enrolledPrograms,
   progressReport,
+  abandonmentReport,
   selectedProgramId,
   selectedRoutineId,
   selectedDateFrom,
@@ -403,6 +404,7 @@ function ClientSessions({
             name: routine.name,
           }))}
           report={progressReport}
+          abandonmentReport={abandonmentReport}
           selectedProgramId={selectedProgramId}
           selectedRoutineId={selectedRoutineId}
           selectedDateFrom={selectedDateFrom}

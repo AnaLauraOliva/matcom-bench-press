@@ -5,6 +5,7 @@ import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
   ClientProgressReport,
   ClientRoutine,
+  ExerciseAbandonmentReport,
   SessionProgressRow,
   WorkoutSession,
 } from '../../../domain/entities/ClientTraining'
@@ -100,6 +101,23 @@ const REPORT: ClientProgressReport = {
       completedCount: 2,
       totalCount: 2,
       completionRate: 100,
+    },
+  ],
+}
+
+const ABANDONMENT_REPORT: ExerciseAbandonmentReport = {
+  period: { cutoffDate: '2026-11-15' },
+  summary: { abandonmentRate: 60 },
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 1,
+      name: 'Press de banca',
+      creator: { name: 'Satoru Gojo' },
+      programs: [{ name: 'Hipertrofia inicial' }],
+      assignedClients: 5,
+      abandonedClients: 3,
+      abandonmentRate: 60,
     },
   ],
 }
@@ -231,6 +249,81 @@ describe('ClientSessions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Exportar a PDF/i }))
     expect(printSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('envía el rango de fechas seleccionado al filtrar el reporte', () => {
+    const onFilterProgress = vi.fn().mockResolvedValue(undefined)
+    const props = {
+      clientName: 'Light Yagami',
+      routines: [ROUTINE],
+      sessions: [],
+      enrolledPrograms: PROGRAMS,
+      progressReport: REPORT,
+      isLoggingSession: false,
+      onLogSession: vi.fn(),
+      onFilterProgress,
+    }
+
+    const { rerender } = render(
+      <ClientSessions
+        {...props}
+        selectedDateFrom="2026-10-01"
+        selectedDateTo="2026-10-15"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+
+    fireEvent.change(screen.getByLabelText('Fecha inicial del reporte'), {
+      target: { value: '2026-10-05' },
+    })
+    expect(onFilterProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dateFrom: '2026-10-05',
+        dateTo: '2026-10-15',
+      }),
+    )
+
+    rerender(
+      <ClientSessions
+        {...props}
+        selectedDateFrom="2026-10-05"
+        selectedDateTo="2026-10-15"
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Fecha final del reporte'), {
+      target: { value: '2026-10-20' },
+    })
+    expect(onFilterProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dateFrom: '2026-10-05',
+        dateTo: '2026-10-20',
+      }),
+    )
+  })
+
+  it('muestra el top de abandono RF-28 entregado por el ViewModel', () => {
+    render(
+      <ClientSessions
+        clientName="Light Yagami"
+        routines={[ROUTINE]}
+        sessions={[]}
+        enrolledPrograms={PROGRAMS}
+        progressReport={REPORT}
+        abandonmentReport={ABANDONMENT_REPORT}
+        isLoggingSession={false}
+        onLogSession={vi.fn()}
+        onFilterProgress={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reportes de progreso/i }))
+
+    expect(
+      screen.getByText('Ejercicios con mayor tasa de abandono'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Press de banca')).toBeInTheDocument()
+    expect(screen.getByText(/Tasa global: 60%/)).toBeInTheDocument()
   })
 
   it('impide registrar sesión si no hay rutinas activas pero permite filtrar rutinas históricas en reportes', () => {

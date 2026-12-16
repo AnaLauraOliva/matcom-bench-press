@@ -8,6 +8,7 @@ import { GetClientProfile } from './GetClientProfile'
 import { GetClientProgressReport } from './GetClientProgressReport'
 import { GetClientRoutines } from './GetClientRoutines'
 import { GetClientSessions } from './GetClientSessions'
+import { GetExerciseAbandonmentReport } from './GetExerciseAbandonmentReport'
 import { GetEligibleTrainers } from './GetEligibleTrainers'
 import { LogWorkoutSession } from './LogWorkoutSession'
 import { RequestRoutineAdjustment } from './RequestRoutineAdjustment'
@@ -31,6 +32,34 @@ describe('Casos de uso del módulo Cliente', () => {
     expect(requests.length).toBeGreaterThan(0)
     expect(sessions.length).toBeGreaterThan(0)
     expect(report.totalSessions).toBe(sessions.length)
+  })
+
+  it('consulta el reporte de abandono RF-28 con filtro de programa', async () => {
+    const useCase = new GetExerciseAbandonmentReport(new MockClientRepository())
+
+    const general = await useCase.execute()
+    const byProgram = await useCase.execute(2)
+
+    expect(general.exercises.length).toBeGreaterThan(0)
+    expect(byProgram.exercises).toHaveLength(1)
+    expect(byProgram.exercises[0].name).toBe('Caminata rápida')
+  })
+
+  it('rechaza rangos de fechas invertidos al consultar el reporte de progreso', async () => {
+    const useCase = new GetClientProgressReport(new MockClientRepository())
+
+    await expect(
+      useCase.execute(9, undefined, undefined, '2026-12-10', '2026-12-01'),
+    ).rejects.toThrow('La fecha inicial no puede ser posterior a la fecha final.')
+
+    const report = await useCase.execute(
+      9,
+      undefined,
+      undefined,
+      '2026-12-01',
+      '2026-12-10',
+    )
+    expect(report.totalSessions).toBeGreaterThanOrEqual(0)
   })
 
   it('valida el identificador de rutina al consultar entrenadores elegibles', async () => {

@@ -5,9 +5,14 @@ import { MockClientRepository } from './MockClientRepository'
 import { createClientRepository } from './clientRepositoryFactory'
 import {
   mapAdjustmentRequest,
+  mapAvailableProgramRoutine,
   mapClientProfile,
   mapClientProgressReport,
   mapClientRoutine,
+  mapEnrollmentRequest,
+  mapExerciseAbandonmentReport,
+  mapGymProgram,
+  mapRoutineAssignmentRequest,
   mapTrainerOption,
   mapTrainingSession,
 } from './clientMappers'
@@ -397,6 +402,137 @@ describe('clientMappers', () => {
           completionRate: 100,
         },
       ],
+    })
+  })
+
+  it('mapea el reporte RF-28 al subconjunto mostrado al cliente', () => {
+    expect(
+      mapExerciseAbandonmentReport({
+        generatedAt: '2026-12-15T10:00:00.000Z',
+        period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+        summary: {
+          exercisesAnalyzed: 2,
+          assignments: 5,
+          abandonedAssignments: 3,
+          abandonmentRate: 60,
+        },
+        exercises: [
+          {
+            rank: 1,
+            exerciseId: 1,
+            name: 'Press de banca',
+            creator: { id: 6, name: 'Satoru Gojo' },
+            programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+            assignedClients: 5,
+            abandonedClients: 3,
+            abandonmentRate: 60,
+          },
+        ],
+      }),
+    ).toEqual({
+      period: { cutoffDate: '2026-11-15' },
+      summary: { abandonmentRate: 60 },
+      exercises: [
+        {
+          rank: 1,
+          exerciseId: 1,
+          name: 'Press de banca',
+          creator: { name: 'Satoru Gojo' },
+          programs: [{ name: 'Hipertrofia inicial' }],
+          assignedClients: 5,
+          abandonedClients: 3,
+          abandonmentRate: 60,
+        },
+      ],
+    })
+  })
+})
+
+describe('mapGymProgram y mapEnrollmentRequest', () => {
+  it('conserva los datos del catálogo y normaliza la fecha de la solicitud', () => {
+    expect(
+      mapGymProgram({
+        programId: 3,
+        name: 'Movilidad',
+        active: true,
+        objective: 'Mejorar postura',
+        description: 'Estiramiento',
+        routineCount: 1,
+        enrolledClientsCount: 4,
+        attends: false,
+      }),
+    ).toEqual({
+      programId: 3,
+      name: 'Movilidad',
+      objective: 'Mejorar postura',
+      description: 'Estiramiento',
+      active: true,
+      routineCount: 1,
+      enrolledClientsCount: 4,
+    })
+
+    expect(
+      mapEnrollmentRequest({
+        id: 7,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        programId: 3,
+        programName: 'Movilidad',
+        date: '2026-10-15T00:00:00.000Z',
+        type: 'REASIGNAR',
+      }),
+    ).toEqual({
+      id: 7,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      programId: 3,
+      programName: 'Movilidad',
+      date: '2026-10-15',
+      type: 'REASIGNAR',
+    })
+  })
+
+  it('mapea rutinas disponibles y solicitudes de asignación', () => {
+    expect(
+      mapAvailableProgramRoutine(
+        {
+          id: 5,
+          name: 'Fuerza avanzada',
+          date: '2026-10-16T00:00:00.000Z',
+          idCreator: 6,
+          creatorName: 'Satoru Gojo',
+          assignedClientsCount: 0,
+          validation: { status: 'Aprobada' },
+          programNames: ['Hipertrofia inicial'],
+        },
+        1,
+        'Hipertrofia inicial',
+      ),
+    ).toEqual({
+      id: 5,
+      name: 'Fuerza avanzada',
+      programId: 1,
+      programName: 'Hipertrofia inicial',
+    })
+
+    expect(
+      mapRoutineAssignmentRequest({
+        id: 55,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        routineId: 5,
+        routineName: 'Fuerza avanzada',
+        date: '2026-10-16T00:00:00.000Z',
+        type: 'ASIGNAR',
+      }),
+    ).toEqual({
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16',
+      type: 'ASIGNAR',
     })
   })
 })

@@ -9,7 +9,6 @@ import ClientProgramsSection from '../components/client/ClientProgramsSection'
 import ClientRoutines from '../components/client/ClientRoutines'
 import ClientSessions from '../components/client/ClientSessions'
 import type { ClientSection } from '../components/client/clientNavigation'
-import type { ClientProgressReport } from '../../domain/entities/ClientTraining'
 
 const PAGE_TITLES: Record<
   ClientSection,
@@ -58,6 +57,10 @@ function ClientPage() {
   const {
     section,
     setSection,
+    gymPrograms,
+    enrollmentRequests,
+    availableRoutines,
+    routineAssignmentRequests,
     routines,
     activeRoutine,
     exercises,
@@ -67,12 +70,23 @@ function ClientPage() {
     adjustmentRequests,
     sessions,
     progressReport,
+    abandonmentReport,
     selectedProgramId,
     selectedRoutineId,
+    selectedDateFrom,
+    selectedDateTo,
     isLoading,
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
+    isSubmittingProgramRequest,
+    requestProgramChange,
+    cancelProgramRequest,
+    isLoadingAvailableRoutines,
+    isSubmittingRoutineRequest,
+    loadAvailableRoutines,
+    requestRoutineAssignment,
+    cancelRoutineAssignment,
     filterProgress,
     logSession,
     requestAdjustment,
@@ -93,11 +107,6 @@ function ClientPage() {
     await profileState.deactivateAccount()
     logout()
   }
-
-  // Valores por defecto para funcionalidades aún no expuestas por el ViewModel.
-  const abandonmentReport: ClientProgressReport | null = null
-  const selectedDateFrom: string | undefined = undefined
-  const selectedDateTo: string | undefined = undefined
 
   return (
     <ClientLayout
@@ -145,12 +154,12 @@ function ClientPage() {
 
           {section === 'programs' && (
             <ClientProgramsSection
-              gymPrograms={undefined}
+              gymPrograms={gymPrograms}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
-              enrollmentRequests={undefined}
-              isSubmittingRequest={undefined}
-              onRequestProgramChange={undefined}
-              onCancelEnrollmentRequest={undefined}
+              enrollmentRequests={enrollmentRequests}
+              isSubmittingRequest={isSubmittingProgramRequest}
+              onRequestProgramChange={requestProgramChange}
+              onCancelEnrollmentRequest={cancelProgramRequest}
             />
           )}
 
@@ -158,14 +167,19 @@ function ClientPage() {
             <ClientRoutines
               routines={routines}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
+              availableRoutines={availableRoutines}
+              routineAssignmentRequests={routineAssignmentRequests}
               trainersByRoutine={trainersByRoutine}
               adjustmentRequests={adjustmentRequests}
               isSubmittingAdjustment={isSubmittingAdjustment}
-              isSubmittingRoutineRequest={undefined}
+              isSubmittingRoutineRequest={isSubmittingRoutineRequest}
+              isLoadingAvailableRoutines={isLoadingAvailableRoutines}
               onLoadTrainersForRoutine={loadTrainersForRoutine}
-              onLoadAvailableRoutines={undefined}
-              onRequestRoutineAssignment={undefined}
-              onCancelRoutineAssignment={undefined}
+              onLoadAvailableRoutines={loadAvailableRoutines}
+              onRequestRoutineAssignment={async (routineId) => {
+                await requestRoutineAssignment(userId, routineId)
+              }}
+              onCancelRoutineAssignment={cancelRoutineAssignment}
               onRequestAdjustment={requestAdjustment}
               onCancelAdjustment={cancelAdjustment}
               onGoToSessions={() => setSection('sessions')}

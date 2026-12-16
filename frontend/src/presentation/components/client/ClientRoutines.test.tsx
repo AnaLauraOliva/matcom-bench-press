@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { ClientProgram } from '../../../domain/entities/ClientProfile'
 import type {
+  AvailableProgramRoutine,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
   RoutineAdjustmentRequest,
   TrainerOption,
 } from '../../../domain/entities/ClientTraining'
@@ -91,6 +94,31 @@ const TRAINERS: Record<number, TrainerOption[]> = {
       isHeadTrainer: false,
     },
   ],
+}
+
+const ENROLLED_PROGRAMS: ClientProgram[] = [
+  {
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    programObjective: 'Mejorar postura',
+    programActive: true,
+    state: 'Activo',
+    registrationDate: '2026-10-01',
+  },
+]
+
+const AVAILABLE_ROUTINES: AvailableProgramRoutine[] = [
+  { id: 4, name: 'Movilidad inicial', programId: 3, programName: 'Movilidad y Bienestar' },
+]
+
+const ASSIGNMENT_REQUEST: ClientRoutineAssignmentRequest = {
+  id: 5,
+  clientId: 9,
+  clientName: 'Light Yagami',
+  routineId: 4,
+  routineName: 'Movilidad inicial',
+  date: '2026-10-16',
+  type: 'ASIGNAR',
 }
 
 describe('ClientRoutines', () => {
@@ -228,5 +256,82 @@ describe('ClientRoutines', () => {
     expect(
       screen.getByRole('button', { name: /Enviar solicitud/i }),
     ).toBeDisabled()
+  })
+
+  it('carga rutinas del programa inscrito y solicita su asignación', async () => {
+    const onLoadAvailableRoutines = vi.fn().mockResolvedValue(undefined)
+    const onRequestRoutineAssignment = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <ClientRoutines
+        routines={ROUTINES}
+        enrolledPrograms={ENROLLED_PROGRAMS}
+        availableRoutines={AVAILABLE_ROUTINES}
+        routineAssignmentRequests={[]}
+        trainersByRoutine={TRAINERS}
+        adjustmentRequests={[]}
+        isSubmittingAdjustment={false}
+        onLoadTrainersForRoutine={vi.fn().mockResolvedValue([])}
+        onLoadAvailableRoutines={onLoadAvailableRoutines}
+        onRequestAdjustment={vi.fn()}
+        onCancelAdjustment={vi.fn()}
+        onRequestRoutineAssignment={onRequestRoutineAssignment}
+        onCancelRoutineAssignment={vi.fn()}
+        onGoToSessions={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Solicitar una rutina aprobada')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(onLoadAvailableRoutines).toHaveBeenCalledWith(3)
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Solicitar asignación/i }),
+    )
+    await waitFor(() => {
+      expect(onRequestRoutineAssignment).toHaveBeenCalledWith(4)
+    })
+    expect(
+      await screen.findByText('Solicitud de asignación enviada.'),
+    ).toBeInTheDocument()
+  })
+
+  it('muestra solicitudes pendientes y permite cancelarlas', async () => {
+    const onCancelRoutineAssignment = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <ClientRoutines
+        routines={ROUTINES}
+        enrolledPrograms={ENROLLED_PROGRAMS}
+        availableRoutines={AVAILABLE_ROUTINES}
+        routineAssignmentRequests={[ASSIGNMENT_REQUEST]}
+        trainersByRoutine={TRAINERS}
+        adjustmentRequests={[]}
+        isSubmittingAdjustment={false}
+        onLoadTrainersForRoutine={vi.fn().mockResolvedValue([])}
+        onLoadAvailableRoutines={vi.fn().mockResolvedValue(undefined)}
+        onRequestAdjustment={vi.fn()}
+        onCancelAdjustment={vi.fn()}
+        onRequestRoutineAssignment={vi.fn().mockResolvedValue(undefined)}
+        onCancelRoutineAssignment={onCancelRoutineAssignment}
+        onGoToSessions={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', { name: /Solicitud pendiente/i }),
+    ).toBeDisabled()
+    expect(screen.getByText(/ASIGNAR/)).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Cancelar asignación/i }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sí, cancelar solicitud' }),
+    )
+    await waitFor(() => {
+      expect(onCancelRoutineAssignment).toHaveBeenCalledWith(5)
+    })
   })
 })

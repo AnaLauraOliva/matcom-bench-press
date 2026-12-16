@@ -6,29 +6,51 @@ import { GetClientProgressReport } from '../../application/use-cases/clients/Get
 import { GetClientRoutines } from '../../application/use-cases/clients/GetClientRoutines'
 import { GetClientSessions } from '../../application/use-cases/clients/GetClientSessions'
 import { GetEligibleTrainers } from '../../application/use-cases/clients/GetEligibleTrainers'
+import { GetExerciseAbandonmentReport } from '../../application/use-cases/clients/GetExerciseAbandonmentReport'
+import {
+  CancelEnrollmentRequest,
+  GetEnrollmentRequests,
+  RequestProgramEnrollmentChange,
+} from '../../application/use-cases/clients/ProgramEnrollmentRequests'
+import { GetGymPrograms } from '../../application/use-cases/clients/GetGymPrograms'
+import {
+  CancelRoutineAssignmentRequest,
+  GetAvailableProgramRoutines,
+  GetRoutineAssignmentRequests as GetClientRoutineAssignmentRequests,
+  RequestRoutineAssignment,
+} from '../../application/use-cases/clients/RoutineAssignmentRequests'
 import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
 import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
   WorkoutSession,
 } from '../../domain/entities/ClientTraining'
+import type {
+  GymProgram,
+  ProgramEnrollmentRequest,
+} from '../../domain/entities/ClientProfile'
 import type { Exercise, MuscleGroup } from '../../domain/entities/Exercise'
 import { createClientRepository } from '../../infrastructure/repositories/clients/clientRepositoryFactory'
 import { createExerciseRepository } from '../../infrastructure/repositories/exercises/exerciseRepositoryFactory'
 import type { ClientSection } from '../components/client/clientNavigation'
 import { useClientProfile } from './useClientProfile'
 
-/** Filtros de programa y rutina para el reporte de progreso del cliente. */
+/** Filtros de programa, rutina y rango de fechas del reporte de progreso. */
 export type ProgressFilters = {
   programId?: number
   routineId?: number
+  dateFrom?: string
+  dateTo?: string
 }
 
 /**
@@ -39,6 +61,38 @@ export function useClientDashboard(idUser: number) {
   const repository = useMemo(() => createClientRepository(), [])
   const exerciseRepository = useMemo(() => createExerciseRepository(), [])
 
+  const getGymProgramsUseCase = useMemo(
+    () => new GetGymPrograms(repository),
+    [repository],
+  )
+  const getEnrollmentRequestsUseCase = useMemo(
+    () => new GetEnrollmentRequests(repository),
+    [repository],
+  )
+  const requestProgramEnrollmentUseCase = useMemo(
+    () => new RequestProgramEnrollmentChange(repository),
+    [repository],
+  )
+  const cancelEnrollmentRequestUseCase = useMemo(
+    () => new CancelEnrollmentRequest(repository),
+    [repository],
+  )
+  const getAvailableProgramRoutinesUseCase = useMemo(
+    () => new GetAvailableProgramRoutines(repository),
+    [repository],
+  )
+  const getClientRoutineAssignmentRequestsUseCase = useMemo(
+    () => new GetClientRoutineAssignmentRequests(repository),
+    [repository],
+  )
+  const requestRoutineAssignmentUseCase = useMemo(
+    () => new RequestRoutineAssignment(repository),
+    [repository],
+  )
+  const cancelRoutineAssignmentUseCase = useMemo(
+    () => new CancelRoutineAssignmentRequest(repository),
+    [repository],
+  )
   const getRoutinesUseCase = useMemo(
     () => new GetClientRoutines(repository),
     [repository],
@@ -57,6 +111,10 @@ export function useClientDashboard(idUser: number) {
   )
   const getProgressUseCase = useMemo(
     () => new GetClientProgressReport(repository),
+    [repository],
+  )
+  const getAbandonmentUseCase = useMemo(
+    () => new GetExerciseAbandonmentReport(repository),
     [repository],
   )
   const requestAdjustmentUseCase = useMemo(
@@ -84,6 +142,18 @@ export function useClientDashboard(idUser: number) {
   const { loadProfile } = profileState
 
   const [section, setSection] = useState<ClientSection>('overview')
+  const [gymPrograms, setGymPrograms] = useState<GymProgram[]>([])
+  const [enrollmentRequests, setEnrollmentRequests] = useState<
+    ProgramEnrollmentRequest[]
+  >([])
+  const [availableRoutines, setAvailableRoutines] = useState<
+    AvailableProgramRoutine[]
+  >([])
+  const [routineAssignmentRequests, setRoutineAssignmentRequests] = useState<
+    ClientRoutineAssignmentRequest[]
+  >([])
+  const [selectedAssignmentProgramId, setSelectedAssignmentProgramId] =
+    useState<number | undefined>(undefined)
   const [routines, setRoutines] = useState<ClientRoutine[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
@@ -96,10 +166,18 @@ export function useClientDashboard(idUser: number) {
   const [sessions, setSessions] = useState<WorkoutSession[]>([])
   const [progressReport, setProgressReport] =
     useState<ClientProgressReport | null>(null)
+  const [abandonmentReport, setAbandonmentReport] =
+    useState<ExerciseAbandonmentReport | null>(null)
   const [selectedProgramId, setSelectedProgramId] = useState<number | undefined>(
     undefined,
   )
   const [selectedRoutineId, setSelectedRoutineId] = useState<number | undefined>(
+    undefined,
+  )
+  const [selectedDateFrom, setSelectedDateFrom] = useState<string | undefined>(
+    undefined,
+  )
+  const [selectedDateTo, setSelectedDateTo] = useState<string | undefined>(
     undefined,
   )
 
@@ -107,6 +185,12 @@ export function useClientDashboard(idUser: number) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isLoggingSession, setIsLoggingSession] = useState(false)
   const [isSubmittingAdjustment, setIsSubmittingAdjustment] = useState(false)
+  const [isSubmittingProgramRequest, setIsSubmittingProgramRequest] =
+    useState(false)
+  const [isLoadingAvailableRoutines, setIsLoadingAvailableRoutines] =
+    useState(false)
+  const [isSubmittingRoutineRequest, setIsSubmittingRoutineRequest] =
+    useState(false)
 
   /** Carga bajo demanda los entrenadores elegibles para una rutina dada. */
   const loadTrainersForRoutine = useCallback(
@@ -133,28 +217,40 @@ export function useClientDashboard(idUser: number) {
 
     Promise.all([
       loadProfile(),
+      getGymProgramsUseCase.execute().catch(() => []),
+      getEnrollmentRequestsUseCase.execute().catch(() => []),
+      getClientRoutineAssignmentRequestsUseCase.execute().catch(() => []),
       getRoutinesUseCase.execute(),
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
       getProgressUseCase.execute(idUser),
+      getAbandonmentUseCase.execute().catch(() => null),
       getExercisesUseCase.execute().catch(() => []),
       getMuscleGroupsUseCase.execute().catch(() => []),
     ])
       .then(
         async ([
           ,
+          loadedGymPrograms,
+          loadedEnrollmentRequests,
+          loadedRoutineAssignmentRequests,
           loadedRoutines,
           loadedRequests,
           loadedSessions,
           report,
+          abandonment,
           loadedExercises,
           loadedGroups,
         ]) => {
           if (!isMounted) return
+          setGymPrograms(loadedGymPrograms)
+          setEnrollmentRequests(loadedEnrollmentRequests)
+          setRoutineAssignmentRequests(loadedRoutineAssignmentRequests)
           setRoutines(loadedRoutines)
           setAdjustmentRequests(loadedRequests)
           setSessions(loadedSessions)
           setProgressReport(report)
+          setAbandonmentReport(abandonment)
           setExercises(loadedExercises)
           setMuscleGroups(loadedGroups)
           setLoadError(null)
@@ -188,9 +284,13 @@ export function useClientDashboard(idUser: number) {
       isMounted = false
     }
   }, [
+    getAbandonmentUseCase,
     getAdjustmentRequestsUseCase,
+    getClientRoutineAssignmentRequestsUseCase,
+    getEnrollmentRequestsUseCase,
     getEligibleTrainersUseCase,
     getExercisesUseCase,
+    getGymProgramsUseCase,
     getMuscleGroupsUseCase,
     getProgressUseCase,
     getRoutinesUseCase,
@@ -205,18 +305,134 @@ export function useClientDashboard(idUser: number) {
     [routines],
   )
 
-  /** Filtra el reporte de progreso por programa y/o rutina. */
+  /** Envía una solicitud de inscripción, reasignación o baja de programa. */
+  const requestProgramChange = useCallback(
+    async (
+      programId: number,
+      action: 'enroll' | 'reactivate' | 'drop',
+    ) => {
+      setIsSubmittingProgramRequest(true)
+      try {
+        const created = await requestProgramEnrollmentUseCase.execute({
+          clientId: idUser,
+          programId,
+          action,
+        })
+        const requests = await getEnrollmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setEnrollmentRequests(requests)
+        return created
+      } finally {
+        setIsSubmittingProgramRequest(false)
+      }
+    },
+    [
+      getEnrollmentRequestsUseCase,
+      idUser,
+      requestProgramEnrollmentUseCase,
+    ],
+  )
+
+  /** Cancela una solicitud de inscripción pendiente y refresca el listado. */
+  const cancelProgramRequest = useCallback(
+    async (requestId: number) => {
+      setIsSubmittingProgramRequest(true)
+      try {
+        await cancelEnrollmentRequestUseCase.execute(requestId)
+        const requests = await getEnrollmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setEnrollmentRequests(requests)
+      } finally {
+        setIsSubmittingProgramRequest(false)
+      }
+    },
+    [cancelEnrollmentRequestUseCase, getEnrollmentRequestsUseCase],
+  )
+
+  /** Carga las rutinas aprobadas que el cliente aún no tiene asignadas. */
+  const loadAvailableRoutines = useCallback(
+    async (programId: number) => {
+      setSelectedAssignmentProgramId(programId)
+      setIsLoadingAvailableRoutines(true)
+      try {
+        setAvailableRoutines(
+          await getAvailableProgramRoutinesUseCase.execute(programId),
+        )
+      } catch {
+        setAvailableRoutines([])
+      } finally {
+        setIsLoadingAvailableRoutines(false)
+      }
+    },
+    [getAvailableProgramRoutinesUseCase],
+  )
+
+  /** Solicita la asignación de una rutina aprobada y refresca el listado. */
+  const requestRoutineAssignment = useCallback(
+    async (clientId: number, routineId: number) => {
+      setIsSubmittingRoutineRequest(true)
+      try {
+        const created = await requestRoutineAssignmentUseCase.execute(
+          clientId,
+          routineId,
+        )
+        const requests = await getClientRoutineAssignmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setRoutineAssignmentRequests(requests)
+        return created
+      } finally {
+        setIsSubmittingRoutineRequest(false)
+      }
+    },
+    [
+      getClientRoutineAssignmentRequestsUseCase,
+      requestRoutineAssignmentUseCase,
+    ],
+  )
+
+  /** Cancela una solicitud de asignación pendiente y refresca el listado. */
+  const cancelRoutineAssignment = useCallback(
+    async (requestId: number) => {
+      setIsSubmittingRoutineRequest(true)
+      try {
+        await cancelRoutineAssignmentUseCase.execute(requestId)
+        const requests = await getClientRoutineAssignmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setRoutineAssignmentRequests(requests)
+      } finally {
+        setIsSubmittingRoutineRequest(false)
+      }
+    },
+    [
+      cancelRoutineAssignmentUseCase,
+      getClientRoutineAssignmentRequestsUseCase,
+    ],
+  )
+
+  /** Filtra el reporte de progreso por programa, rutina y/o rango de fechas. */
   const filterProgress = useCallback(
     async (filters: ProgressFilters) => {
       setSelectedProgramId(filters.programId)
       setSelectedRoutineId(filters.routineId)
+      setSelectedDateFrom(filters.dateFrom)
+      setSelectedDateTo(filters.dateTo)
       try {
         const report = await getProgressUseCase.execute(
           idUser,
           filters.programId,
           filters.routineId,
+          filters.dateFrom,
+          filters.dateTo,
         )
         setProgressReport(report)
+        const abandonment = await getAbandonmentUseCase
+          .execute(filters.programId)
+          .catch(() => null)
+        if (abandonment) setAbandonmentReport(abandonment)
         setLoadError(null)
       } catch (error) {
         setLoadError(
@@ -226,7 +442,7 @@ export function useClientDashboard(idUser: number) {
         )
       }
     },
-    [getProgressUseCase, idUser],
+    [getAbandonmentUseCase, getProgressUseCase, idUser],
   )
 
   /** Registra una sesión ejecutada y refresca el historial y el reporte. */
@@ -235,26 +451,34 @@ export function useClientDashboard(idUser: number) {
       setIsLoggingSession(true)
       try {
         const created = await logSessionUseCase.execute(idUser, input)
-        const [updatedSessions, updatedReport] = await Promise.all([
-          getSessionsUseCase.execute(idUser),
-          getProgressUseCase.execute(
-            idUser,
-            selectedProgramId,
-            selectedRoutineId,
-          ),
-        ])
+        const [updatedSessions, updatedReport, updatedAbandonment] =
+          await Promise.all([
+            getSessionsUseCase.execute(idUser),
+            getProgressUseCase.execute(
+              idUser,
+              selectedProgramId,
+              selectedRoutineId,
+              selectedDateFrom,
+              selectedDateTo,
+            ),
+            getAbandonmentUseCase.execute(selectedProgramId).catch(() => null),
+          ])
         setSessions(updatedSessions)
         setProgressReport(updatedReport)
+        if (updatedAbandonment) setAbandonmentReport(updatedAbandonment)
         return created
       } finally {
         setIsLoggingSession(false)
       }
     },
     [
+      getAbandonmentUseCase,
       getProgressUseCase,
       getSessionsUseCase,
       idUser,
       logSessionUseCase,
+      selectedDateFrom,
+      selectedDateTo,
       selectedProgramId,
       selectedRoutineId,
     ],
@@ -295,6 +519,11 @@ export function useClientDashboard(idUser: number) {
   return {
     section,
     setSection,
+    gymPrograms,
+    enrollmentRequests,
+    availableRoutines,
+    routineAssignmentRequests,
+    selectedAssignmentProgramId,
     routines,
     activeRoutine,
     exercises,
@@ -304,12 +533,23 @@ export function useClientDashboard(idUser: number) {
     adjustmentRequests,
     sessions,
     progressReport,
+    abandonmentReport,
     selectedProgramId,
     selectedRoutineId,
+    selectedDateFrom,
+    selectedDateTo,
     isLoading,
     loadError,
     isLoggingSession,
     isSubmittingAdjustment,
+    isSubmittingProgramRequest,
+    requestProgramChange,
+    cancelProgramRequest,
+    isLoadingAvailableRoutines,
+    isSubmittingRoutineRequest,
+    loadAvailableRoutines,
+    requestRoutineAssignment,
+    cancelRoutineAssignment,
     filterProgress,
     logSession,
     requestAdjustment,

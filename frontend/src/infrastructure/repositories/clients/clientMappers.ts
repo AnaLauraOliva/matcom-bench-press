@@ -2,11 +2,16 @@ import type {
   ClientGender,
   ClientProfile,
   ClientProgram,
+  GymProgram,
+  ProgramEnrollmentRequest,
 } from '../../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
+  ExerciseAbandonmentReport,
   IntensityProgressMetric,
   RoutineAdjustmentRequest,
   SessionProgressRow,
@@ -19,6 +24,7 @@ import {
   mapRoutine,
   mapRoutineStructure,
   type ApiIntensityLevel,
+  type ApiProgram,
   type ApiRoutineDetail,
   type ApiRoutineSummary,
 } from '../shared/httpMappers'
@@ -156,6 +162,48 @@ export type ApiProgressReport = {
   }[]
 }
 
+/** Reporte RF-28 devuelto por `GET /api/report/exercise-abandonment`. */
+export type ApiExerciseAbandonmentReport = {
+  generatedAt: string
+  period: { months: number; cutoffDate: string }
+  summary: {
+    exercisesAnalyzed: number
+    assignments: number
+    abandonedAssignments: number
+    abandonmentRate: number
+  }
+  exercises: {
+    rank: number
+    exerciseId: number
+    name: string
+    creator: { id: number; name: string }
+    programs: { id: number; name: string }[]
+    assignedClients: number
+    abandonedClients: number
+    abandonmentRate: number
+  }[]
+}
+
+/** Convierte el reporte de abandono al subconjunto que muestra el panel del cliente. */
+export function mapExerciseAbandonmentReport(
+  report: ApiExerciseAbandonmentReport,
+): ExerciseAbandonmentReport {
+  return {
+    period: { cutoffDate: report.period.cutoffDate.slice(0, 10) },
+    summary: { abandonmentRate: report.summary.abandonmentRate },
+    exercises: report.exercises.map((exercise) => ({
+      rank: exercise.rank,
+      exerciseId: exercise.exerciseId,
+      name: exercise.name,
+      creator: { name: exercise.creator.name },
+      programs: exercise.programs.map((program) => ({ name: program.name })),
+      assignedClients: exercise.assignedClients,
+      abandonedClients: exercise.abandonedClients,
+      abandonmentRate: exercise.abandonmentRate,
+    })),
+  }
+}
+
 /** Reporte de desempeño por intensidad devuelto por `GET /api/report/routine-performance`. */
 export type ApiRoutinePerformanceReport = {
   summary: {
@@ -171,6 +219,28 @@ export type ApiRoutinePerformanceReport = {
       completionRate: number | null
     }[]
   }
+}
+
+/** Solicitud pendiente de inscripción a programa devuelta por `/api/request/training_program`. */
+export type ApiEnrollmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  programId: number
+  programName: string
+  date: string
+  type: ProgramEnrollmentRequest['type']
+}
+
+/** Solicitud pendiente de asignación de rutina devuelta por `/api/request/routine_assignment`. */
+export type ApiRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: ClientRoutineAssignmentRequest['type']
 }
 
 /** Convierte una inscripción del API al modelo de dominio. */
@@ -251,6 +321,63 @@ export function mapTrainerOption(
     name: trainer.name,
     specialty: trainer.specialty,
     isHeadTrainer: trainer.isHeadTrainer,
+  }
+}
+
+/** Convierte un programa del catálogo (`GET /api/programs`) al dominio del cliente. */
+export function mapGymProgram(program: ApiProgram): GymProgram {
+  return {
+    programId: program.programId,
+    name: program.name,
+    objective: program.objective,
+    description: program.description,
+    active: program.active,
+    routineCount: program.routineCount,
+    enrolledClientsCount: program.enrolledClientsCount,
+  }
+}
+
+/** Convierte una solicitud pendiente de inscripción (`/api/request/training_program`) al dominio. */
+export function mapEnrollmentRequest(
+  request: ApiEnrollmentRequest,
+): ProgramEnrollmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    programId: request.programId,
+    programName: request.programName,
+    date: request.date.slice(0, 10),
+    type: request.type,
+  }
+}
+
+/** Convierte una rutina disponible de `GET /api/programs/:id/routines` al dominio. */
+export function mapAvailableProgramRoutine(
+  routine: ApiRoutineSummary,
+  programId: number,
+  programName: string,
+): AvailableProgramRoutine {
+  return {
+    id: routine.id,
+    name: routine.name,
+    programId,
+    programName,
+  }
+}
+
+/** Convierte una solicitud de asignación de rutina (`/api/request/routine_assignment`) al dominio. */
+export function mapRoutineAssignmentRequest(
+  request: ApiRoutineAssignmentRequest,
+): ClientRoutineAssignmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    routineId: request.routineId,
+    routineName: request.routineName,
+    date: request.date.slice(0, 10),
+    type: request.type,
   }
 }
 
