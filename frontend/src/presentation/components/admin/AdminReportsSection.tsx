@@ -6,12 +6,9 @@ import type {
   AdminProgressReport,
   AdminReport,
   ExerciseAbandonmentReport,
-  GeneratedRoutinesReport,
   IntensityPerformanceReport,
   RoutineComparisonReport,
   RoutinePerformanceReport,
-  TopExercisesReport,
-  ValidationsReport,
 } from '../../../domain/entities/AdminReports'
 import { createAdminReportRepository } from '../../../infrastructure/repositories/admin/adminReportRepositoryFactory'
 import { createProgramRepository } from '../../../infrastructure/repositories/programs/programRepositoryFactory'
@@ -23,6 +20,9 @@ import SectionCard from '../common/SectionCard'
 import SectionTabs from '../common/SectionTabs'
 import ReportBarChart from './ReportBarChart'
 import ReportTable, { type ReportColumn } from './ReportTable'
+import GeneratedRoutinesReport from '../reports/GeneratedRoutinesReport'
+import PopularExercisesReport from '../reports/PopularExercisesReport'
+import ValidatedRoutinesReport from '../reports/ValidatedRoutinesReport'
 
 const reportRepository = createAdminReportRepository()
 const programRepository = createProgramRepository()
@@ -46,19 +46,11 @@ type FilterOption = { id: number; name: string }
 
 const PROGRAM_TABS: ReportsTab[] = [
   'progress',
-  'generated',
-  'popular',
   'intensity',
   'abandonment',
   'adjustments',
 ]
-const DATE_TABS: ReportsTab[] = [
-  'progress',
-  'generated',
-  'validations',
-  'performance',
-  'intensity',
-]
+const DATE_TABS: ReportsTab[] = ['progress', 'performance', 'intensity']
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
@@ -73,7 +65,6 @@ function AdminReportsSection() {
   const [activeTab, setActiveTab] = useState<ReportsTab>('progress')
   const [clientId, setClientId] = useState<number | undefined>()
   const [programId, setProgramId] = useState<number | undefined>()
-  const [validatorId, setValidatorId] = useState<number | undefined>()
   const [routineIds, setRoutineIds] = useState<number[]>([])
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -133,7 +124,6 @@ function AdminReportsSection() {
 
   const activeProgramId =
     activeTab === 'progress' ? programId : (programId ?? programs[0]?.id)
-  const activeValidatorId = validatorId ?? validators[0]?.id
   const selectedRoutineIds = useMemo(
     () =>
       routineIds.length
@@ -142,22 +132,16 @@ function AdminReportsSection() {
     [routineIds, routines],
   )
   const routineKey = selectedRoutineIds.join(',')
-  const requirementError = !optionsReady
-    ? null
-    : activeTab === 'generated' || activeTab === 'popular'
-      ? !activeProgramId
-        ? 'No hay programas registrados para consultar este reporte.'
-        : null
-      : activeTab === 'validations' && !activeValidatorId
-        ? 'No hay revisores registrados para consultar este reporte.'
-        : activeTab === 'comparison' && selectedRoutineIds.length < 2
-          ? 'Selecciona al menos dos rutinas para comparar.'
-          : null
+  const requirementError =
+    optionsReady &&
+    activeTab === 'comparison' &&
+    selectedRoutineIds.length < 2
+      ? 'Selecciona al menos dos rutinas para comparar.'
+      : null
   const requestKey = [
     activeTab,
     clientId ?? '',
     activeProgramId ?? '',
-    activeValidatorId ?? '',
     routineKey,
     dateFrom,
     dateTo,
@@ -171,7 +155,15 @@ function AdminReportsSection() {
   )
 
   useEffect(() => {
-    if (!optionsReady || requirementError) return
+    if (
+      !optionsReady ||
+      requirementError ||
+      activeTab === 'generated' ||
+      activeTab === 'popular' ||
+      activeTab === 'validations'
+    ) {
+      return
+    }
     let isActive = true
     const comparisonIds = selectedRoutineIds
 
@@ -184,21 +176,6 @@ function AdminReportsSection() {
           programId: activeProgramId,
           routineId: routineIds[0],
         })
-        break
-      case 'generated':
-        query = reportRepository.getGeneratedRoutines(
-          activeProgramId as number,
-          filters,
-        )
-        break
-      case 'popular':
-        query = reportRepository.getTopExercises(activeProgramId as number)
-        break
-      case 'validations':
-        query = reportRepository.getValidations(
-          activeValidatorId as number,
-          filters,
-        )
         break
       case 'performance':
         query = reportRepository.getRoutinePerformance({
@@ -245,7 +222,6 @@ function AdminReportsSection() {
   }, [
     activeProgramId,
     activeTab,
-    activeValidatorId,
     clientId,
     dateFrom,
     dateTo,
@@ -277,61 +253,6 @@ function AdminReportsSection() {
       return [...selected, id]
     })
   }
-
-  const generatedColumns: ReportColumn<GeneratedRoutinesReport['routines'][number]>[] = [
-    { key: 'name', label: 'Rutina', value: (row) => row.routineName },
-    { key: 'creator', label: 'Creador', value: (row) => row.creatorName },
-    { key: 'date', label: 'Fecha', value: (row) => formatDate(row.date) },
-    {
-      key: 'exercises',
-      label: 'Ejercicios',
-      value: (row) => row.parameters.exercisesNumber,
-    },
-    {
-      key: 'strength',
-      label: 'Fuerza',
-      value: (row) => row.parameters.strength,
-    },
-    { key: 'cardio', label: 'Cardio', value: (row) => row.parameters.cardio },
-    {
-      key: 'flexibility',
-      label: 'Flexibilidad',
-      value: (row) => row.parameters.flexibility,
-    },
-  ]
-
-  const topExerciseColumns: ReportColumn<TopExercisesReport['exercises'][number]>[] = [
-    { key: 'rank', label: '#', value: (row) => row.rank },
-    { key: 'name', label: 'Ejercicio', value: (row) => row.name },
-    { key: 'intensity', label: 'Intensidad', value: (row) => row.intensity },
-    {
-      key: 'muscles',
-      label: 'Grupos musculares',
-      value: (row) => row.muscleGroups.map((group) => group.name).join(', ') || '—',
-    },
-    { key: 'uses', label: 'Rutinas', value: (row) => row.routinesCount },
-    {
-      key: 'usage',
-      label: 'Uso',
-      value: (row) => percent(row.usagePercentage),
-    },
-  ]
-
-  const validationColumns: ReportColumn<ValidationsReport['validations'][number]>[] = [
-    { key: 'name', label: 'Rutina', value: (row) => row.routineName },
-    {
-      key: 'programs',
-      label: 'Programas',
-      value: (row) => row.programs.map((program) => program.name).join(', '),
-    },
-    { key: 'state', label: 'Resultado', value: (row) => row.state },
-    {
-      key: 'date',
-      label: 'Fecha',
-      value: (row) => formatDate(row.validationDate),
-    },
-    { key: 'observations', label: 'Observaciones', value: (row) => row.observations },
-  ]
 
   const performanceColumns: ReportColumn<RoutinePerformanceReport['routines'][number]>[] = [
     { key: 'name', label: 'Rutina', value: (row) => row.routineName },
@@ -457,6 +378,14 @@ function AdminReportsSection() {
     }
     if (requirementError) throw new Error(requirementError)
 
+    if (
+      activeTab === 'generated' ||
+      activeTab === 'popular' ||
+      activeTab === 'validations'
+    ) {
+      return
+    }
+
     const comparisonIds = selectedRoutineIds
 
     switch (activeTab) {
@@ -470,35 +399,6 @@ function AdminReportsSection() {
               programId: activeProgramId,
               routineId: routineIds[0],
             },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'generated':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'generated',
-            programId: activeProgramId as number,
-            filters,
-          },
-          fallbackFileName,
-        )
-        break
-      case 'popular':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'popular',
-            programId: activeProgramId as number,
-          },
-          fallbackFileName,
-        )
-        break
-      case 'validations':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'validations',
-            validatorId: activeValidatorId as number,
-            filters,
           },
           fallbackFileName,
         )
@@ -655,121 +555,6 @@ function AdminReportsSection() {
                 columns={progressSessionColumns}
                 rows={data.recentSessions}
                 rowKey={(row) => row.id}
-              />
-            </SectionCard>
-          </>
-        )
-      }
-      case 'generated': {
-        const data = report as GeneratedRoutinesReport | null
-        if (!data) return null
-        return (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
-                <p className="text-xs font-semibold text-[#78908d]">Programa</p>
-                <p className="mt-2 text-lg font-extrabold text-[#164b47]">
-                  {data.program.name}
-                </p>
-              </article>
-              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
-                <p className="text-xs font-semibold text-[#78908d]">Rutinas</p>
-                <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
-                  {data.total}
-                </p>
-              </article>
-              <ReportBarChart
-                title="Parámetros promedio"
-                bars={[
-                  {
-                    label: 'Fuerza',
-                    value: average(data.routines.map((row) => row.parameters.strength)),
-                  },
-                  {
-                    label: 'Cardio',
-                    value: average(data.routines.map((row) => row.parameters.cardio)),
-                  },
-                  {
-                    label: 'Flexibilidad',
-                    value: average(
-                      data.routines.map((row) => row.parameters.flexibility),
-                    ),
-                  },
-                ]}
-              />
-            </div>
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Rutinas generadas automáticamente
-              </h3>
-              <ReportTable
-                columns={generatedColumns}
-                rows={data.routines}
-                rowKey={(row) => row.routineId}
-              />
-            </SectionCard>
-          </>
-        )
-      }
-      case 'popular': {
-        const data = report as TopExercisesReport | null
-        if (!data) return null
-        return (
-          <>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <ReportBarChart
-                title="Usos por intensidad"
-                bars={(data.summary.usageByIntensity ?? []).map((item) => ({
-                  label: item.intensity,
-                  value: item.uses,
-                  detail: percent(item.percentage),
-                }))}
-              />
-              <ReportBarChart
-                title="Usos por grupo muscular"
-                bars={(data.summary.usageByMuscleGroup ?? []).map((item) => ({
-                  label: item.name,
-                  value: item.uses,
-                  detail: percent(item.percentage),
-                }))}
-              />
-            </div>
-            <SectionCard>
-              <h3 className="mb-1 font-bold text-[#214c48]">
-                Ejercicios más utilizados
-              </h3>
-              <p className="mb-4 text-xs text-[#91a29f]">
-                {data.totalFinalRoutines} rutinas finales en {data.program.name}
-              </p>
-              <ReportTable
-                columns={topExerciseColumns}
-                rows={data.exercises}
-                rowKey={(row) => row.exerciseId}
-              />
-            </SectionCard>
-          </>
-        )
-      }
-      case 'validations': {
-        const data = report as ValidationsReport | null
-        if (!data) return null
-        return (
-          <>
-            <ReportBarChart
-              title="Validaciones del revisor"
-              bars={[
-                { label: 'Aprobadas', value: data.summary.approved },
-                { label: 'Rechazadas', value: data.summary.rejected },
-              ]}
-            />
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Validaciones de {data.validator.name ?? 'Revisor eliminado'}
-              </h3>
-              <ReportTable
-                columns={validationColumns}
-                rows={data.validations}
-                rowKey={(row) => row.validationId}
               />
             </SectionCard>
           </>
@@ -966,35 +751,67 @@ function AdminReportsSection() {
   }
 
   return (
-    <div className="space-y-5">
-      <SectionCard>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#eaf5f3] text-[#00645d]">
-              <BarChart3 size={18} />
-            </span>
-            <div>
-              <h2 className="text-lg font-bold text-[#214c48]">
-                Reportes globales
-              </h2>
-              <p className="mt-1 text-xs text-[#52716d]">
-                Consulta, ordena y exporta los resultados del gimnasio.
-              </p>
-            </div>
-          </div>
-          <ExportPdfButton
-            documentTitle={fallbackFileName}
-            onExport={handleDownloadPdf}
-          />
-        </div>
+    <div className="space-y-6">
+      <SectionTabs
+        tabs={TABS}
+        activeId={activeTab}
+        ariaLabel="Tipos de reporte"
+        idPrefix="admin-reports"
+        onChange={setActiveTab}
+      />
 
+      <div
+        role="tabpanel"
+        id={`admin-reports-panel-${activeTab}`}
+        aria-labelledby={`admin-reports-tab-${activeTab}`}
+        className="space-y-5"
+      >
         {optionsError && (
-          <p role="alert" className="mt-4 text-sm text-rose-700">
+          <p role="alert" className="text-sm text-rose-700">
             {optionsError}
           </p>
         )}
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {activeTab === 'generated' ||
+        activeTab === 'popular' ||
+        activeTab === 'validations' ? (
+          !optionsReady ? (
+            <SectionCard>
+              <p className="py-10 text-center text-sm text-[#829693]">
+                Cargando {tabLabel.toLowerCase()}…
+              </p>
+            </SectionCard>
+          ) : activeTab === 'generated' ? (
+            <GeneratedRoutinesReport programs={programs} />
+          ) : activeTab === 'popular' ? (
+            <PopularExercisesReport programs={programs} />
+          ) : (
+            <ValidatedRoutinesReport mode="select" validators={validators} />
+          )
+        ) : (
+          <>
+            <SectionCard>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[#eaf5f3] text-[#00645d]">
+                    <BarChart3 size={18} />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#214c48]">
+                      Reportes globales
+                    </h2>
+                    <p className="mt-1 text-xs text-[#52716d]">
+                      Consulta, ordena y exporta los resultados del gimnasio.
+                    </p>
+                  </div>
+                </div>
+                <ExportPdfButton
+                  documentTitle={fallbackFileName}
+                  onExport={handleDownloadPdf}
+                />
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {activeTab === 'progress' && (
             <CustomSelect
               value={clientId ? String(clientId) : ''}
@@ -1030,19 +847,6 @@ function AdminReportsSection() {
                 })),
               ]}
               onChange={(value) => setProgramId(value ? Number(value) : undefined)}
-            />
-          )}
-
-          {activeTab === 'validations' && (
-            <CustomSelect
-              value={activeValidatorId ? String(activeValidatorId) : ''}
-              placeholder="Selecciona un revisor"
-              ariaLabel="Filtrar reporte por revisor"
-              options={validators.map((validator) => ({
-                value: String(validator.id),
-                label: validator.name,
-              }))}
-              onChange={(value) => setValidatorId(value ? Number(value) : undefined)}
             />
           )}
 
@@ -1120,50 +924,33 @@ function AdminReportsSection() {
                 </label>
               ))}
             </div>
-          </fieldset>
-        )}
-      </SectionCard>
+            </fieldset>
+          )}
+            </SectionCard>
 
-      <SectionTabs
-        tabs={TABS}
-        activeId={activeTab}
-        ariaLabel="Tipos de reporte"
-        idPrefix="admin-reports"
-        onChange={setActiveTab}
-      />
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
 
-      <div
-        role="tabpanel"
-        id={`admin-reports-panel-${activeTab}`}
-        aria-labelledby={`admin-reports-tab-${activeTab}`}
-        className="space-y-5 pt-1"
-      >
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </div>
-        )}
-
-        {isLoading ? (
-          <SectionCard>
-            <p className="py-10 text-center text-sm text-[#829693]">
-              Cargando {tabLabel.toLowerCase()}…
-            </p>
-          </SectionCard>
-        ) : (
-          report && renderReport()
+            {isLoading ? (
+              <SectionCard>
+                <p className="py-10 text-center text-sm text-[#829693]">
+                  Cargando {tabLabel.toLowerCase()}…
+                </p>
+              </SectionCard>
+            ) : (
+              report && renderReport()
+            )}
+          </>
         )}
       </div>
     </div>
   )
-}
-
-function average(values: number[]): number {
-  if (values.length === 0) return 0
-  return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100
 }
 
 export default AdminReportsSection

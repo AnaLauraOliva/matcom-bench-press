@@ -325,7 +325,7 @@ function UsersSection({ currentUserId }: { currentUserId: number }) {
             aria-label="Listado de usuarios"
             tabIndex={0}
           >
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <table className="w-full min-w-190 border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e3ecea] text-xs uppercase tracking-wide text-[#7b928e]">
                   <th scope="col" className="px-3 py-3 font-semibold">

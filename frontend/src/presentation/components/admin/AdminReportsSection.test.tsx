@@ -8,6 +8,10 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { GeneratedRoutinesReportPage } from '../../../domain/entities/GeneratedRoutinesReport'
+import type { PopularExercisesReport as PopularExercisesReportData } from '../../../domain/entities/PopularExercisesReport'
+import type { ValidatedRoutinesReportPage } from '../../../domain/entities/ValidatedRoutinesReport'
+
 const mocks = vi.hoisted(() => ({
   getValidators: vi.fn(),
   getClients: vi.fn(),
@@ -23,6 +27,9 @@ const mocks = vi.hoisted(() => ({
   downloadReportPdf: vi.fn(),
   getPrograms: vi.fn(),
   getRoutines: vi.fn(),
+  getGeneratedRoutinesReport: vi.fn(),
+  getPopularExercisesReport: vi.fn(),
+  getValidatedRoutinesReport: vi.fn(),
 }))
 
 vi.mock('../../../infrastructure/repositories/admin/adminReportRepositoryFactory', () => ({
@@ -49,6 +56,36 @@ vi.mock('../../../infrastructure/repositories/programs/programRepositoryFactory'
 vi.mock('../../../infrastructure/repositories/routines/routineRepositoryFactory', () => ({
   createRoutineRepository: () => ({ getAll: mocks.getRoutines }),
 }))
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/generatedRoutinesReportRepositoryFactory',
+  () => ({
+    createGeneratedRoutinesReportRepository: () => ({
+      getReport: mocks.getGeneratedRoutinesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/popularExercisesReportRepositoryFactory',
+  () => ({
+    createPopularExercisesReportRepository: () => ({
+      getReport: mocks.getPopularExercisesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/validatedRoutinesReportRepositoryFactory',
+  () => ({
+    createValidatedRoutinesReportRepository: () => ({
+      getReport: mocks.getValidatedRoutinesReport,
+      exportPdf: vi.fn(),
+    }),
+  }),
+)
 
 import AdminReportsSection from './AdminReportsSection'
 
@@ -131,9 +168,8 @@ const PROGRESS = {
   ],
 }
 
-const GENERATED = {
-  program: PROGRAMS[0],
-  total: 2,
+const GENERATED_REPORT: GeneratedRoutinesReportPage = {
+  program: { id: 1, name: 'Hipertrofia' },
   routines: [
     {
       routineId: 1,
@@ -142,26 +178,74 @@ const GENERATED = {
       creatorName: 'Zoe Entrenadora',
       date: '2026-12-10T00:00:00.000Z',
       parameters: {
-        strength: 4,
-        cardio: 2,
-        flexibility: 1,
+        strength: 0.8,
+        cardio: 0.2,
+        flexibility: 0,
         exercisesNumber: 8,
       },
     },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    creatorsSummary: { 3: 1 },
+    byMonth: [{ month: '2026-12', creatorsSummary: { 3: 1 } }],
+  },
+}
+
+const POPULAR_REPORT: PopularExercisesReportData = {
+  program: { id: 1, name: 'Hipertrofia' },
+  totalFinalRoutines: 2,
+  exercises: [
     {
-      routineId: 2,
-      routineName: 'Rutina B',
-      creatorId: 4,
-      creatorName: 'Ana Entrenadora',
-      date: '2026-12-01T00:00:00.000Z',
-      parameters: {
-        strength: 2,
-        cardio: 4,
-        flexibility: 2,
-        exercisesNumber: 6,
-      },
+      rank: 1,
+      exerciseId: 5,
+      name: 'Press de banca',
+      intensity: 'Alto',
+      muscleGroups: [{ id: 1, name: 'Pectorales' }],
+      routinesCount: 2,
+      usagePercentage: 100,
     },
   ],
+  summary: {
+    totalFinalRoutines: 2,
+    distinctExercises: 1,
+    totalUses: 2,
+    usageByIntensity: [
+      { intensity: 'Alto', exercises: 1, uses: 2, percentage: 100 },
+    ],
+    usageByMuscleGroup: [
+      { muscleGroupId: 1, name: 'Pectorales', exercises: 1, uses: 2, percentage: 100 },
+    ],
+  },
+}
+
+const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
+  validator: { id: 4, name: 'María González' },
+  validations: [
+    {
+      validationId: 12,
+      routineId: 3,
+      routineName: 'Movilidad general',
+      programs: [{ id: 1, name: 'Hipertrofia' }],
+      state: 'Aprobada',
+      validationDate: '2026-12-10T00:00:00.000Z',
+      observations: 'Cumple con los requisitos del programa',
+    },
+  ],
+  total: 1,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  summary: {
+    total: 1,
+    approved: 1,
+    rejected: 0,
+    byMonth: [{ month: '2026-12', approved: 1, rejected: 0 }],
+  },
 }
 
 describe('AdminReportsSection', () => {
@@ -179,7 +263,9 @@ describe('AdminReportsSection', () => {
       { id: 5, name: 'Satoru Gojo' },
     ])
     mocks.getProgressReport.mockResolvedValue(PROGRESS)
-    mocks.getGeneratedRoutines.mockResolvedValue(GENERATED)
+    mocks.getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
+    mocks.getPopularExercisesReport.mockResolvedValue(POPULAR_REPORT)
+    mocks.getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
     mocks.downloadReportPdf.mockResolvedValue(undefined)
   })
 
@@ -253,27 +339,79 @@ describe('AdminReportsSection', () => {
     )
   })
 
-  it('cambia a rutinas generadas y descarga su PDF con sus filtros', async () => {
+  it('muestra Rutinas generadas con el componente reutilizable sin Reportes globales', async () => {
     render(<AdminReportsSection />)
     await screen.findByText('Progreso por cliente')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Rutinas generadas' }))
 
-    expect(await screen.findByText('Rutina A')).toBeInTheDocument()
-    expect(screen.getByText('Zoe Entrenadora')).toBeInTheDocument()
+    const panel = screen.getByRole('tabpanel', { name: 'Rutinas generadas' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('table', {
+        name: 'Rutinas generadas automáticamente',
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Zoe Entrenadora')).toBeInTheDocument()
+    expect(mocks.getGeneratedRoutinesReport).toHaveBeenCalledWith({
+      programId: 1,
+      sortBy: 'date',
+      sortOrder: 'desc',
+      page: 1,
+      limit: 20,
+    })
+    expect(mocks.getGeneratedRoutines).not.toHaveBeenCalled()
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
+  it('muestra Ejercicios populares con el componente reutilizable sin Reportes globales', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
 
-    await waitFor(() =>
-      expect(mocks.downloadReportPdf).toHaveBeenCalledWith(
-        {
-          tab: 'generated',
-          programId: 1,
-          filters: { dateFrom: undefined, dateTo: undefined },
-        },
-        'MatCom-Reportes-Rutinas generadas',
-      ),
-    )
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejercicios populares' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('table', {
+        name: 'Ejercicios más usados en rutinas aprobadas del programa',
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Press de banca')).toBeInTheDocument()
+    expect(mocks.getPopularExercisesReport).toHaveBeenCalledWith({
+      programId: 1,
+      limit: 10,
+      sortBy: 'routinesCount',
+      sortOrder: 'desc',
+    })
+  })
+
+  it('muestra Validaciones con el selector de revisores sin Reportes globales', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Validaciones' }))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Validaciones' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(await within(panel).findByText('Movilidad general')).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('button', {
+        name: 'Jefe de sala del reporte de validaciones',
+      }),
+    ).toBeInTheDocument()
+    expect(mocks.getValidatedRoutinesReport).toHaveBeenCalledWith({
+      validatorId: 4,
+      sortBy: 'date',
+      sortOrder: 'desc',
+      page: 1,
+      limit: 20,
+    })
   })
 
   it('ordena las filas por la columna elegida', async () => {
@@ -302,7 +440,7 @@ describe('AdminReportsSection', () => {
     ).toBeInTheDocument()
   })
 
-  it('no consulta ni exporta rutinas generadas sin un programa', async () => {
+  it('no consulta rutinas generadas si no hay programas', async () => {
     mocks.getPrograms.mockResolvedValue([])
     render(<AdminReportsSection />)
     await screen.findByText('Progreso por cliente')
@@ -311,14 +449,10 @@ describe('AdminReportsSection', () => {
 
     expect(
       await screen.findByText(
-        'No hay programas registrados para consultar este reporte.',
+        'No hay programas disponibles para consultar este reporte.',
       ),
     ).toBeInTheDocument()
-    expect(mocks.getGeneratedRoutines).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
-
-    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+    expect(mocks.getGeneratedRoutinesReport).not.toHaveBeenCalled()
   })
 
   it('no consulta ni exporta la comparación con menos de dos rutinas', async () => {
@@ -338,7 +472,7 @@ describe('AdminReportsSection', () => {
     await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
   })
 
-  it('no consulta ni exporta validaciones sin revisores', async () => {
+  it('no consulta validaciones si no hay revisores', async () => {
     mocks.getValidators.mockResolvedValue([])
     render(<AdminReportsSection />)
     await screen.findByText('Progreso por cliente')
@@ -347,13 +481,9 @@ describe('AdminReportsSection', () => {
 
     expect(
       await screen.findByText(
-        'No hay revisores registrados para consultar este reporte.',
+        'No hay jefes de sala disponibles para consultar este reporte.',
       ),
     ).toBeInTheDocument()
-    expect(mocks.getValidations).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
-
-    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+    expect(mocks.getValidatedRoutinesReport).not.toHaveBeenCalled()
   })
 })
