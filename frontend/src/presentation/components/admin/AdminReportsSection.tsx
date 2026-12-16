@@ -3,6 +3,7 @@ import { BarChart3 } from 'lucide-react'
 
 import type {
   AdjustmentPerformanceReport,
+  AdminProgressReport,
   AdminReport,
   ExerciseAbandonmentReport,
   GeneratedRoutinesReport,
@@ -28,6 +29,7 @@ const programRepository = createProgramRepository()
 const routineRepository = createRoutineRepository()
 
 const TABS = [
+  { id: 'progress', label: 'Progreso general' },
   { id: 'generated', label: 'Rutinas generadas' },
   { id: 'popular', label: 'Ejercicios populares' },
   { id: 'validations', label: 'Validaciones' },
@@ -43,6 +45,7 @@ type ReportsTab = (typeof TABS)[number]['id']
 type FilterOption = { id: number; name: string }
 
 const PROGRAM_TABS: ReportsTab[] = [
+  'progress',
   'generated',
   'popular',
   'intensity',
@@ -50,6 +53,7 @@ const PROGRAM_TABS: ReportsTab[] = [
   'adjustments',
 ]
 const DATE_TABS: ReportsTab[] = [
+  'progress',
   'generated',
   'validations',
   'performance',
@@ -66,12 +70,14 @@ function percent(value: number | null): string {
 
 /** Panel global de reportes del administrador (RF-22 a RF-31). */
 function AdminReportsSection() {
-  const [activeTab, setActiveTab] = useState<ReportsTab>('generated')
+  const [activeTab, setActiveTab] = useState<ReportsTab>('progress')
+  const [clientId, setClientId] = useState<number | undefined>()
   const [programId, setProgramId] = useState<number | undefined>()
   const [validatorId, setValidatorId] = useState<number | undefined>()
   const [routineIds, setRoutineIds] = useState<number[]>([])
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [clients, setClients] = useState<FilterOption[]>([])
   const [programs, setPrograms] = useState<FilterOption[]>([])
   const [validators, setValidators] = useState<FilterOption[]>([])
   const [routines, setRoutines] = useState<FilterOption[]>([])
@@ -91,8 +97,9 @@ function AdminReportsSection() {
       programRepository.getAll(),
       routineRepository.getAll(),
       reportRepository.getValidators(),
+      reportRepository.getClients().catch(() => []),
     ])
-      .then(([loadedPrograms, loadedRoutines, loadedValidators]) => {
+      .then(([loadedPrograms, loadedRoutines, loadedValidators, loadedClients]) => {
         if (!isActive) return
         setPrograms(
           loadedPrograms.map(({ id, name }) => ({ id, name })),
@@ -102,6 +109,12 @@ function AdminReportsSection() {
           loadedValidators.map(({ id, name }) => ({
             id,
             name: name ?? `Revisor #${id}`,
+          })),
+        )
+        setClients(
+          loadedClients.map(({ id, name }) => ({
+            id,
+            name: name ?? `Cliente #${id}`,
           })),
         )
       })
@@ -118,7 +131,8 @@ function AdminReportsSection() {
     }
   }, [])
 
-  const activeProgramId = programId ?? programs[0]?.id
+  const activeProgramId =
+    activeTab === 'progress' ? programId : (programId ?? programs[0]?.id)
   const activeValidatorId = validatorId ?? validators[0]?.id
   const selectedRoutineIds = routineIds.length
     ? routineIds.slice(0, 5)
@@ -126,6 +140,7 @@ function AdminReportsSection() {
   const routineKey = selectedRoutineIds.join(',')
   const requestKey = [
     activeTab,
+    clientId ?? '',
     activeProgramId ?? '',
     activeValidatorId ?? '',
     routineKey,
@@ -149,6 +164,14 @@ function AdminReportsSection() {
 
     let query: Promise<AdminReport>
     switch (activeTab) {
+      case 'progress':
+        query = reportRepository.getProgressReport({
+          ...filters,
+          clientId,
+          programId: activeProgramId,
+          routineId: routineIds[0],
+        })
+        break
       case 'generated':
         query = reportRepository.getGeneratedRoutines(
           activeProgramId ?? 0,
@@ -203,16 +226,17 @@ function AdminReportsSection() {
     return () => {
       isActive = false
     }
-    // `routineKey` resume la selección múltiple sin depender de un array nuevo.
   }, [
     activeProgramId,
     activeTab,
     activeValidatorId,
+    clientId,
     dateFrom,
     dateTo,
     filters,
     optionsReady,
     requestKey,
+    routineIds,
     routineKey,
   ])
 
@@ -361,8 +385,262 @@ function AdminReportsSection() {
     { key: 'status', label: 'Estado', value: (row) => row.status },
   ]
 
+  const progressClientColumns: ReportColumn<AdminProgressReport['byClient'][number]>[] = [
+    { key: 'client', label: 'Cliente', value: (row) => row.clientName },
+    { key: 'sessions', label: 'Sesiones', value: (row) => row.sessions },
+    { key: 'minutes', label: 'Minutos', value: (row) => row.totalMinutes },
+    {
+      key: 'avgDuration',
+      label: 'Duración media',
+      value: (row) => `${Math.round(row.averageDurationMinutes)} min`,
+    },
+    {
+      key: 'rate',
+      label: 'Cumplimiento',
+      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+    },
+    {
+      key: 'exercises',
+      label: 'Ejercicios',
+      value: (row) => `${row.completedExercises}/${row.totalRoutineExercises || row.executedExercises}`,
+    },
+  ]
+
+  const progressRoutineColumns: ReportColumn<AdminProgressReport['byRoutine'][number]>[] = [
+    { key: 'routine', label: 'Rutina', value: (row) => row.routineName },
+    { key: 'sessions', label: 'Sesiones', value: (row) => row.sessions },
+    { key: 'minutes', label: 'Minutos', value: (row) => row.totalMinutes },
+    {
+      key: 'rate',
+      label: 'Cumplimiento',
+      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+    },
+  ]
+
+  const progressSessionColumns: ReportColumn<AdminProgressReport['recentSessions'][number]>[] = [
+    { key: 'date', label: 'Fecha', value: (row) => formatDate(row.date) },
+    { key: 'client', label: 'Cliente', value: (row) => row.clientName },
+    { key: 'routine', label: 'Rutina', value: (row) => row.routineName },
+    { key: 'duration', label: 'Duración', value: (row) => `${row.durationMinutes} min` },
+    {
+      key: 'rate',
+      label: 'Finalización',
+      value: (row) => `${Math.round(row.completionRate)} %`,
+    },
+  ]
+
+  const tabLabel = TABS.find((tab) => tab.id === activeTab)?.label ?? 'Reportes'
+  const fallbackFileName = `MatCom-Reportes-${tabLabel}`
+
+  const handleDownloadPdf = async (): Promise<void> => {
+    if (!reportRepository.downloadReportPdf) {
+      window.print()
+      return
+    }
+
+    const comparisonIds = routineKey ? routineKey.split(',').map(Number) : []
+
+    switch (activeTab) {
+      case 'progress':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'progress',
+            filters: {
+              ...filters,
+              clientId,
+              programId: activeProgramId,
+              routineId: routineIds[0],
+            },
+          },
+          fallbackFileName,
+        )
+        break
+      case 'generated':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'generated',
+            programId: activeProgramId ?? 0,
+            filters,
+          },
+          fallbackFileName,
+        )
+        break
+      case 'popular':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'popular',
+            programId: activeProgramId ?? 0,
+          },
+          fallbackFileName,
+        )
+        break
+      case 'validations':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'validations',
+            validatorId: activeValidatorId ?? 0,
+            filters,
+          },
+          fallbackFileName,
+        )
+        break
+      case 'performance':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'performance',
+            filters: { ...filters, routineId: comparisonIds[0] },
+          },
+          fallbackFileName,
+        )
+        break
+      case 'comparison':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'comparison',
+            ids: comparisonIds,
+          },
+          fallbackFileName,
+        )
+        break
+      case 'intensity':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'intensity',
+            filters: { ...filters, programId: activeProgramId },
+          },
+          fallbackFileName,
+        )
+        break
+      case 'abandonment':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'abandonment',
+            filters: { programId: activeProgramId },
+          },
+          fallbackFileName,
+        )
+        break
+      case 'adjustments':
+        await reportRepository.downloadReportPdf(
+          {
+            tab: 'adjustments',
+            filters: { programId: activeProgramId },
+          },
+          fallbackFileName,
+        )
+        break
+    }
+  }
+
   function renderReport() {
     switch (activeTab) {
+      case 'progress': {
+        const data = report as AdminProgressReport | null
+        if (!data) return null
+        return (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
+                <p className="text-xs font-semibold text-[#78908d]">
+                  Sesiones ejecutadas
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
+                  {data.summary.sessions}
+                </p>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  {data.client ? `De ${data.client.name}` : 'En todo el gimnasio'}
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
+                <p className="text-xs font-semibold text-[#78908d]">
+                  Cumplimiento promedio
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
+                  {Math.round(data.summary.averageCompletionRate)} %
+                </p>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  Ejercicios completados
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
+                <p className="text-xs font-semibold text-[#78908d]">
+                  Tiempo acumulado
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
+                  {data.summary.totalMinutes} min
+                </p>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  Media: {Math.round(data.summary.averageDurationMinutes)} min/sesión
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[#e3ecea] bg-white p-5">
+                <p className="text-xs font-semibold text-[#78908d]">
+                  Ejercicios completados
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
+                  {data.summary.completedExercises}/
+                  {data.summary.totalRoutineExercises || data.summary.executedExercises}
+                </p>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  En el periodo consultado
+                </p>
+              </article>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ReportBarChart
+                title="Sesiones por programa"
+                bars={data.byProgram.map((item) => ({
+                  label: item.programName,
+                  value: item.sessions,
+                  detail: `${Math.round(item.averageCompletionRate)} % cumplimiento`,
+                }))}
+              />
+              <ReportBarChart
+                title="Evolución mensual de sesiones"
+                bars={data.byMonth.map((item) => ({
+                  label: item.month,
+                  value: item.sessions,
+                  detail: `${item.totalMinutes} min`,
+                }))}
+              />
+            </div>
+
+            <SectionCard>
+              <h3 className="mb-4 font-bold text-[#214c48]">
+                Progreso por cliente
+              </h3>
+              <ReportTable
+                columns={progressClientColumns}
+                rows={data.byClient}
+                rowKey={(row) => row.clientId}
+              />
+            </SectionCard>
+
+            <SectionCard>
+              <h3 className="mb-4 font-bold text-[#214c48]">
+                Progreso por rutina
+              </h3>
+              <ReportTable
+                columns={progressRoutineColumns}
+                rows={data.byRoutine}
+                rowKey={(row) => row.routineId}
+              />
+            </SectionCard>
+
+            <SectionCard>
+              <h3 className="mb-4 font-bold text-[#214c48]">
+                Actividad reciente
+              </h3>
+              <ReportTable
+                columns={progressSessionColumns}
+                rows={data.recentSessions}
+                rowKey={(row) => row.id}
+              />
+            </SectionCard>
+          </>
+        )
+      }
       case 'generated': {
         const data = report as GeneratedRoutinesReport | null
         if (!data) return null
@@ -668,8 +946,6 @@ function AdminReportsSection() {
     }
   }
 
-  const tabLabel = TABS.find((tab) => tab.id === activeTab)?.label ?? 'Reportes'
-
   return (
     <div className="space-y-5">
       <SectionCard>
@@ -687,7 +963,10 @@ function AdminReportsSection() {
               </p>
             </div>
           </div>
-          <ExportPdfButton documentTitle={`MatCom-Reportes-${tabLabel}`} />
+          <ExportPdfButton
+            documentTitle={fallbackFileName}
+            onExport={handleDownloadPdf}
+          />
         </div>
 
         {optionsError && (
@@ -697,15 +976,40 @@ function AdminReportsSection() {
         )}
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {activeTab === 'progress' && (
+            <CustomSelect
+              value={clientId ? String(clientId) : ''}
+              placeholder="Todos los clientes"
+              ariaLabel="Filtrar reporte por cliente"
+              options={[
+                { value: '', label: 'Todos los clientes' },
+                ...clients.map((client) => ({
+                  value: String(client.id),
+                  label: client.name,
+                })),
+              ]}
+              onChange={(value) => setClientId(value ? Number(value) : undefined)}
+            />
+          )}
+
           {PROGRAM_TABS.includes(activeTab) && (
             <CustomSelect
               value={activeProgramId ? String(activeProgramId) : ''}
-              placeholder="Selecciona un programa"
+              placeholder={
+                activeTab === 'progress'
+                  ? 'Todos los programas'
+                  : 'Selecciona un programa'
+              }
               ariaLabel="Filtrar reporte por programa"
-              options={programs.map((program) => ({
-                value: String(program.id),
-                label: program.name,
-              }))}
+              options={[
+                ...(activeTab === 'progress'
+                  ? [{ value: '', label: 'Todos los programas' }]
+                  : []),
+                ...programs.map((program) => ({
+                  value: String(program.id),
+                  label: program.name,
+                })),
+              ]}
               onChange={(value) => setProgramId(value ? Number(value) : undefined)}
             />
           )}
@@ -751,14 +1055,27 @@ function AdminReportsSection() {
           )}
         </div>
 
-        {(activeTab === 'comparison' || activeTab === 'performance') && (
+        {(activeTab === 'comparison' ||
+          activeTab === 'performance' ||
+          activeTab === 'progress') && (
           <fieldset className="mt-4">
             <legend className="text-xs font-bold text-[#315652]">
               {activeTab === 'comparison'
                 ? 'Rutinas a comparar (entre 2 y 5)'
-                : 'Rutina a analizar'}
+                : 'Rutina a analizar (opcional)'}
             </legend>
             <div className="mt-2 flex flex-wrap gap-2">
+              {activeTab === 'progress' && (
+                <label className="flex items-center gap-2 rounded-lg border border-[#dce8e7] bg-white px-3 py-2 text-xs text-[#315652]">
+                  <input
+                    type="radio"
+                    name="admin-report-routine"
+                    checked={routineIds.length === 0}
+                    onChange={() => setRoutineIds([])}
+                  />
+                  Todas las rutinas
+                </label>
+              )}
               {routines.slice(0, 10).map((routine) => (
                 <label
                   key={routine.id}
@@ -770,7 +1087,7 @@ function AdminReportsSection() {
                     checked={
                       activeTab === 'comparison'
                         ? selectedRoutineIds.includes(routine.id)
-                        : (routineIds[0] ?? routines[0]?.id) === routine.id
+                        : (routineIds[0] ?? (activeTab === 'progress' ? undefined : routines[0]?.id)) === routine.id
                     }
                     onChange={() => {
                       if (activeTab === 'comparison') {

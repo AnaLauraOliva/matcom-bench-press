@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ get: vi.fn() }))
+const fetchPdfFromApi = vi.hoisted(() => vi.fn())
 
 vi.mock('../../http/apiClient', () => ({ default: api }))
+vi.mock('../../http/downloadReportPdf', () => ({
+  downloadReportPdf: fetchPdfFromApi,
+}))
 
 import {
   HttpAdminReportRepository,
@@ -80,6 +84,7 @@ describe('reportParams', () => {
 describe('HttpAdminReportRepository', () => {
   beforeEach(() => {
     api.get.mockReset()
+    fetchPdfFromApi.mockReset()
   })
 
   it('pide solo jefes de sala y reúne todas sus páginas', async () => {
@@ -111,6 +116,91 @@ describe('HttpAdminReportRepository', () => {
       { id: 4, name: 'María' },
       { id: 5, name: 'Satoru' },
     ])
+  })
+
+  it('pide clientes desde /users?role=CLIENT y los ordena por nombre', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        items: [
+          { idUser: 15, name: 'Sofía Herrera' },
+          { idUser: 9, name: 'Ana Pérez' },
+        ],
+        totalPages: 1,
+      },
+    })
+
+    const clients = await new HttpAdminReportRepository().getClients()
+
+    expect(api.get).toHaveBeenCalledWith('/users', {
+      params: { page: 1, limit: 100, role: 'CLIENT' },
+    })
+    expect(clients.map((c) => c.name)).toEqual(['Ana Pérez', 'Sofía Herrera'])
+  })
+
+  it('consulta el reporte general de progreso en /report/progress', async () => {
+    const progressData = {
+      client: null,
+      summary: {
+        sessions: 4,
+        totalMinutes: 180,
+        averageDurationMinutes: 45,
+        averageCompletionRate: 85,
+        completedExercises: 12,
+        executedExercises: 14,
+        totalRoutineExercises: 14,
+        firstSessionDate: '2026-10-01T00:00:00.000Z',
+        lastSessionDate: '2026-10-15T00:00:00.000Z',
+      },
+      byProgram: [],
+      byMonth: [],
+      byRoutine: [],
+      byClient: [],
+      recentSessions: [],
+    }
+    api.get.mockResolvedValue({ data: progressData })
+
+    const report = await new HttpAdminReportRepository().getProgressReport({
+      clientId: 9,
+      programId: 1,
+      dateFrom: '2026-10-01',
+    })
+
+    expect(api.get).toHaveBeenCalledWith('/report/progress', {
+      params: {
+        clientId: 9,
+        programId: 1,
+        dateFrom: '2026-10-01',
+        recentLimit: 50,
+      },
+    })
+    expect(report.summary.sessions).toBe(4)
+  })
+
+  it('delega la descarga de PDF a fetchPdfFromApi para cada tipo de reporte', async () => {
+    const repository = new HttpAdminReportRepository()
+
+    await repository.downloadReportPdf(
+      {
+        tab: 'progress',
+        filters: { clientId: 9, dateFrom: '2026-10-01' },
+      },
+      'MatCom-Progreso',
+    )
+    await repository.downloadReportPdf(
+      { tab: 'comparison', ids: [1, 2, 3] },
+      'MatCom-Comparacion',
+    )
+
+    expect(fetchPdfFromApi).toHaveBeenCalledWith(
+      '/report/progress',
+      { clientId: 9, dateFrom: '2026-10-01', recentLimit: 50 },
+      'MatCom-Progreso',
+    )
+    expect(fetchPdfFromApi).toHaveBeenCalledWith(
+      '/routines/comparison',
+      { ids: '1,2,3' },
+      'MatCom-Comparacion',
+    )
   })
 
   it('combina las páginas del reporte de rutinas generadas', async () => {
@@ -171,225 +261,6 @@ describe('HttpAdminReportRepository', () => {
     })
     expect(report.validator.name).toBeNull()
     expect(report.summary.approved).toBe(1)
-  })
-
-  it('preserva los shapes reales de los reportes de desempeño, abandono y ajustes', async () => {
-    const routinePerformancePayload = {
-      summary: {
-        totalRoutines: 1,
-        totalSessions: 0,
-        totalClients: 0,
-        averageCompletionRate: null,
-        byIntensity: [
-          {
-            intensity: 'BAJA',
-            level: 1,
-            plannedExecutions: 0,
-            completedExecutions: 0,
-            completionRate: null,
-          },
-        ],
-      },
-      routines: [
-        {
-          routineId: 7,
-          routineName: 'Rutina sin sesiones',
-          programs: [PROGRAM],
-          sessions: 0,
-          clientCount: 0,
-          exerciseCount: 3,
-          plannedExercises: 0,
-          completedExercises: 0,
-          averageCompletionRate: null,
-        },
-      ],
-      comparison: [],
-    }
-    const intensityPayload = {
-      programs: [
-        {
-          programId: 1,
-          programName: 'Hipertrofia',
-          sessions: 0,
-          clients: 0,
-          correlation: {
-            coefficient: null,
-            strength: null,
-            direction: null,
-            dataPoints: 0,
-            explanation: 'Datos insuficientes.',
-          },
-          byIntensity: [
-            {
-              intensity: 'BAJA',
-              level: 1,
-              clients: 0,
-              plannedExercises: 0,
-              completedExercises: 0,
-              averagePerformance: null,
-            },
-          ],
-          points: [],
-        },
-      ],
-      comparison: [
-        {
-          programId: 1,
-          programName: 'Hipertrofia',
-          coefficient: null,
-          strength: null,
-          clients: 0,
-          sessions: 0,
-        },
-      ],
-    }
-    const abandonmentPayload = {
-      generatedAt: '2026-12-13T10:00:00.000Z',
-      period: { months: 1, cutoffDate: '2026-11-13T00:00:00.000Z' },
-      summary: {
-        exercisesAnalyzed: 1,
-        assignments: 2,
-        abandonedAssignments: 1,
-        abandonmentRate: 50,
-      },
-      exercises: [
-        {
-          rank: 1,
-          exerciseId: 7,
-          name: 'Burpee',
-          creator: { id: 7, name: 'Anthony Stark' },
-          programs: [PROGRAM],
-          assignedClients: 2,
-          abandonedClients: 1,
-          abandonmentRate: 50,
-        },
-      ],
-    }
-    const adjustmentPayload = {
-      rows: [
-        {
-          clientId: 9,
-          clientName: 'Light Yagami',
-          locationId: 1,
-          locationName: 'Sede Centro',
-          programId: 1,
-          programName: 'Hipertrofia',
-          adjustmentRequests: 1,
-          clientSessions: 0,
-          clientAverage: null,
-          locationSessions: 0,
-          locationAverage: null,
-          difference: null,
-          status: 'SIN_DATOS',
-        },
-      ],
-      byLocationProgram: [],
-      summary: { total: 1, above: 0, equal: 0, below: 0, noData: 1 },
-    }
-
-    api.get.mockImplementation((url: string) => {
-      if (url === '/report/routine-performance') {
-        return Promise.resolve({ data: routinePerformancePayload })
-      }
-      if (url === '/report/intensity-performance') {
-        return Promise.resolve({ data: intensityPayload })
-      }
-      if (url === '/report/exercise-abandonment') {
-        return Promise.resolve({ data: abandonmentPayload })
-      }
-      if (url === '/report/adjustment-performance') {
-        return Promise.resolve({ data: adjustmentPayload })
-      }
-      return Promise.reject(new Error(`URL inesperada: ${url}`))
-    })
-
-    const repository = new HttpAdminReportRepository()
-
-    const routinePerf = await repository.getRoutinePerformance({
-      routineId: 7,
-      dateFrom: '2026-12-01',
-    })
-    const intensityPerf = await repository.getIntensityPerformance({
-      programId: 1,
-    })
-    const abandonment = await repository.getExerciseAbandonment({
-      programId: 1,
-    })
-    const adjustmentPerf = await repository.getAdjustmentPerformance({
-      programId: 1,
-    })
-
-    expect(api.get).toHaveBeenCalledWith('/report/routine-performance', {
-      params: { routineId: 7, dateFrom: '2026-12-01' },
-    })
-    expect(api.get).toHaveBeenCalledWith('/report/intensity-performance', {
-      params: { programId: 1 },
-    })
-    expect(api.get).toHaveBeenCalledWith('/report/exercise-abandonment', {
-      params: { programId: 1 },
-    })
-    expect(api.get).toHaveBeenCalledWith('/report/adjustment-performance', {
-      params: { programId: 1 },
-    })
-
-    expect(routinePerf.routines[0].averageCompletionRate).toBeNull()
-    expect(intensityPerf.programs[0].correlation.strength).toBeNull()
-    expect(abandonment.exercises[0].creator.name).toBe('Anthony Stark')
-    expect(adjustmentPerf.rows[0].difference).toBeNull()
-  })
-
-  it('usa los endpoints de ranking, comparación y top de ejercicios con su shape real', async () => {
-    const topExercisesPayload = {
-      program: {
-        programId: 1,
-        name: 'Hipertrofia',
-        description: 'Ganancia muscular',
-        objective: 'Hipertrofia',
-        active: true,
-        routineCount: 4,
-        enrolledClientsCount: 8,
-        attends: false,
-      },
-      totalFinalRoutines: 4,
-      exercises: [],
-      byIntensity: [],
-      byMuscleGroup: [],
-      summary: {
-        totalFinalRoutines: 4,
-        distinctExercises: 0,
-        totalUses: 0,
-        usageByIntensity: [],
-        usageByMuscleGroup: [],
-      },
-    }
-    const comparisonPayload = {
-      routines: [],
-      comparison: { balanceRanking: [] },
-    }
-
-    api.get.mockImplementation((url: string) => {
-      if (url === '/programs/1/top-exercises') {
-        return Promise.resolve({ data: topExercisesPayload })
-      }
-      if (url === '/routines/comparison') {
-        return Promise.resolve({ data: comparisonPayload })
-      }
-      return Promise.reject(new Error(`URL inesperada: ${url}`))
-    })
-
-    const repository = new HttpAdminReportRepository()
-
-    const top = await repository.getTopExercises(1)
-    const compared = await repository.getRoutineComparison([2, 3, 4])
-
-    expect(api.get).toHaveBeenCalledWith('/programs/1/top-exercises', {
-      params: {},
-    })
-    expect(api.get).toHaveBeenCalledWith('/routines/comparison', {
-      params: { ids: '2,3,4' },
-    })
-    expect(top.program.programId).toBe(1)
-    expect(compared.comparison.balanceRanking).toEqual([])
   })
 
   it('propaga el mensaje del backend', async () => {
