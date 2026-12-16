@@ -15,6 +15,21 @@ export type ApiValidatedRoutineReportItem = {
   observations: string
 }
 
+/** Resumen mensual devuelto por GET /validators/:id/routines. */
+export type ApiValidatedRoutinesMonthSummary = {
+  month: string
+  approved: number
+  rejected: number
+}
+
+/** Resumen agregado devuelto por GET /validators/:id/routines. */
+export type ApiValidatedRoutinesReportSummary = {
+  total: number
+  approved: number
+  rejected: number
+  byMonth: ApiValidatedRoutinesMonthSummary[]
+}
+
 /** Página del reporte devuelta por GET /validators/:id/routines. */
 export type ApiValidatedRoutinesReportPage = {
   validator: { id: number; name: string | null }
@@ -23,9 +38,10 @@ export type ApiValidatedRoutinesReportPage = {
   page: number
   limit: number
   totalPages: number
+  summary: ApiValidatedRoutinesReportSummary
 }
 
-/** Convierte la respuesta del API en la página de dominio, sin el resumen no usado. */
+/** Convierte la respuesta del API en la página de dominio con su resumen. */
 export function mapValidatedRoutinesReport(
   api: ApiValidatedRoutinesReportPage,
 ): ValidatedRoutinesReportPage {
@@ -48,5 +64,15 @@ export function mapValidatedRoutinesReport(
     page: api.page,
     limit: api.limit,
     totalPages: api.totalPages,
+    summary: {
+      total: api.summary.total,
+      approved: api.summary.approved,
+      rejected: api.summary.rejected,
+      byMonth: api.summary.byMonth.map((month) => ({
+        month: month.month,
+        approved: month.approved,
+        rejected: month.rejected,
+      })),
+    },
   }
 }

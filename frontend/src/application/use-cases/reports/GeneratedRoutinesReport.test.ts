@@ -13,6 +13,7 @@ describe('casos de uso del reporte de rutinas generadas', () => {
       page: 1,
       limit: 20,
       totalPages: 0,
+      summary: { total: 0, creatorsSummary: {}, byMonth: [] },
     }
     const repository: GeneratedRoutinesReportRepository = {
       getReport: vi.fn().mockResolvedValue(page),

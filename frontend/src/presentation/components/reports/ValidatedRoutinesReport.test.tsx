@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,6 +58,15 @@ const REPORT: ValidatedRoutinesReportPage = {
   page: 1,
   limit: 20,
   totalPages: 1,
+  summary: {
+    total: 2,
+    approved: 1,
+    rejected: 1,
+    byMonth: [
+      { month: '2026-11', approved: 0, rejected: 1 },
+      { month: '2026-12', approved: 1, rejected: 0 },
+    ],
+  },
 }
 
 afterEach(() => {
@@ -166,6 +176,102 @@ describe('ValidatedRoutinesReport', () => {
       screen.getByRole('dialog', { name: 'Movilidad general' }),
     ).toBeVisible()
     expect(screen.getByText('Sin observaciones')).toBeInTheDocument()
+  })
+
+  it('muestra el resumen, la tasa de aprobación y la evolución mensual', async () => {
+    getReport.mockResolvedValueOnce({
+      ...REPORT,
+      summary: {
+        total: 5,
+        approved: 4,
+        rejected: 1,
+        byMonth: [
+          { month: '2026-11', approved: 1, rejected: 1 },
+          { month: '2026-12', approved: 3, rejected: 0 },
+        ],
+      },
+    })
+
+    render(
+      <ValidatedRoutinesReport
+        mode="own"
+        validator={VALIDATORS[0]}
+        notice="Estas son tus propias validaciones."
+      />,
+    )
+
+    const summary = await screen.findByRole('region', {
+      name: 'Resumen de validaciones',
+    })
+    expect(
+      within(summary).getByRole('article', {
+        name: 'Total de validaciones: 5',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(summary).getByRole('article', { name: 'Aprobadas: 4' }),
+    ).toBeInTheDocument()
+    expect(
+      within(summary).getByRole('article', { name: 'Rechazadas: 1' }),
+    ).toBeInTheDocument()
+    expect(
+      within(summary).getByRole('article', {
+        name: 'Tasa de aprobación: 80%',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Evolución mensual de validaciones'),
+    ).toBeInTheDocument()
+    const monthlyHeading = screen.getByRole('heading', {
+      name: 'Evolución mensual de validaciones',
+    })
+    const chartsCard = monthlyHeading.closest('article')
+    expect(chartsCard).not.toBeNull()
+    expect(
+      within(chartsCard!).getByRole('img', {
+        name: /Evolución mensual de validaciones/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(chartsCard!).getByRole('img', {
+        name: /4 aprobadas \(80%\).*1 rechazadas \(20%\)/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(chartsCard!).getByRole('heading', {
+        name: 'Distribución de validaciones',
+      }),
+    ).toBeInTheDocument()
+    const distributionLegend = within(chartsCard!).getByRole('list', {
+      name: 'Leyenda de distribución de validaciones',
+    })
+    expect(within(distributionLegend).getByText('Aprobadas')).toBeInTheDocument()
+    expect(within(distributionLegend).getByText('4 (80%)')).toBeInTheDocument()
+    expect(within(distributionLegend).getByText('Rechazadas')).toBeInTheDocument()
+    expect(within(distributionLegend).getByText('1 (20%)')).toBeInTheDocument()
+
+    const monthlyTable = screen.getByRole('table', {
+      name: 'Validaciones por mes',
+    })
+    expect(
+      within(monthlyTable).getByRole('columnheader', { name: 'Total' }),
+    ).toBeInTheDocument()
+    const novemberRow = within(monthlyTable)
+      .getByText(/nov.*2026/i)
+      .closest('tr')
+    const decemberRow = within(monthlyTable)
+      .getByText(/dic.*2026/i)
+      .closest('tr')
+    expect(
+      within(novemberRow!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['1', '1', '2'])
+    expect(
+      within(decemberRow!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['3', '0', '3'])
   })
 
   it('en modo administrador muestra el selector y cambia de jefe de sala reiniciando orden y página', async () => {
@@ -306,6 +412,46 @@ describe('ValidatedRoutinesReport', () => {
         limit: 20,
       }),
     )
+  })
+
+  it('mantiene la tabla visible y muestra un indicador discreto mientras reordena', async () => {
+    let resolveSorted: (value: ValidatedRoutinesReportPage) => void = () => {}
+    getReport
+      .mockResolvedValueOnce(REPORT)
+      .mockReturnValueOnce(
+        new Promise<ValidatedRoutinesReportPage>((resolve) => {
+          resolveSorted = resolve
+        }),
+      )
+
+    render(
+      <ValidatedRoutinesReport
+        mode="own"
+        validator={VALIDATORS[0]}
+        notice="Estas son tus propias validaciones."
+      />,
+    )
+    await screen.findByRole('table', {
+      name: 'Rutinas validadas por el jefe de sala',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Observaciones' }))
+
+    expect(
+      screen.getByRole('table', {
+        name: 'Rutinas validadas por el jefe de sala',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Movilidad general')).toBeInTheDocument()
+    expect(screen.queryByText('Cargando reporte de validaciones…')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Actualizando resultados…')
+
+    resolveSorted(REPORT)
+
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('Movilidad general')).toBeInTheDocument()
   })
 
   it('pagina con los botones anterior y siguiente respetando los extremos', async () => {
@@ -452,6 +598,7 @@ describe('ValidatedRoutinesReport', () => {
       validations: [],
       total: 0,
       totalPages: 0,
+      summary: { total: 0, approved: 0, rejected: 0, byMonth: [] },
     })
 
     render(

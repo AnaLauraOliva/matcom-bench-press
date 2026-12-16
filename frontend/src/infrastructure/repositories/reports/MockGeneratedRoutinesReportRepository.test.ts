@@ -14,6 +14,14 @@ describe('MockGeneratedRoutinesReportRepository', () => {
     expect(report.page).toBe(1)
     expect(report.limit).toBe(20)
     expect(report.totalPages).toBe(1)
+    expect(report.summary).toEqual({
+      total: 3,
+      creatorsSummary: { 3: 2, 4: 1 },
+      byMonth: [
+        { month: '2026-11', creatorsSummary: { 3: 1 } },
+        { month: '2026-12', creatorsSummary: { 3: 1, 4: 1 } },
+      ],
+    })
   })
 
   it('ordena por la columna elegida en parámetros de generación', async () => {
@@ -48,6 +56,11 @@ describe('MockGeneratedRoutinesReportRepository', () => {
     expect(report.routines).toEqual([])
     expect(report.total).toBe(0)
     expect(report.totalPages).toBe(0)
+    expect(report.summary).toEqual({
+      total: 0,
+      creatorsSummary: {},
+      byMonth: [],
+    })
   })
 
   it('avisa que la exportación PDF no está disponible en modo demostración', async () => {

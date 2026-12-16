@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
+  Loader2,
 } from 'lucide-react'
 
 import { DownloadGeneratedRoutinesReportPdf } from '../../../application/use-cases/reports/DownloadGeneratedRoutinesReportPdf'
@@ -22,6 +23,7 @@ import { formatGenerationParameters } from '../../utils/formatGenerationParamete
 import CustomSelect from '../common/CustomSelect'
 import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
+import MonthlyReportChart from './MonthlyReportChart'
 
 const reportRepository = createGeneratedRoutinesReportRepository()
 const getGeneratedRoutinesReport = new GetGeneratedRoutinesReport(reportRepository)
@@ -95,6 +97,7 @@ function GeneratedRoutinesReport({
   const [page, setPage] = useState(1)
   const [loaded, setLoaded] = useState<{
     key: string
+    scopeKey: string
     report: GeneratedRoutinesReportPage | null
     error: string | null
   } | null>(null)
@@ -107,16 +110,19 @@ function GeneratedRoutinesReport({
       ? selectedProgramId
       : programs[0]?.id
 
-  // La clave identifica la consulta cargada; si cambia, se muestra carga hasta
-  // recibir la respuesta vigente y se descarta cualquier respuesta obsoleta.
-  const queryKey = [
-    activeProgramId ?? 'none',
-    sortBy,
-    sortOrder,
-    page,
-  ].join('|')
+  // La clave identifica la consulta cargada; si cambia dentro del mismo
+  // programa se conserva el reporte visible mientras llega la respuesta.
+  const scopeKey =
+    activeProgramId === undefined ? null : String(activeProgramId)
+  const queryKey = [scopeKey ?? 'none', sortBy, sortOrder, page].join('|')
   const isLoading = activeProgramId !== undefined && loaded?.key !== queryKey
-  const report = isLoading ? null : (loaded?.report ?? null)
+  const isRefreshing =
+    isLoading &&
+    loaded !== null &&
+    loaded.report !== null &&
+    loaded.scopeKey === scopeKey
+  const isInitialLoading = isLoading && !isRefreshing
+  const report = isInitialLoading ? null : (loaded?.report ?? null)
   const loadError = isLoading ? null : (loaded?.error ?? null)
 
   useEffect(() => {
@@ -134,12 +140,22 @@ function GeneratedRoutinesReport({
       })
       .then((loadedReport) => {
         if (isMounted) {
-          setLoaded({ key: queryKey, report: loadedReport, error: null })
+          setLoaded({
+            key: queryKey,
+            scopeKey: String(activeProgramId),
+            report: loadedReport,
+            error: null,
+          })
         }
       })
       .catch(() => {
         if (isMounted) {
-          setLoaded({ key: queryKey, report: null, error: LOAD_ERROR })
+          setLoaded({
+            key: queryKey,
+            scopeKey: String(activeProgramId),
+            report: null,
+            error: LOAD_ERROR,
+          })
         }
       })
 
@@ -250,7 +266,7 @@ function GeneratedRoutinesReport({
         </div>
       )}
 
-      {isLoading && (
+      {isInitialLoading && (
         <SectionCard>
           <p className="py-4 text-sm text-[#718783]">
             Cargando reporte de rutinas generadas…
@@ -258,7 +274,7 @@ function GeneratedRoutinesReport({
         </SectionCard>
       )}
 
-      {!isLoading && report && report.routines.length === 0 && (
+      {!isInitialLoading && report && report.routines.length === 0 && (
         <SectionCard>
           <p className="py-8 text-center text-sm text-[#91a29f]">
             No hay rutinas generadas automáticamente para este programa.
@@ -266,17 +282,52 @@ function GeneratedRoutinesReport({
         </SectionCard>
       )}
 
-      {!isLoading && report && report.routines.length > 0 && (
-        <SectionCard>
-          <div className="mb-4">
-            <h3 className="font-bold text-[#214c48]">Rutinas generadas</h3>
-            <p className="mt-1 text-xs text-[#91a29f]">
-              {report.program.name} · Haz clic en los encabezados para ordenar
-              los resultados
-            </p>
-          </div>
+      {!isInitialLoading && report && report.routines.length > 0 && (
+        <>
+          <section
+            aria-label="Resumen de rutinas generadas"
+            className="grid gap-4 sm:grid-cols-3"
+          >
+            <article
+              aria-label={`Total de rutinas generadas: ${report.summary.total}`}
+              className="rounded-2xl border border-[#e3ecea] bg-white p-5"
+            >
+              <p className="text-xs font-semibold text-[#78908d]">
+                Total de rutinas generadas
+              </p>
+              <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
+                {report.summary.total}
+              </p>
+            </article>
+          </section>
 
-          <ScrollArea className="overflow-x-auto">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start">
+            <div className="min-w-0">
+              <SectionCard>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-[#214c48]">Rutinas generadas</h3>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  {report.program.name} · Haz clic en los encabezados para
+                  ordenar los resultados
+                </p>
+              </div>
+              {isRefreshing && (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#78908d]"
+                >
+                  <Loader2
+                    size={13}
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
+                  Actualizando resultados…
+                </span>
+              )}
+            </div>
+
+          <ScrollArea className="overflow-x-auto" aria-busy={isRefreshing}>
             <table className="w-full min-w-160 text-left text-sm">
               <caption className="sr-only">
                 Rutinas generadas automáticamente
@@ -380,8 +431,36 @@ function GeneratedRoutinesReport({
                 <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
+            </div>
+              </SectionCard>
+            </div>
+
+            <div className="min-w-0">
+              <MonthlyReportChart
+                title="Evolución mensual de rutinas generadas"
+                description="Rutinas generadas automáticamente por mes"
+                months={report.summary.byMonth.map((month) => ({
+                  month: month.month,
+                  values: {
+                    routines: Object.values(month.creatorsSummary).reduce(
+                      (sum, count) => sum + count,
+                      0,
+                    ),
+                  },
+                }))}
+                series={[
+                  {
+                    key: 'routines',
+                    label: 'Rutinas generadas',
+                    color: '#00a699',
+                  },
+                ]}
+                tableCaption="Rutinas generadas por mes"
+                variant="line"
+              />
+            </div>
           </div>
-        </SectionCard>
+        </>
       )}
     </div>
   )

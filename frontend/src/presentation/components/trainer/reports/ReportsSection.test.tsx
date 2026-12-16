@@ -236,6 +236,11 @@ const GENERATED_REPORT: GeneratedRoutinesReportPage = {
   page: 1,
   limit: 20,
   totalPages: 1,
+  summary: {
+    total: 1,
+    creatorsSummary: { 3: 1 },
+    byMonth: [{ month: '2026-12', creatorsSummary: { 3: 1 } }],
+  },
 }
 
 const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
@@ -255,6 +260,12 @@ const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
   page: 1,
   limit: 20,
   totalPages: 1,
+  summary: {
+    total: 1,
+    approved: 1,
+    rejected: 0,
+    byMonth: [{ month: '2026-12', approved: 1, rejected: 0 }],
+  },
 }
 
 function renderSection(

@@ -5,6 +5,7 @@ import type {
   GeneratedRoutinesReportPdf,
   GeneratedRoutinesReportQuery,
   GeneratedRoutinesReportSortField,
+  GeneratedRoutinesReportSummary,
 } from '../../../domain/entities/GeneratedRoutinesReport'
 
 const PROGRAM_NAMES: Record<number, string> = {
@@ -87,6 +88,34 @@ const SORT_STRATEGIES: Record<GeneratedRoutinesReportSortField, SortComparator> 
     a.parameters.exercisesNumber - b.parameters.exercisesNumber,
 }
 
+function buildSummary(
+  routines: readonly GeneratedRoutineReportItem[],
+): GeneratedRoutinesReportSummary {
+  const creatorsSummary: Record<number, number> = {}
+  const months = new Map<string, Record<number, number>>()
+
+  for (const routine of routines) {
+    const month = routine.date.slice(0, 7)
+    creatorsSummary[routine.creatorId] =
+      (creatorsSummary[routine.creatorId] ?? 0) + 1
+    const monthCreators = months.get(month) ?? {}
+    monthCreators[routine.creatorId] =
+      (monthCreators[routine.creatorId] ?? 0) + 1
+    months.set(month, monthCreators)
+  }
+
+  return {
+    total: routines.length,
+    creatorsSummary,
+    byMonth: [...months.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, monthCreators]) => ({
+        month,
+        creatorsSummary: monthCreators,
+      })),
+  }
+}
+
 /** Datos de demostración del reporte de rutinas generadas, sin backend. */
 export class MockGeneratedRoutinesReportRepository
   implements GeneratedRoutinesReportRepository
@@ -96,10 +125,11 @@ export class MockGeneratedRoutinesReportRepository
   ): Promise<GeneratedRoutinesReportPage> {
     const programName =
       PROGRAM_NAMES[query.programId] ?? 'Programa de demostración'
+    const sourceRoutines = ROUTINES_BY_PROGRAM[query.programId] ?? []
     const sortBy = query.sortBy ?? 'date'
     const sortOrder = query.sortOrder ?? 'desc'
     const factor = sortOrder === 'asc' ? 1 : -1
-    const sorted = [...(ROUTINES_BY_PROGRAM[query.programId] ?? [])].sort(
+    const sorted = [...sourceRoutines].sort(
       (a, b) => SORT_STRATEGIES[sortBy](a, b) * factor,
     )
     const page = query.page ?? 1
@@ -120,6 +150,7 @@ export class MockGeneratedRoutinesReportRepository
       page,
       limit,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      summary: buildSummary(sourceRoutines),
     }
   }
 

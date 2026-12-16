@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
+  Loader2,
 } from 'lucide-react'
 
 import { DownloadValidatedRoutinesReportPdf } from '../../../application/use-cases/reports/DownloadValidatedRoutinesReportPdf'
@@ -23,6 +24,8 @@ import CustomSelect from '../common/CustomSelect'
 import DescriptionDialog from '../common/DescriptionDialog'
 import ScrollArea from '../common/ScrollArea'
 import SectionCard from '../common/SectionCard'
+import MonthlyReportChart from './MonthlyReportChart'
+import ValidationOutcomeChart from './ValidationOutcomeChart'
 
 const reportRepository = createValidatedRoutinesReportRepository()
 const getValidatedRoutinesReport = new GetValidatedRoutinesReport(reportRepository)
@@ -100,6 +103,7 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
   const [page, setPage] = useState(1)
   const [loaded, setLoaded] = useState<{
     key: string
+    scopeKey: string
     report: ValidatedRoutinesReportPage | null
     error: string | null
   } | null>(null)
@@ -125,16 +129,20 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
           (validator) => validator.id === activeValidatorId,
         )?.name ?? '')
 
-  // La clave identifica la consulta cargada; si cambia, se muestra carga hasta
-  // recibir la respuesta vigente y se descarta cualquier respuesta obsoleta.
-  const queryKey = [
-    activeValidatorId ?? 'none',
-    sortBy,
-    sortOrder,
-    page,
-  ].join('|')
-  const isLoading = activeValidatorId !== undefined && loaded?.key !== queryKey
-  const report = isLoading ? null : (loaded?.report ?? null)
+  // La clave identifica la consulta cargada; si cambia para el mismo jefe de
+  // sala se conserva el reporte visible mientras llega la respuesta.
+  const scopeKey =
+    activeValidatorId === undefined ? null : String(activeValidatorId)
+  const queryKey = [scopeKey ?? 'none', sortBy, sortOrder, page].join('|')
+  const isLoading =
+    activeValidatorId !== undefined && loaded?.key !== queryKey
+  const isRefreshing =
+    isLoading &&
+    loaded !== null &&
+    loaded.report !== null &&
+    loaded.scopeKey === scopeKey
+  const isInitialLoading = isLoading && !isRefreshing
+  const report = isInitialLoading ? null : (loaded?.report ?? null)
   const loadError = isLoading ? null : (loaded?.error ?? null)
 
   useEffect(() => {
@@ -152,12 +160,22 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
       })
       .then((loadedReport) => {
         if (isMounted) {
-          setLoaded({ key: queryKey, report: loadedReport, error: null })
+          setLoaded({
+            key: queryKey,
+            scopeKey: String(activeValidatorId),
+            report: loadedReport,
+            error: null,
+          })
         }
       })
       .catch(() => {
         if (isMounted) {
-          setLoaded({ key: queryKey, report: null, error: LOAD_ERROR })
+          setLoaded({
+            key: queryKey,
+            scopeKey: String(activeValidatorId),
+            report: null,
+            error: LOAD_ERROR,
+          })
         }
       })
 
@@ -222,6 +240,11 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
         : 'descending'
       : undefined
 
+  const approvalRate =
+    report && report.summary.total > 0
+      ? Math.round((report.summary.approved / report.summary.total) * 100)
+      : 0
+
   return (
     <div className="space-y-6">
       <SectionCard>
@@ -280,7 +303,7 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
         </div>
       )}
 
-      {isLoading && (
+      {isInitialLoading && (
         <SectionCard>
           <p className="py-4 text-sm text-[#718783]">
             Cargando reporte de validaciones…
@@ -288,7 +311,7 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
         </SectionCard>
       )}
 
-      {!isLoading && report && report.validations.length === 0 && (
+      {!isInitialLoading && report && report.validations.length === 0 && (
         <SectionCard>
           <p className="py-8 text-center text-sm text-[#91a29f]">
             No hay rutinas validadas por este jefe de sala.
@@ -296,21 +319,89 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
         </SectionCard>
       )}
 
-      {!isLoading && report && report.validations.length > 0 && (
-        <SectionCard>
-          <div className="mb-4">
-            <h3 className="font-bold text-[#214c48]">Rutinas validadas</h3>
-            <p className="mt-1 text-xs text-[#91a29f]">
-              {[activeValidatorName, 'Haz clic en los encabezados para ordenar los resultados']
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
+      {!isInitialLoading && report && report.validations.length > 0 && (
+        <>
+          <section
+            aria-label="Resumen de validaciones"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <article
+              aria-label={`Total de validaciones: ${report.summary.total}`}
+              className="rounded-2xl border border-[#e3ecea] bg-white p-5"
+            >
+              <p className="text-xs font-semibold text-[#78908d]">
+                Total de validaciones
+              </p>
+              <p className="mt-2 text-2xl font-extrabold text-[#164b47]">
+                {report.summary.total}
+              </p>
+            </article>
+            <article
+              aria-label={`Aprobadas: ${report.summary.approved}`}
+              className="rounded-2xl border border-[#e3ecea] bg-white p-5"
+            >
+              <p className="text-xs font-semibold text-[#78908d]">Aprobadas</p>
+              <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
+                {report.summary.approved}
+              </p>
+            </article>
+            <article
+              aria-label={`Rechazadas: ${report.summary.rejected}`}
+              className="rounded-2xl border border-[#e3ecea] bg-white p-5"
+            >
+              <p className="text-xs font-semibold text-[#78908d]">Rechazadas</p>
+              <p className="mt-2 text-2xl font-extrabold text-red-700">
+                {report.summary.rejected}
+              </p>
+            </article>
+            <article
+              aria-label={`Tasa de aprobación: ${approvalRate}%`}
+              className="rounded-2xl border border-[#e3ecea] bg-white p-5"
+            >
+              <p className="text-xs font-semibold text-[#78908d]">
+                Tasa de aprobación
+              </p>
+              <p className="mt-2 text-2xl font-extrabold text-[#008d82]">
+                {approvalRate}%
+              </p>
+            </article>
+          </section>
+
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(28rem,1fr)] xl:items-start">
+            <div className="min-w-0">
+              <SectionCard>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-[#214c48]">Rutinas validadas</h3>
+                <p className="mt-1 text-xs text-[#91a29f]">
+                  {[
+                    activeValidatorName,
+                    'Haz clic en los encabezados para ordenar los resultados',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              {isRefreshing && (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#78908d]"
+                >
+                  <Loader2
+                    size={13}
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
+                  Actualizando resultados…
+                </span>
+              )}
+            </div>
 
           <ScrollArea
             className="overflow-x-auto"
             role="region"
             aria-labelledby={captionId}
+            aria-busy={isRefreshing}
             tabIndex={0}
           >
             <table className="w-full min-w-[900px] text-left text-sm">
@@ -426,8 +517,36 @@ function ValidatedRoutinesReport(props: ValidatedRoutinesReportProps) {
                 <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
+            </div>
+              </SectionCard>
+            </div>
+
+            <div className="min-w-0">
+              <MonthlyReportChart
+                title="Evolución mensual de validaciones"
+                description="Aprobadas y rechazadas por mes"
+                months={report.summary.byMonth.map((month) => ({
+                  month: month.month,
+                  values: {
+                    approved: month.approved,
+                    rejected: month.rejected,
+                  },
+                }))}
+                series={[
+                  { key: 'approved', label: 'Aprobadas', color: '#00a699' },
+                  { key: 'rejected', label: 'Rechazadas', color: '#d97777' },
+                ]}
+                tableCaption="Validaciones por mes"
+                aside={
+                  <ValidationOutcomeChart
+                    approved={report.summary.approved}
+                    rejected={report.summary.rejected}
+                  />
+                }
+              />
+            </div>
           </div>
-        </SectionCard>
+        </>
       )}
 
       {observationsRoutine && (

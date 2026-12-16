@@ -44,6 +44,21 @@ export type ValidatedRoutinesReportQuery = {
   limit?: number
 }
 
+/** Validaciones aprobadas y rechazadas en un mes. */
+export type ValidatedRoutinesMonthSummary = {
+  month: string
+  approved: number
+  rejected: number
+}
+
+/** Resumen agregado de todas las validaciones que cumplen los filtros. */
+export type ValidatedRoutinesReportSummary = {
+  total: number
+  approved: number
+  rejected: number
+  byMonth: ValidatedRoutinesMonthSummary[]
+}
+
 /** Página del reporte de validaciones. */
 export type ValidatedRoutinesReportPage = {
   validator: ValidatedRoutinesReportValidator
@@ -52,6 +67,7 @@ export type ValidatedRoutinesReportPage = {
   page: number
   limit: number
   totalPages: number
+  summary: ValidatedRoutinesReportSummary
 }
 
 /** Contenido y nombre sugerido del PDF del reporte. */

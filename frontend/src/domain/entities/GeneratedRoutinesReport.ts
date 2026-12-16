@@ -48,6 +48,19 @@ export type GeneratedRoutinesReportProgram = {
   name: string
 }
 
+/** Rutinas generadas por cada creador en un mes. */
+export type GeneratedRoutinesMonthSummary = {
+  month: string
+  creatorsSummary: Record<number, number>
+}
+
+/** Resumen agregado de todas las rutinas que cumplen los filtros. */
+export type GeneratedRoutinesReportSummary = {
+  total: number
+  creatorsSummary: Record<number, number>
+  byMonth: GeneratedRoutinesMonthSummary[]
+}
+
 /** Página del reporte de rutinas generadas. */
 export type GeneratedRoutinesReportPage = {
   program: GeneratedRoutinesReportProgram
@@ -56,6 +69,7 @@ export type GeneratedRoutinesReportPage = {
   page: number
   limit: number
   totalPages: number
+  summary: GeneratedRoutinesReportSummary
 }
 
 /** Contenido y nombre sugerido del PDF del reporte. */

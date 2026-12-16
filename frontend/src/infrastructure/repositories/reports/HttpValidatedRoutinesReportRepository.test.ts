@@ -46,7 +46,7 @@ beforeEach(() => {
 })
 
 describe('mapValidatedRoutinesReport', () => {
-  it('conserva los campos del dominio e ignora el resumen del API', () => {
+  it('conserva los campos del dominio y el resumen del API', () => {
     const mapped = mapValidatedRoutinesReport(API_PAGE)
 
     expect(mapped).toEqual({
@@ -56,7 +56,16 @@ describe('mapValidatedRoutinesReport', () => {
       page: 1,
       limit: 20,
       totalPages: 1,
+      summary: API_PAGE.summary,
     })
+  })
+
+  it('copia el resumen para no compartir referencias con la respuesta del API', () => {
+    const mapped = mapValidatedRoutinesReport(API_PAGE)
+
+    mapped.summary.byMonth[0].approved = 9
+
+    expect(API_PAGE.summary.byMonth[0].approved).toBe(1)
   })
 })
 

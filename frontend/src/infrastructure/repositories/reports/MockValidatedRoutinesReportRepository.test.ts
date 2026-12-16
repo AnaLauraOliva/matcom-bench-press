@@ -22,6 +22,15 @@ describe('MockValidatedRoutinesReportRepository', () => {
     expect(report.page).toBe(1)
     expect(report.limit).toBe(20)
     expect(report.totalPages).toBe(1)
+    expect(report.summary).toEqual({
+      total: 4,
+      approved: 2,
+      rejected: 2,
+      byMonth: [
+        { month: '2026-11', approved: 0, rejected: 2 },
+        { month: '2026-12', approved: 2, rejected: 0 },
+      ],
+    })
   })
 
   it('ordena por la columna elegida', async () => {

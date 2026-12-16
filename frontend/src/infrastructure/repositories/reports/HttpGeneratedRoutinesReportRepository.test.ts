@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('mapGeneratedRoutinesReport', () => {
-  it('conserva los campos del dominio e ignora el resumen del API', () => {
+  it('conserva los campos del dominio y el resumen del API', () => {
     const mapped = mapGeneratedRoutinesReport(API_PAGE)
 
     expect(mapped).toEqual({
@@ -50,7 +50,18 @@ describe('mapGeneratedRoutinesReport', () => {
       page: 1,
       limit: 20,
       totalPages: 1,
+      summary: API_PAGE.summary,
     })
+  })
+
+  it('copia el resumen para no compartir referencias con la respuesta del API', () => {
+    const mapped = mapGeneratedRoutinesReport(API_PAGE)
+
+    mapped.summary.creatorsSummary[13] = 9
+    mapped.summary.byMonth[0].creatorsSummary[13] = 9
+
+    expect(API_PAGE.summary.creatorsSummary[13]).toBe(1)
+    expect(API_PAGE.summary.byMonth[0].creatorsSummary[13]).toBe(1)
   })
 })
 

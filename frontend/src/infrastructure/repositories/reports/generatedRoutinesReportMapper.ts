@@ -21,6 +21,19 @@ export type ApiGeneratedRoutineReportItem = {
   parameters: ApiGenerationParameters
 }
 
+/** Resumen mensual devuelto por GET /report/routine. */
+export type ApiGeneratedRoutinesMonthSummary = {
+  month: string
+  creatorsSummary: Record<number, number>
+}
+
+/** Resumen agregado devuelto por GET /report/routine. */
+export type ApiGeneratedRoutinesReportSummary = {
+  total: number
+  creatorsSummary: Record<number, number>
+  byMonth: ApiGeneratedRoutinesMonthSummary[]
+}
+
 /** Página del reporte devuelta por GET /report/routine. */
 export type ApiGeneratedRoutinesReportPage = {
   program: { id: number; name: string }
@@ -29,9 +42,10 @@ export type ApiGeneratedRoutinesReportPage = {
   page: number
   limit: number
   totalPages: number
+  summary: ApiGeneratedRoutinesReportSummary
 }
 
-/** Convierte la respuesta del API en la página de dominio, sin el resumen no usado. */
+/** Convierte la respuesta del API en la página de dominio con su resumen. */
 export function mapGeneratedRoutinesReport(
   api: ApiGeneratedRoutinesReportPage,
 ): GeneratedRoutinesReportPage {
@@ -47,5 +61,13 @@ export function mapGeneratedRoutinesReport(
     page: api.page,
     limit: api.limit,
     totalPages: api.totalPages,
+    summary: {
+      total: api.summary.total,
+      creatorsSummary: { ...api.summary.creatorsSummary },
+      byMonth: api.summary.byMonth.map((month) => ({
+        month: month.month,
+        creatorsSummary: { ...month.creatorsSummary },
+      })),
+    },
   }
 }

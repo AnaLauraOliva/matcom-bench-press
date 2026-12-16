@@ -5,6 +5,7 @@ import type {
   ValidatedRoutinesReportPdf,
   ValidatedRoutinesReportQuery,
   ValidatedRoutinesReportSortField,
+  ValidatedRoutinesReportSummary,
 } from '../../../domain/entities/ValidatedRoutinesReport'
 
 const DEMO_VALIDATIONS: ValidatedRoutineReportItem[] = [
@@ -58,6 +59,36 @@ const SORT_STRATEGIES: Record<ValidatedRoutinesReportSortField, SortComparator> 
   observations: (a, b) => a.observations.localeCompare(b.observations),
 }
 
+function buildSummary(
+  validations: readonly ValidatedRoutineReportItem[],
+): ValidatedRoutinesReportSummary {
+  const months = new Map<string, { approved: number; rejected: number }>()
+  let approved = 0
+  let rejected = 0
+
+  for (const validation of validations) {
+    const month = validation.validationDate.slice(0, 7)
+    const bucket = months.get(month) ?? { approved: 0, rejected: 0 }
+    if (validation.state === 'Aprobada') {
+      bucket.approved += 1
+      approved += 1
+    } else {
+      bucket.rejected += 1
+      rejected += 1
+    }
+    months.set(month, bucket)
+  }
+
+  return {
+    total: approved + rejected,
+    approved,
+    rejected,
+    byMonth: [...months.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, bucket]) => ({ month, ...bucket })),
+  }
+}
+
 /** Datos de demostración del reporte de validaciones, sin backend. */
 export class MockValidatedRoutinesReportRepository
   implements ValidatedRoutinesReportRepository
@@ -89,6 +120,7 @@ export class MockValidatedRoutinesReportRepository
       page,
       limit,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      summary: buildSummary(DEMO_VALIDATIONS),
     }
   }
 

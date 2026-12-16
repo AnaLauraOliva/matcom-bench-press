@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { GeneratedRoutinesReportPage } from '../../../domain/entities/GeneratedRoutinesReport'
@@ -56,6 +63,11 @@ const REPORT: GeneratedRoutinesReportPage = {
   page: 1,
   limit: 20,
   totalPages: 1,
+  summary: {
+    total: 2,
+    creatorsSummary: { 3: 1, 4: 1 },
+    byMonth: [{ month: '2026-12', creatorsSummary: { 3: 1, 4: 1 } }],
+  },
 }
 
 afterEach(() => {
@@ -128,6 +140,55 @@ describe('GeneratedRoutinesReport', () => {
     expect(screen.getAllByText('0%').length).toBeGreaterThan(0)
   })
 
+  it('muestra el total y la evolución mensual del resumen con un gráfico lineal', async () => {
+    getReport.mockResolvedValueOnce({
+      ...REPORT,
+      summary: {
+        total: 5,
+        creatorsSummary: { 3: 3, 4: 2 },
+        byMonth: [
+          { month: '2026-11', creatorsSummary: { 3: 2 } },
+          { month: '2026-12', creatorsSummary: { 3: 1, 4: 2 } },
+        ],
+      },
+    })
+
+    const { container } = render(<GeneratedRoutinesReport programs={PROGRAMS} />)
+
+    const summary = await screen.findByRole('region', {
+      name: 'Resumen de rutinas generadas',
+    })
+    expect(
+      within(summary).getByRole('article', {
+        name: 'Total de rutinas generadas: 5',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Evolución mensual de rutinas generadas'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', {
+        name: /Evolución mensual de rutinas generadas/i,
+      }),
+    ).toBeInTheDocument()
+    expect(container.querySelector('polyline')).toBeInTheDocument()
+
+    const monthlyTable = screen.getByRole('table', {
+      name: 'Rutinas generadas por mes',
+    })
+    expect(
+      within(monthlyTable).queryByRole('columnheader', { name: 'Total' }),
+    ).not.toBeInTheDocument()
+    const novemberRow = within(monthlyTable)
+      .getByText(/nov.*2026/i)
+      .closest('tr')
+    const decemberRow = within(monthlyTable)
+      .getByText(/dic.*2026/i)
+      .closest('tr')
+    expect(within(novemberRow!).getByText('2')).toBeInTheDocument()
+    expect(within(decemberRow!).getByText('3')).toBeInTheDocument()
+  })
+
   it('cambia de programa y reinicia orden y página', async () => {
     getReport
       .mockResolvedValueOnce(REPORT)
@@ -185,6 +246,38 @@ describe('GeneratedRoutinesReport', () => {
         limit: 20,
       }),
     )
+  })
+
+  it('mantiene la tabla visible y muestra un indicador discreto mientras reordena', async () => {
+    let resolveSorted: (value: GeneratedRoutinesReportPage) => void = () => {}
+    getReport
+      .mockResolvedValueOnce(REPORT)
+      .mockReturnValueOnce(
+        new Promise<GeneratedRoutinesReportPage>((resolve) => {
+          resolveSorted = resolve
+        }),
+      )
+
+    render(<GeneratedRoutinesReport programs={PROGRAMS} />)
+    await screen.findByRole('table', {
+      name: 'Rutinas generadas automáticamente',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fecha' }))
+
+    expect(
+      screen.getByRole('table', { name: 'Rutinas generadas automáticamente' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Carlos Pérez')).toBeInTheDocument()
+    expect(screen.queryByText('Cargando reporte de rutinas generadas…')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Actualizando resultados…')
+
+    resolveSorted(REPORT)
+
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('Carlos Pérez')).toBeInTheDocument()
   })
 
   it('pagina con los botones anterior y siguiente respetando los extremos', async () => {
@@ -288,6 +381,7 @@ describe('GeneratedRoutinesReport', () => {
       routines: [],
       total: 0,
       totalPages: 0,
+      summary: { total: 0, creatorsSummary: {}, byMonth: [] },
     })
 
     render(<GeneratedRoutinesReport programs={PROGRAMS} />)

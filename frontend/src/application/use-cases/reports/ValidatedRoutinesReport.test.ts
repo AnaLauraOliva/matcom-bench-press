@@ -13,6 +13,7 @@ describe('casos de uso del reporte de validaciones', () => {
       page: 1,
       limit: 20,
       totalPages: 0,
+      summary: { total: 0, approved: 0, rejected: 0, byMonth: [] },
     }
     const repository: ValidatedRoutinesReportRepository = {
       getReport: vi.fn().mockResolvedValue(page),
