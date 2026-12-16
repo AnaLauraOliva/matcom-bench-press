@@ -708,8 +708,8 @@ function AdminReportsSection() {
                 Ejercicios con mayor abandono
               </h3>
               <p className="mb-4 text-xs text-[#91a29f]">
-                Sin ejecuciones desde el{' '}
-                {formatDate(data.period.cutoffDate)}
+                Sin ejecuciones en el último mes (corte{' '}
+                {formatDate(data.period.cutoffDate)})
               </p>
               <ReportTable
                 columns={abandonmentColumns}

@@ -28,7 +28,8 @@ export interface IAbandonmentCreator {
 
 // Relación cliente-ejercicio: el cliente tiene el ejercicio en alguna rutina
 // asignada en estado Activo. `lastPerformedDate` es la última sesión en la que
-// ejecutó ese ejercicio, o null si nunca lo hizo (y entonces no hay abandono).
+// completó ese ejercicio, o null si nunca lo completó (y entonces no hay
+// abandono).
 export interface IExerciseAbandonmentPairData {
     readonly clientId: number;
     readonly lastPerformedDate: Date | null;
@@ -90,8 +91,8 @@ export interface IExerciseAbandonmentSummary {
 
 export interface IExerciseAbandonmentPeriod {
     readonly months: number;
-    // Fecha de corte: lo último ejecutado antes de este instante cuenta como
-    // abandono, siempre que el cliente haya realizado el ejercicio alguna vez.
+    // Fecha de corte: inicio del día UTC actual. El periodo de abandono es el
+    // último mes contado hacia atrás desde esta fecha.
     readonly cutoffDate: Date;
 }
 

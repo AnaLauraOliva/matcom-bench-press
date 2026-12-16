@@ -355,6 +355,46 @@ describe("Reporte de abandono de ejercicios (GET /api/report/exercise-abandonmen
             }
         });
 
+        test("un ejercicio no completado no cuenta como ejecución reciente", async () => {
+            const extraSession = await prisma.session.create({
+                data: {
+                    idRoutine: fixture.routineId,
+                    idClient: 9,
+                    date: new Date(),
+                    duration: new Date(Date.UTC(1970, 0, 1, 0, 30)),
+                    totalRoutineExercises: 1,
+                    completionRate: 0,
+                },
+            });
+            await prisma.sessionExercise.create({
+                data: {
+                    idSession: extraSession.idSession,
+                    idExercise: fixture.exerciseId,
+                    completed: false,
+                },
+            });
+
+            try {
+                const response = await request(
+                    "GET",
+                    `/api/report/exercise-abandonment?limit=10&programId=${fixture.programId}`,
+                    { token: tokens.admin },
+                );
+                assert.equal(response.status, 200);
+                const row = findRow(response.body);
+                assert.ok(row);
+                assert.equal(row.abandonedClients, 1);
+                assert.equal(row.abandonmentRate, 50);
+            } finally {
+                await prisma.sessionExercise.deleteMany({
+                    where: { idSession: extraSession.idSession },
+                });
+                await prisma.session.delete({
+                    where: { idSession: extraSession.idSession },
+                });
+            }
+        });
+
         test("un cliente que nunca hizo el ejercicio no cuenta como abandonado", async () => {
             await prisma.assignedRoutine.create({
                 data: {

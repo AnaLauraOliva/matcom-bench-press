@@ -133,10 +133,12 @@ export class PrismaExerciseAbandonmentReportDataSource
             ),
         ];
 
-        // Última ejecución por par cliente-ejercicio. Las sesiones se validan
-        // al registrarse, así que cualquier Sesion_Ejercicio es una ejecución.
+        // Última ejecución por par cliente-ejercicio. Solo cuentan los
+        // ejercicios marcados como completados en la sesión: un ejercicio
+        // presente pero no completado no se considera realizado.
         const performances = await this.prisma.sessionExercise.findMany({
             where: {
+                completed: true,
                 idExercise: { in: exerciseIds },
                 session: { idClient: { in: clientIds } },
             },

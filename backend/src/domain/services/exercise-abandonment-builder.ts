@@ -31,10 +31,11 @@ const ASCENDING_BY_DEFAULT = new Set<string>([
  * Servicio puro: calcula el top de ejercicios con mayor tasa de abandono.
  * No consulta la base de datos.
  *
- * Una relación cliente-ejercicio está abandonada cuando el cliente realizó el
- * ejercicio alguna vez, pero no lo ha registrado desde la fecha de corte. Si el
- * cliente nunca lo ejecutó, no se considera abandono: no hay una conducta que
- * se haya dejado de repetir.
+ * Una relación cliente-ejercicio está abandonada cuando el cliente completó el
+ * ejercicio alguna vez, pero no lo ha hecho en el último mes contado desde la
+ * fecha de corte (la fecha actual) hacia atrás. Si el cliente nunca lo
+ * completó, no se considera abandono: no hay una conducta que se haya dejado
+ * de repetir.
  *
  * `onlyAbandoned` deja únicamente los ejercicios con al menos un cliente que
  * los abandonó; se usa para la vista de un cliente, que solo ve su top de
@@ -47,12 +48,16 @@ export function buildExerciseAbandonmentReport(
     { onlyAbandoned = false, sort = {} }: IExerciseAbandonmentOptions = {},
 ): IExerciseAbandonmentReport {
     const generatedAt = referenceDate;
-    const cutoffDate = startOfUtcDay(
-        monthsBefore(startOfUtcDay(referenceDate), ABANDONMENT_PERIOD_MONTHS),
+    // La fecha de corte es la fecha actual (inicio del día UTC). El periodo de
+    // abandono abarca el último mes hacia atrás desde esa fecha de corte.
+    const cutoffDate = startOfUtcDay(referenceDate);
+    const abandonmentStartDate = monthsBefore(
+        cutoffDate,
+        ABANDONMENT_PERIOD_MONTHS,
     );
 
     const analyzed = data
-        .map((exercise) => analyzeExercise(exercise, cutoffDate))
+        .map((exercise) => analyzeExercise(exercise, abandonmentStartDate))
         .filter(
             (row) =>
                 row.assignedClients > 0 &&
@@ -162,7 +167,7 @@ export function monthsBefore(date: Date, months: number): Date {
 
 function analyzeExercise(
     exercise: IExerciseAbandonmentData,
-    cutoffDate: Date,
+    abandonmentStartDate: Date,
 ): Omit<IExerciseAbandonmentRow, "rank"> {
     // Un cliente puede tener el ejercicio en varias rutinas: se deduplica.
     const lastPerformedByClient = new Map<number, Date | null>();
@@ -186,7 +191,7 @@ function analyzeExercise(
     for (const lastPerformed of lastPerformedByClient.values()) {
         // Nunca realizado: no hay abandono que medir.
         if (lastPerformed === null) continue;
-        if (lastPerformed.getTime() < cutoffDate.getTime()) {
+        if (lastPerformed.getTime() < abandonmentStartDate.getTime()) {
             abandonedClients += 1;
         }
     }

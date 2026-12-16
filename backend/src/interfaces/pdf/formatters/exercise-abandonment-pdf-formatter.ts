@@ -29,7 +29,7 @@ export class ExerciseAbandonmentPdfFormatter
                 [
                     {
                         label: "Período analizado",
-                        value: `${monthsLabel} (desde ${formatPdfDate(data.period.cutoffDate)})`,
+                        value: `${monthsLabel} (corte ${formatPdfDate(data.period.cutoffDate)})`,
                     },
                 ],
                 { generatedAt: data.generatedAt },
