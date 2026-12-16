@@ -181,6 +181,7 @@ function ClientPage() {
 
           {section === 'sessions' && (
             <ClientSessions
+              clientId={userId}
               clientName={displayName}
               routines={routines}
               sessions={sessions}

@@ -5,6 +5,8 @@ type ConfirmDialogProps = {
   message: string
   confirmLabel: string
   confirmTone?: 'primary' | 'danger'
+  /** Error de la última intentativa, visible sin cerrar el diálogo. */
+  errorMessage?: string | null
   onConfirm: () => void
   onCancel: () => void
 }
@@ -20,6 +22,7 @@ function ConfirmDialog({
   message,
   confirmLabel,
   confirmTone = 'primary',
+  errorMessage,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -59,6 +62,14 @@ function ConfirmDialog({
         {title}
       </h3>
       <p className="mt-2 text-sm leading-6 text-[#52716d]">{message}</p>
+      {errorMessage && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          {errorMessage}
+        </p>
+      )}
       <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
         Esta decisión no se puede deshacer.
       </p>

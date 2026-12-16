@@ -140,6 +140,11 @@ describe('mapeo del contrato de rutinas', () => {
     })
   })
 
+  it('conserva el flag force cuando el backend lo envía', () => {
+    expect(mapRoutine({ ...apiRoutine, force: true }).force).toBe(true)
+    expect(mapRoutine({ ...apiRoutine, force: false }).force).toBe(false)
+  })
+
   it('mapea la estructura con bloques anidados', () => {
     expect(mapRoutineStructure(apiRoutine)).toEqual({
       hasStructure: true,
