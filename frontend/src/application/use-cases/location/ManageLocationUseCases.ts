@@ -7,7 +7,11 @@ import type { LocationRepository } from '../../ports/LocationRepository'
 
 /** Consulta el listado administrativo de sedes con dirección y clientes asociados. */
 export class GetManagedLocations {
-  constructor(private readonly repository: LocationRepository) {}
+  private readonly repository: LocationRepository
+
+  constructor(repository: LocationRepository) {
+    this.repository = repository
+  }
 
   execute(search?: string): Promise<ManagedLocation[]> {
     return this.repository.getManagedLocations(search)
@@ -16,7 +20,11 @@ export class GetManagedLocations {
 
 /** Registra una sede nueva validando nombre y dirección obligatorios. */
 export class CreateLocation {
-  constructor(private readonly repository: LocationRepository) {}
+  private readonly repository: LocationRepository
+
+  constructor(repository: LocationRepository) {
+    this.repository = repository
+  }
 
   execute(input: CreateLocationInput): Promise<ManagedLocation> {
     const name = input.name.trim()
@@ -45,7 +53,11 @@ export class CreateLocation {
 
 /** Actualiza nombre y/o dirección de una sede existente. */
 export class UpdateLocation {
-  constructor(private readonly repository: LocationRepository) {}
+  private readonly repository: LocationRepository
+
+  constructor(repository: LocationRepository) {
+    this.repository = repository
+  }
 
   execute(
     idLocation: number,
@@ -96,7 +108,11 @@ export class UpdateLocation {
 
 /** Elimina una sede del sistema. */
 export class DeleteLocation {
-  constructor(private readonly repository: LocationRepository) {}
+  private readonly repository: LocationRepository
+
+  constructor(repository: LocationRepository) {
+    this.repository = repository
+  }
 
   execute(idLocation: number): Promise<void> {
     if (!Number.isInteger(idLocation) || idLocation <= 0) {

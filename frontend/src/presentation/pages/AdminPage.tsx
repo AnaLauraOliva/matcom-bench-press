@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import AdminReportsSection from '../components/admin/AdminReportsSection'
 import DuplicateRoutinesSection from '../components/admin/DuplicateRoutinesSection'
+import ManageLocationsSection from '../components/admin/ManageLocationsSection'
 import UsersSection from '../components/admin/UsersSection'
 import PageLayout from '../components/layout/PageLayout'
 import SectionTabs from '../components/common/SectionTabs'
@@ -9,6 +10,7 @@ import { useAuthSession } from '../contexts/useAuthSession'
 
 const TABS = [
   { id: 'users', label: 'Usuarios' },
+  { id: 'locations', label: 'Sedes' },
   { id: 'duplicates', label: 'Rutinas duplicadas' },
   { id: 'reports', label: 'Reportes' },
 ] as const
@@ -20,6 +22,10 @@ const PAGE_CONTENT: Record<AdminTab, { title: string; description: string }> = {
     title: 'Gestión de usuarios',
     description: 'Consulta, desactiva o elimina las cuentas de usuario del gimnasio.',
   },
+  locations: {
+    title: 'Gestión de sedes',
+    description: 'Administra las sedes físicas del gimnasio, sus direcciones y clientes vinculados.',
+  },
   duplicates: {
     title: 'Rutinas duplicadas',
     description: 'Revisa y elimina las copias de rutinas con la misma configuración.',
@@ -30,7 +36,7 @@ const PAGE_CONTENT: Record<AdminTab, { title: string; description: string }> = {
   },
 }
 
-/** Panel de administración con usuarios, rutinas, reportes y cierre de sesión. */
+/** Panel de administración con usuarios, sedes, rutinas, reportes y cierre de sesión. */
 function AdminPage() {
   const { session, logout } = useAuthSession()
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
@@ -83,6 +89,7 @@ function AdminPage() {
           {activeTab === 'users' && (
             <UsersSection currentUserId={session?.user.idUser ?? 0} />
           )}
+          {activeTab === 'locations' && <ManageLocationsSection />}
           {activeTab === 'duplicates' && <DuplicateRoutinesSection />}
           {activeTab === 'reports' && <AdminReportsSection />}
         </div>
