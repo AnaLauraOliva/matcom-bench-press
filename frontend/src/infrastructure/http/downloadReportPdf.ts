@@ -129,8 +129,10 @@ export async function downloadReportPdf(
       URL.revokeObjectURL(blobUrl)
     }
   } catch (error) {
-    throw new Error(
-      await extractBlobErrorMessage(error, 'No se pudo descargar el PDF.'),
+    const message = await extractBlobErrorMessage(
+      error,
+      'No se pudo descargar el PDF.',
     )
+    throw new Error(message, { cause: error })
   }
 }

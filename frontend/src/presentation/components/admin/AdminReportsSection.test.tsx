@@ -189,7 +189,7 @@ describe('AdminReportsSection', () => {
     render(<AdminReportsSection />)
 
     expect(await screen.findByText('Progreso por cliente')).toBeInTheDocument()
-    expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getAllByText('Ana Pérez').length).toBeGreaterThan(0)
     expect(screen.getByText('300 min')).toBeInTheDocument()
     expect(mocks.getProgressReport).toHaveBeenCalledWith({
       clientId: undefined,
@@ -278,13 +278,14 @@ describe('AdminReportsSection', () => {
 
   it('ordena las filas por la columna elegida', async () => {
     render(<AdminReportsSection />)
-    const table = await screen.findByRole('table')
+    const tables = await screen.findAllByRole('table')
+    const clientTable = tables[0]
 
     fireEvent.click(
-      within(table).getByRole('button', { name: 'Ordenar por Minutos' }),
+      within(clientTable).getByRole('button', { name: 'Ordenar por Minutos' }),
     )
 
-    expect(within(table).getByText('300')).toBeInTheDocument()
+    expect(within(clientTable).getByText('300')).toBeInTheDocument()
   })
 
   it('muestra el error del backend sin ocultar los filtros', async () => {

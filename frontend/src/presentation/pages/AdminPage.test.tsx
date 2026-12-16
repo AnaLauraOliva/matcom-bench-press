@@ -96,7 +96,7 @@ describe('AdminPage', () => {
       screen.getByRole('heading', { name: 'Reportes globales' }),
     ).toBeInTheDocument()
     expect(
-      await screen.findByText('Fuerza cuerpo completo'),
+      await screen.findByText('Progreso por cliente'),
     ).toBeInTheDocument()
   })
 })
