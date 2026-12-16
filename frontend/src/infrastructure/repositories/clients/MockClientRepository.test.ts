@@ -83,3 +83,32 @@ describe('MockClientRepository de programas', () => {
     })
   })
 })
+
+describe('MockClientRepository de asignación de rutinas', () => {
+  it('lista rutinas disponibles por programa y gestiona solicitudes', async () => {
+    const repository = new MockClientRepository()
+
+    expect(await repository.getAvailableRoutinesForProgram(3)).toEqual([
+      {
+        id: 4,
+        name: 'Movilidad inicial',
+        programId: 3,
+        programName: 'Movilidad y Bienestar',
+      },
+    ])
+    expect(await repository.getAvailableRoutinesForProgram(9)).toEqual([])
+
+    const created = await repository.requestRoutineAssignment(9, 4)
+    expect(created).toMatchObject({ clientId: 9, routineId: 4, type: 'ASIGNAR' })
+
+    await expect(repository.requestRoutineAssignment(9, 4)).rejects.toThrow(
+      'Ya existe una solicitud pendiente',
+    )
+
+    const requests = await repository.getRoutineAssignmentRequests()
+    expect(requests).toHaveLength(1)
+
+    await repository.cancelRoutineAssignmentRequest(created.id)
+    expect(await repository.getRoutineAssignmentRequests()).toEqual([])
+  })
+})

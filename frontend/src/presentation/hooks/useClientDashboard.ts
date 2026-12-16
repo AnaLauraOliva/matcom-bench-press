@@ -12,13 +12,21 @@ import {
   RequestProgramEnrollmentChange,
 } from '../../application/use-cases/clients/ProgramEnrollmentRequests'
 import { GetGymPrograms } from '../../application/use-cases/clients/GetGymPrograms'
+import {
+  CancelRoutineAssignmentRequest,
+  GetAvailableProgramRoutines,
+  GetRoutineAssignmentRequests as GetClientRoutineAssignmentRequests,
+  RequestRoutineAssignment,
+} from '../../application/use-cases/clients/RoutineAssignmentRequests'
 import { LogWorkoutSession } from '../../application/use-cases/clients/LogWorkoutSession'
 import { RequestRoutineAdjustment } from '../../application/use-cases/clients/RequestRoutineAdjustment'
 import { GetExercises } from '../../application/use-cases/exercises/GetExercises'
 import { GetMuscleGroups } from '../../application/use-cases/exercises/GetMuscleGroups'
 import type {
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
   LogWorkoutSessionInput,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
@@ -63,6 +71,22 @@ export function useClientDashboard(idUser: number) {
   )
   const cancelEnrollmentRequestUseCase = useMemo(
     () => new CancelEnrollmentRequest(repository),
+    [repository],
+  )
+  const getAvailableProgramRoutinesUseCase = useMemo(
+    () => new GetAvailableProgramRoutines(repository),
+    [repository],
+  )
+  const getClientRoutineAssignmentRequestsUseCase = useMemo(
+    () => new GetClientRoutineAssignmentRequests(repository),
+    [repository],
+  )
+  const requestRoutineAssignmentUseCase = useMemo(
+    () => new RequestRoutineAssignment(repository),
+    [repository],
+  )
+  const cancelRoutineAssignmentUseCase = useMemo(
+    () => new CancelRoutineAssignmentRequest(repository),
     [repository],
   )
   const getRoutinesUseCase = useMemo(
@@ -114,6 +138,14 @@ export function useClientDashboard(idUser: number) {
   const [enrollmentRequests, setEnrollmentRequests] = useState<
     ProgramEnrollmentRequest[]
   >([])
+  const [availableRoutines, setAvailableRoutines] = useState<
+    AvailableProgramRoutine[]
+  >([])
+  const [routineAssignmentRequests, setRoutineAssignmentRequests] = useState<
+    ClientRoutineAssignmentRequest[]
+  >([])
+  const [selectedAssignmentProgramId, setSelectedAssignmentProgramId] =
+    useState<number | undefined>(undefined)
   const [routines, setRoutines] = useState<ClientRoutine[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([])
@@ -138,6 +170,10 @@ export function useClientDashboard(idUser: number) {
   const [isLoggingSession, setIsLoggingSession] = useState(false)
   const [isSubmittingAdjustment, setIsSubmittingAdjustment] = useState(false)
   const [isSubmittingProgramRequest, setIsSubmittingProgramRequest] =
+    useState(false)
+  const [isLoadingAvailableRoutines, setIsLoadingAvailableRoutines] =
+    useState(false)
+  const [isSubmittingRoutineRequest, setIsSubmittingRoutineRequest] =
     useState(false)
 
   /** Carga bajo demanda los entrenadores elegibles para una rutina dada. */
@@ -167,6 +203,7 @@ export function useClientDashboard(idUser: number) {
       loadProfile(),
       getGymProgramsUseCase.execute().catch(() => []),
       getEnrollmentRequestsUseCase.execute().catch(() => []),
+      getClientRoutineAssignmentRequestsUseCase.execute().catch(() => []),
       getRoutinesUseCase.execute(),
       getAdjustmentRequestsUseCase.execute(),
       getSessionsUseCase.execute(idUser),
@@ -179,6 +216,7 @@ export function useClientDashboard(idUser: number) {
           ,
           loadedGymPrograms,
           loadedEnrollmentRequests,
+          loadedRoutineAssignmentRequests,
           loadedRoutines,
           loadedRequests,
           loadedSessions,
@@ -189,6 +227,7 @@ export function useClientDashboard(idUser: number) {
           if (!isMounted) return
           setGymPrograms(loadedGymPrograms)
           setEnrollmentRequests(loadedEnrollmentRequests)
+          setRoutineAssignmentRequests(loadedRoutineAssignmentRequests)
           setRoutines(loadedRoutines)
           setAdjustmentRequests(loadedRequests)
           setSessions(loadedSessions)
@@ -227,6 +266,7 @@ export function useClientDashboard(idUser: number) {
     }
   }, [
     getAdjustmentRequestsUseCase,
+    getClientRoutineAssignmentRequestsUseCase,
     getEnrollmentRequestsUseCase,
     getEligibleTrainersUseCase,
     getExercisesUseCase,
@@ -289,6 +329,68 @@ export function useClientDashboard(idUser: number) {
       }
     },
     [cancelEnrollmentRequestUseCase, getEnrollmentRequestsUseCase],
+  )
+
+  /** Carga las rutinas aprobadas que el cliente aún no tiene asignadas. */
+  const loadAvailableRoutines = useCallback(
+    async (programId: number) => {
+      setSelectedAssignmentProgramId(programId)
+      setIsLoadingAvailableRoutines(true)
+      try {
+        setAvailableRoutines(
+          await getAvailableProgramRoutinesUseCase.execute(programId),
+        )
+      } catch {
+        setAvailableRoutines([])
+      } finally {
+        setIsLoadingAvailableRoutines(false)
+      }
+    },
+    [getAvailableProgramRoutinesUseCase],
+  )
+
+  /** Solicita la asignación de una rutina aprobada y refresca el listado. */
+  const requestRoutineAssignment = useCallback(
+    async (clientId: number, routineId: number) => {
+      setIsSubmittingRoutineRequest(true)
+      try {
+        const created = await requestRoutineAssignmentUseCase.execute(
+          clientId,
+          routineId,
+        )
+        const requests = await getClientRoutineAssignmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setRoutineAssignmentRequests(requests)
+        return created
+      } finally {
+        setIsSubmittingRoutineRequest(false)
+      }
+    },
+    [
+      getClientRoutineAssignmentRequestsUseCase,
+      requestRoutineAssignmentUseCase,
+    ],
+  )
+
+  /** Cancela una solicitud de asignación pendiente y refresca el listado. */
+  const cancelRoutineAssignment = useCallback(
+    async (requestId: number) => {
+      setIsSubmittingRoutineRequest(true)
+      try {
+        await cancelRoutineAssignmentUseCase.execute(requestId)
+        const requests = await getClientRoutineAssignmentRequestsUseCase
+          .execute()
+          .catch(() => null)
+        if (requests) setRoutineAssignmentRequests(requests)
+      } finally {
+        setIsSubmittingRoutineRequest(false)
+      }
+    },
+    [
+      cancelRoutineAssignmentUseCase,
+      getClientRoutineAssignmentRequestsUseCase,
+    ],
   )
 
   /** Filtra el reporte de progreso por programa y/o rutina. */
@@ -383,6 +485,9 @@ export function useClientDashboard(idUser: number) {
     setSection,
     gymPrograms,
     enrollmentRequests,
+    availableRoutines,
+    routineAssignmentRequests,
+    selectedAssignmentProgramId,
     routines,
     activeRoutine,
     exercises,
@@ -401,6 +506,11 @@ export function useClientDashboard(idUser: number) {
     isSubmittingProgramRequest,
     requestProgramChange,
     cancelProgramRequest,
+    isLoadingAvailableRoutines,
+    isSubmittingRoutineRequest,
+    loadAvailableRoutines,
+    requestRoutineAssignment,
+    cancelRoutineAssignment,
     filterProgress,
     logSession,
     requestAdjustment,

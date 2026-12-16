@@ -7,8 +7,10 @@ import type {
 } from '../../../domain/entities/ClientProfile'
 import type {
   AdjustmentRequestStatus,
+  AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
   IntensityProgressMetric,
   RoutineAdjustmentRequest,
   SessionProgressRow,
@@ -187,6 +189,17 @@ export type ApiEnrollmentRequest = {
   type: ProgramEnrollmentRequest['type']
 }
 
+/** Solicitud pendiente de asignación de rutina devuelta por `/api/request/routine_assignment`. */
+export type ApiRoutineAssignmentRequest = {
+  id: number
+  clientId: number
+  clientName: string
+  routineId: number
+  routineName: string
+  date: string
+  type: ClientRoutineAssignmentRequest['type']
+}
+
 /** Convierte una inscripción del API al modelo de dominio. */
 export function mapClientProgram(
   enrollment: ApiClientProgramEnrollment,
@@ -291,6 +304,35 @@ export function mapEnrollmentRequest(
     clientName: request.clientName,
     programId: request.programId,
     programName: request.programName,
+    date: request.date.slice(0, 10),
+    type: request.type,
+  }
+}
+
+/** Convierte una rutina disponible de `GET /api/programs/:id/routines` al dominio. */
+export function mapAvailableProgramRoutine(
+  routine: ApiRoutineSummary,
+  programId: number,
+  programName: string,
+): AvailableProgramRoutine {
+  return {
+    id: routine.id,
+    name: routine.name,
+    programId,
+    programName,
+  }
+}
+
+/** Convierte una solicitud de asignación de rutina (`/api/request/routine_assignment`) al dominio. */
+export function mapRoutineAssignmentRequest(
+  request: ApiRoutineAssignmentRequest,
+): ClientRoutineAssignmentRequest {
+  return {
+    id: request.id,
+    clientId: request.clientId,
+    clientName: request.clientName,
+    routineId: request.routineId,
+    routineName: request.routineName,
     date: request.date.slice(0, 10),
     type: request.type,
   }

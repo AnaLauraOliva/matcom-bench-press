@@ -455,4 +455,102 @@ describe('HttpClientRepository', () => {
     await repository.cancelEnrollmentRequest(101)
     expect(api.delete).toHaveBeenCalledWith('/request/training_program/101')
   })
+
+  it('gestiona rutinas disponibles y solicitudes de asignación de rutina', async () => {
+    const apiAssignmentRequest = {
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16T00:00:00.000Z',
+      type: 'ASIGNAR',
+    }
+
+    api.get.mockImplementation(
+      (url: string, config?: { params?: { assignment?: string } }) => {
+        if (url === '/programs/1/routines') {
+          expect(config?.params).toEqual({
+            assignment: 'not_assigned',
+            validationStatus: 'Aprobada',
+            page: 1,
+            limit: 100,
+          })
+          return Promise.resolve({
+            data: {
+              program: {
+                programId: 1,
+                name: 'Hipertrofia inicial',
+                active: true,
+                objective: 'Fuerza',
+                description: 'Programa de fuerza',
+                routineCount: 2,
+                enrolledClientsCount: 10,
+                attends: false,
+              },
+              routines: [
+                {
+                  id: 5,
+                  name: 'Fuerza avanzada',
+                  date: '2026-10-16T00:00:00.000Z',
+                  validation: { status: 'Aprobada' },
+                  programNames: ['Hipertrofia inicial'],
+                },
+              ],
+              total: 1,
+              page: 1,
+              limit: 100,
+              totalPages: 1,
+            },
+          })
+        }
+        if (url === '/request/routine_assignment') {
+          return Promise.resolve({ data: { requests: [apiAssignmentRequest] } })
+        }
+        return Promise.reject(new Error(`URL inesperada: ${url}`))
+      },
+    )
+    api.post.mockResolvedValue({ data: { request: apiAssignmentRequest } })
+    api.delete.mockResolvedValue({ status: 204 })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getAvailableRoutinesForProgram(1)).toEqual([
+      {
+        id: 5,
+        name: 'Fuerza avanzada',
+        programId: 1,
+        programName: 'Hipertrofia inicial',
+      },
+    ])
+
+    expect(await repository.getRoutineAssignmentRequests()).toEqual([
+      {
+        id: 55,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        routineId: 5,
+        routineName: 'Fuerza avanzada',
+        date: '2026-10-16',
+        type: 'ASIGNAR',
+      },
+    ])
+
+    expect(await repository.requestRoutineAssignment(9, 5)).toEqual({
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16',
+      type: 'ASIGNAR',
+    })
+    expect(api.post).toHaveBeenCalledWith('/request/routine_assignment', {
+      clientId: 9,
+      routineId: 5,
+    })
+
+    await repository.cancelRoutineAssignmentRequest(55)
+    expect(api.delete).toHaveBeenCalledWith('/request/routine_assignment/55')
+  })
 })

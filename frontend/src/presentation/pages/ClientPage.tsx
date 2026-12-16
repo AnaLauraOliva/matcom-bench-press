@@ -60,6 +60,8 @@ function ClientPage() {
     setSection,
     gymPrograms,
     enrollmentRequests,
+    availableRoutines,
+    routineAssignmentRequests,
     routines,
     activeRoutine,
     exercises,
@@ -78,6 +80,11 @@ function ClientPage() {
     isSubmittingProgramRequest,
     requestProgramChange,
     cancelProgramRequest,
+    isLoadingAvailableRoutines,
+    isSubmittingRoutineRequest,
+    loadAvailableRoutines,
+    requestRoutineAssignment,
+    cancelRoutineAssignment,
     filterProgress,
     logSession,
     requestAdjustment,
@@ -163,14 +170,19 @@ function ClientPage() {
             <ClientRoutines
               routines={routines}
               enrolledPrograms={profileState.profile?.enrolledPrograms ?? []}
+              availableRoutines={availableRoutines}
+              routineAssignmentRequests={routineAssignmentRequests}
               trainersByRoutine={trainersByRoutine}
               adjustmentRequests={adjustmentRequests}
               isSubmittingAdjustment={isSubmittingAdjustment}
-              isSubmittingRoutineRequest={undefined}
+              isSubmittingRoutineRequest={isSubmittingRoutineRequest}
+              isLoadingAvailableRoutines={isLoadingAvailableRoutines}
               onLoadTrainersForRoutine={loadTrainersForRoutine}
-              onLoadAvailableRoutines={undefined}
-              onRequestRoutineAssignment={undefined}
-              onCancelRoutineAssignment={undefined}
+              onLoadAvailableRoutines={loadAvailableRoutines}
+              onRequestRoutineAssignment={async (routineId) => {
+                await requestRoutineAssignment(userId, routineId)
+              }}
+              onCancelRoutineAssignment={cancelRoutineAssignment}
               onRequestAdjustment={requestAdjustment}
               onCancelAdjustment={cancelAdjustment}
               onGoToSessions={() => setSection('sessions')}

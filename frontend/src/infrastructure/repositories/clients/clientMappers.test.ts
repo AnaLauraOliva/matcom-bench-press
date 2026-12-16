@@ -5,11 +5,13 @@ import { MockClientRepository } from './MockClientRepository'
 import { createClientRepository } from './clientRepositoryFactory'
 import {
   mapAdjustmentRequest,
+  mapAvailableProgramRoutine,
   mapClientProfile,
   mapClientProgressReport,
   mapClientRoutine,
   mapEnrollmentRequest,
   mapGymProgram,
+  mapRoutineAssignmentRequest,
   mapTrainerOption,
   mapTrainingSession,
 } from './clientMappers'
@@ -444,6 +446,50 @@ describe('mapGymProgram y mapEnrollmentRequest', () => {
       programName: 'Movilidad',
       date: '2026-10-15',
       type: 'REASIGNAR',
+    })
+  })
+
+  it('mapea rutinas disponibles y solicitudes de asignación', () => {
+    expect(
+      mapAvailableProgramRoutine(
+        {
+          id: 5,
+          name: 'Fuerza avanzada',
+          date: '2026-10-16T00:00:00.000Z',
+          idCreator: 6,
+          creatorName: 'Satoru Gojo',
+          assignedClientsCount: 0,
+          validation: { status: 'Aprobada' },
+          programNames: ['Hipertrofia inicial'],
+        },
+        1,
+        'Hipertrofia inicial',
+      ),
+    ).toEqual({
+      id: 5,
+      name: 'Fuerza avanzada',
+      programId: 1,
+      programName: 'Hipertrofia inicial',
+    })
+
+    expect(
+      mapRoutineAssignmentRequest({
+        id: 55,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        routineId: 5,
+        routineName: 'Fuerza avanzada',
+        date: '2026-10-16T00:00:00.000Z',
+        type: 'ASIGNAR',
+      }),
+    ).toEqual({
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16',
+      type: 'ASIGNAR',
     })
   })
 })

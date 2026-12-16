@@ -27,8 +27,10 @@ import {
   mapClientProfile,
   mapClientProgressReport,
   mapClientRoutine,
+  mapAvailableProgramRoutine,
   mapEnrollmentRequest,
   mapGymProgram,
+  mapRoutineAssignmentRequest,
   mapTrainerOption,
   mapTrainingSession,
   type ApiAdjustmentRequest,
@@ -37,13 +39,28 @@ import {
   type ApiClientUserDetails,
   type ApiEnrollmentRequest,
   type ApiProgressReport,
+  type ApiRoutineAssignmentRequest,
   type ApiRoutinePerformanceReport,
   type ApiTrainingSession,
   type ApiTrainingSessionPage,
 } from './clientMappers'
-import type { ApiProgram, ApiProgramPage } from '../shared/httpMappers'
+import type {
+  ApiProgram,
+  ApiProgramPage,
+  ApiRoutineSummary,
+} from '../shared/httpMappers'
 
 const PAGE_SIZE = 100
+
+/** Respuesta de `GET /api/programs/:id/routines`. */
+type ApiProgramRoutinesPage = {
+  program: ApiProgram
+  routines: ApiRoutineSummary[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
 const PROGRESS_RECENT_LIMIT = 50
 
 function extractApiError(error: unknown, fallback: string): Error {
@@ -392,12 +409,48 @@ export class HttpClientRepository implements ClientRepository {
     }
   }
 
-  async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async getAvailableRoutinesForProgram(
+    programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    try {
+      const response = await apiClient.get<ApiProgramRoutinesPage>(
+        `/programs/${programId}/routines`,
+        {
+          params: {
+            assignment: 'not_assigned',
+            validationStatus: 'Aprobada',
+            page: 1,
+            limit: PAGE_SIZE,
+          },
+        },
+      )
+      return response.data.routines.map((routine) =>
+        mapAvailableProgramRoutine(
+          routine,
+          programId,
+          response.data.program.name,
+        ),
+      )
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudieron cargar las rutinas disponibles del programa.',
+      )
+    }
   }
 
   async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
-    throw new Error('No implementado en HttpClientRepository.')
+    try {
+      const response = await apiClient.get<{
+        requests: ApiRoutineAssignmentRequest[]
+      }>('/request/routine_assignment')
+      return response.data.requests.map(mapRoutineAssignmentRequest)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudieron cargar tus solicitudes de asignación de rutina.',
+      )
+    }
   }
 
   async requestProgramEnrollment(
@@ -456,12 +509,32 @@ export class HttpClientRepository implements ClientRepository {
     }
   }
 
-  async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async requestRoutineAssignment(
+    clientId: number,
+    routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    try {
+      const response = await apiClient.post<{
+        request: ApiRoutineAssignmentRequest
+      }>('/request/routine_assignment', { clientId, routineId })
+      return mapRoutineAssignmentRequest(response.data.request)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudo enviar la solicitud de asignación de rutina.',
+      )
+    }
   }
 
-  async cancelRoutineAssignmentRequest(): Promise<void> {
-    throw new Error('No implementado en HttpClientRepository.')
+  async cancelRoutineAssignmentRequest(requestId: number): Promise<void> {
+    try {
+      await apiClient.delete(`/request/routine_assignment/${requestId}`)
+    } catch (error) {
+      throw extractApiError(
+        error,
+        'No se pudo cancelar la solicitud de asignación de rutina.',
+      )
+    }
   }
 
   async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {

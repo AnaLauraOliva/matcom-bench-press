@@ -62,6 +62,13 @@ const MOCK_GYM_PROGRAMS: GymProgram[] = [
   },
 ]
 
+/** Rutinas aprobadas que el cliente aún no tiene asignadas. */
+const MOCK_AVAILABLE_ROUTINES: AvailableProgramRoutine[] = [
+  { id: 4, name: 'Movilidad inicial', programId: 3, programName: 'Movilidad y Bienestar' },
+  { id: 5, name: 'Fuerza avanzada', programId: 1, programName: 'Hipertrofia inicial' },
+  { id: 6, name: 'Resistencia intermedia', programId: 2, programName: 'Resistencia general' },
+]
+
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
   1: [
     {
@@ -123,6 +130,8 @@ export class MockClientRepository implements ClientRepository {
       },
     ],
   }
+
+  private routineAssignmentRequests: ClientRoutineAssignmentRequest[] = []
 
   private enrollmentRequests: ProgramEnrollmentRequest[] = [
     {
@@ -640,12 +649,16 @@ export class MockClientRepository implements ClientRepository {
     return this.enrollmentRequests.map((request) => ({ ...request }))
   }
 
-  async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
-    return []
+  async getAvailableRoutinesForProgram(
+    programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    return MOCK_AVAILABLE_ROUTINES.filter(
+      (routine) => routine.programId === programId,
+    ).map((routine) => ({ ...routine }))
   }
 
   async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
-    return []
+    return this.routineAssignmentRequests.map((request) => ({ ...request }))
   }
 
   async requestProgramEnrollment(
@@ -726,12 +739,48 @@ export class MockClientRepository implements ClientRepository {
     return { ...request }
   }
 
-  async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {
-    throw new Error('No implementado en mock.')
+  async requestRoutineAssignment(
+    clientId: number,
+    routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    const routine = MOCK_AVAILABLE_ROUTINES.find(
+      (item) => item.id === routineId,
+    )
+    if (!routine) {
+      throw new Error('La rutina seleccionada no está disponible.')
+    }
+    if (
+      this.routineAssignmentRequests.some(
+        (request) =>
+          request.clientId === clientId && request.routineId === routineId,
+      )
+    ) {
+      throw new Error('Ya existe una solicitud pendiente para esta rutina.')
+    }
+
+    const request: ClientRoutineAssignmentRequest = {
+      id: Math.max(0, ...this.routineAssignmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      routineId,
+      routineName: routine.name,
+      date: new Date().toISOString().slice(0, 10),
+      type: 'ASIGNAR',
+    }
+    this.routineAssignmentRequests = [...this.routineAssignmentRequests, request]
+    return { ...request }
   }
 
-  async cancelRoutineAssignmentRequest(): Promise<void> {
-    // No-op en mock.
+  async cancelRoutineAssignmentRequest(requestId: number): Promise<void> {
+    const exists = this.routineAssignmentRequests.some(
+      (request) => request.id === requestId,
+    )
+    if (!exists) {
+      throw new Error('La solicitud de asignación no existe.')
+    }
+    this.routineAssignmentRequests = this.routineAssignmentRequests.filter(
+      (request) => request.id !== requestId,
+    )
   }
 
   async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {

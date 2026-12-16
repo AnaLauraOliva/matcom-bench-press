@@ -1,3 +1,4 @@
+import type { RoutineAssignmentRequest } from './ClientAssignment'
 import type { IntensityLevel } from './Exercise'
 import type {
   RoutineStructureBlock,
@@ -138,17 +139,12 @@ export type AvailableProgramRoutine = {
   programName: string
 }
 
-/** Solicitud pendiente de asignación de una rutina a un cliente. */
-export type ClientRoutineAssignmentRequest = {
-  id: number
-  clientId: number
-  routineId: number
-  routineName: string
-  programId: number
-  programName: string
-  state: 'Pendiente' | 'Aprobada' | 'Rechazada' | 'Cancelada'
-  createdAt: string
-}
+/**
+ * Solicitud pendiente de asignación de una rutina a un cliente.
+ * El backend devuelve el tipo (`ASIGNAR`/`REASIGNAR`/`DESASIGNAR`) y la fecha;
+ * todas las solicitudes listadas están pendientes.
+ */
+export type ClientRoutineAssignmentRequest = RoutineAssignmentRequest
 
 /** Métrica de abandono de un ejercicio (RF-28). */
 export type AbandonedExerciseMetric = {
