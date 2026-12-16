@@ -4,6 +4,7 @@ import type {
   UpdateClientProfileInput,
 } from '../../../domain/entities/ClientProfile'
 import type {
+  AbandonedExerciseMetric,
   AvailableProgramRoutine,
   ClientProgressReport,
   ClientRoutine,
@@ -31,6 +32,82 @@ const MOCK_PROGRAM_NAMES: Record<number, string> = {
   2: 'Resistencia general',
   3: 'Movilidad y Bienestar',
 }
+
+const MOCK_GYM_PROGRAMS: GymProgram[] = [
+  {
+    programId: 1,
+    name: 'Hipertrofia inicial',
+    objective: 'Aumentar fuerza y masa muscular con progresión gradual',
+    description: 'Programa de fuerza progresiva para principiantes.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 10,
+  },
+  {
+    programId: 2,
+    name: 'Resistencia general',
+    objective: 'Mejorar capacidad cardiovascular y resistencia muscular',
+    description: 'Trabajo de base aeróbica y resistencia muscular.',
+    active: true,
+    routineCount: 2,
+    enrolledClientsCount: 8,
+  },
+  {
+    programId: 3,
+    name: 'Movilidad y Bienestar',
+    objective: 'Mejorar flexibilidad y postura',
+    description: 'Sesiones suaves de estiramiento y movilidad articular.',
+    active: true,
+    routineCount: 1,
+    enrolledClientsCount: 5,
+  },
+]
+
+/** Rutinas aprobadas que el cliente aún no tiene asignadas. */
+const MOCK_AVAILABLE_ROUTINES: AvailableProgramRoutine[] = [
+  { id: 4, name: 'Movilidad inicial', programId: 3, programName: 'Movilidad y Bienestar' },
+  { id: 5, name: 'Fuerza avanzada', programId: 1, programName: 'Hipertrofia inicial' },
+  { id: 6, name: 'Resistencia intermedia', programId: 2, programName: 'Resistencia general' },
+]
+
+/** Top RF-28 demo: ejercicios del cliente sin ejecución en el último mes. */
+const MOCK_ABANDONED_EXERCISES: (AbandonedExerciseMetric & {
+  programId: number
+})[] = [
+  {
+    rank: 1,
+    exerciseId: 1,
+    name: 'Press de banca',
+    creator: { name: 'Satoru Gojo' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[1] }],
+    programId: 1,
+    assignedClients: 5,
+    abandonedClients: 3,
+    abandonmentRate: 60,
+  },
+  {
+    rank: 2,
+    exerciseId: 2,
+    name: 'Sentadilla',
+    creator: { name: 'Satoru Gojo' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[1] }],
+    programId: 1,
+    assignedClients: 4,
+    abandonedClients: 1,
+    abandonmentRate: 25,
+  },
+  {
+    rank: 3,
+    exerciseId: 4,
+    name: 'Caminata rápida',
+    creator: { name: 'Anthony Stark' },
+    programs: [{ name: MOCK_PROGRAM_NAMES[2] }],
+    programId: 2,
+    assignedClients: 6,
+    abandonedClients: 2,
+    abandonmentRate: 33,
+  },
+]
 
 const MOCK_TRAINERS_BY_ROUTINE: Record<number, TrainerOption[]> = {
   1: [
@@ -93,6 +170,20 @@ export class MockClientRepository implements ClientRepository {
       },
     ],
   }
+
+  private routineAssignmentRequests: ClientRoutineAssignmentRequest[] = []
+
+  private enrollmentRequests: ProgramEnrollmentRequest[] = [
+    {
+      id: 201,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      programId: 3,
+      programName: 'Movilidad y Bienestar',
+      date: '2026-10-15',
+      type: 'ASIGNAR',
+    },
+  ]
 
   private routines: ClientRoutine[] = [
     {
@@ -577,11 +668,18 @@ export class MockClientRepository implements ClientRepository {
     idUser: number,
     programId?: number,
     routineId?: number,
+    dateFrom?: string,
+    dateTo?: string,
   ): Promise<ClientProgressReport> {
-    const sessions =
+    const sessions = (
       idUser === this.profile.idUser
         ? this.sessions
         : (MockClientRepository.SESSIONS_BY_CLIENT[idUser] ?? [])
+    ).filter(
+      (session) =>
+        (!dateFrom || session.executedAt >= dateFrom) &&
+        (!dateTo || session.executedAt <= dateTo),
+    )
     const programName = programId
       ? this.profile.enrolledPrograms.find((item) => item.programId === programId)
           ?.programName ?? MOCK_PROGRAM_NAMES[programId]
@@ -591,46 +689,178 @@ export class MockClientRepository implements ClientRepository {
   }
 
   async getGymPrograms(): Promise<GymProgram[]> {
-    return []
+    return MOCK_GYM_PROGRAMS.map((program) => ({ ...program }))
   }
 
   async getEnrollmentRequests(): Promise<ProgramEnrollmentRequest[]> {
-    return []
+    return this.enrollmentRequests.map((request) => ({ ...request }))
   }
 
-  async getAvailableRoutinesForProgram(): Promise<AvailableProgramRoutine[]> {
-    return []
+  async getAvailableRoutinesForProgram(
+    programId: number,
+  ): Promise<AvailableProgramRoutine[]> {
+    return MOCK_AVAILABLE_ROUTINES.filter(
+      (routine) => routine.programId === programId,
+    ).map((routine) => ({ ...routine }))
   }
 
   async getRoutineAssignmentRequests(): Promise<ClientRoutineAssignmentRequest[]> {
-    return []
+    return this.routineAssignmentRequests.map((request) => ({ ...request }))
   }
 
-  async requestProgramEnrollment(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en mock.')
+  async requestProgramEnrollment(
+    clientId: number,
+    programId: number,
+  ): Promise<ProgramEnrollmentRequest> {
+    const program = MOCK_GYM_PROGRAMS.find((item) => item.programId === programId)
+    if (!program || !program.active) {
+      throw new Error('El programa seleccionado no está disponible.')
+    }
+    if (
+      this.profile.enrolledPrograms.some((item) => item.programId === programId)
+    ) {
+      throw new Error('Ya estás inscrito en este programa.')
+    }
+    return this.createEnrollmentRequest(clientId, programId, program.name, 'ASIGNAR')
   }
 
-  async requestProgramStateChange(): Promise<ProgramEnrollmentRequest> {
-    throw new Error('No implementado en mock.')
+  async requestProgramStateChange(
+    clientId: number,
+    programId: number,
+    state: 'Activo' | 'Inactivo',
+  ): Promise<ProgramEnrollmentRequest> {
+    const enrollment = this.profile.enrolledPrograms.find(
+      (item) => item.programId === programId,
+    )
+    if (!enrollment) {
+      throw new Error('No estás inscrito en este programa.')
+    }
+    const type = state === 'Activo' ? 'REASIGNAR' : 'DESASIGNAR'
+    return this.createEnrollmentRequest(
+      clientId,
+      programId,
+      enrollment.programName,
+      type,
+    )
   }
 
-  async cancelEnrollmentRequest(): Promise<void> {
-    // No-op en mock.
+  async cancelEnrollmentRequest(requestId: number): Promise<void> {
+    const exists = this.enrollmentRequests.some(
+      (request) => request.id === requestId,
+    )
+    if (!exists) {
+      throw new Error('La solicitud de inscripción no existe.')
+    }
+    this.enrollmentRequests = this.enrollmentRequests.filter(
+      (request) => request.id !== requestId,
+    )
   }
 
-  async requestRoutineAssignment(): Promise<ClientRoutineAssignmentRequest> {
-    throw new Error('No implementado en mock.')
+  /** Crea una solicitud pendiente respetando la unicidad por cliente-programa. */
+  private createEnrollmentRequest(
+    clientId: number,
+    programId: number,
+    programName: string,
+    type: ProgramEnrollmentRequest['type'],
+  ): ProgramEnrollmentRequest {
+    if (
+      this.enrollmentRequests.some(
+        (request) =>
+          request.clientId === clientId &&
+          request.programId === programId,
+      )
+    ) {
+      throw new Error('Ya existe una solicitud pendiente para este programa.')
+    }
+
+    const request: ProgramEnrollmentRequest = {
+      id: Math.max(0, ...this.enrollmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      programId,
+      programName,
+      date: new Date().toISOString().slice(0, 10),
+      type,
+    }
+    this.enrollmentRequests = [...this.enrollmentRequests, request]
+    return { ...request }
   }
 
-  async cancelRoutineAssignmentRequest(): Promise<void> {
-    // No-op en mock.
+  async requestRoutineAssignment(
+    clientId: number,
+    routineId: number,
+  ): Promise<ClientRoutineAssignmentRequest> {
+    const routine = MOCK_AVAILABLE_ROUTINES.find(
+      (item) => item.id === routineId,
+    )
+    if (!routine) {
+      throw new Error('La rutina seleccionada no está disponible.')
+    }
+    if (
+      this.routineAssignmentRequests.some(
+        (request) =>
+          request.clientId === clientId && request.routineId === routineId,
+      )
+    ) {
+      throw new Error('Ya existe una solicitud pendiente para esta rutina.')
+    }
+
+    const request: ClientRoutineAssignmentRequest = {
+      id: Math.max(0, ...this.routineAssignmentRequests.map((item) => item.id)) + 1,
+      clientId,
+      clientName: this.profile.name,
+      routineId,
+      routineName: routine.name,
+      date: new Date().toISOString().slice(0, 10),
+      type: 'ASIGNAR',
+    }
+    this.routineAssignmentRequests = [...this.routineAssignmentRequests, request]
+    return { ...request }
   }
 
-  async getExerciseAbandonmentReport(): Promise<ExerciseAbandonmentReport> {
+  async cancelRoutineAssignmentRequest(requestId: number): Promise<void> {
+    const exists = this.routineAssignmentRequests.some(
+      (request) => request.id === requestId,
+    )
+    if (!exists) {
+      throw new Error('La solicitud de asignación no existe.')
+    }
+    this.routineAssignmentRequests = this.routineAssignmentRequests.filter(
+      (request) => request.id !== requestId,
+    )
+  }
+
+  async getExerciseAbandonmentReport(
+    programId?: number,
+  ): Promise<ExerciseAbandonmentReport> {
+    const exercises = MOCK_ABANDONED_EXERCISES.filter(
+      (exercise) => programId === undefined || exercise.programId === programId,
+    ).map((exercise) => ({
+      rank: exercise.rank,
+      exerciseId: exercise.exerciseId,
+      name: exercise.name,
+      creator: { name: exercise.creator.name },
+      programs: exercise.programs.map((program) => ({ name: program.name })),
+      assignedClients: exercise.assignedClients,
+      abandonedClients: exercise.abandonedClients,
+      abandonmentRate: exercise.abandonmentRate,
+    }))
+    const assignments = exercises.reduce(
+      (total, exercise) => total + exercise.assignedClients,
+      0,
+    )
+    const abandoned = exercises.reduce(
+      (total, exercise) => total + exercise.abandonedClients,
+      0,
+    )
+
     return {
-      period: { cutoffDate: new Date().toISOString().slice(0, 10) },
-      summary: { abandonmentRate: 0 },
-      exercises: [],
+      period: { cutoffDate: '2026-11-15' },
+      summary: {
+        abandonmentRate:
+          assignments > 0 ? Math.round((abandoned / assignments) * 100) : 0,
+      },
+      exercises,
     }
   }
 }

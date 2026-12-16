@@ -4,6 +4,7 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  delete: vi.fn(),
 }))
 
 vi.mock('../../http/apiClient', () => ({ default: api }))
@@ -15,7 +16,28 @@ describe('HttpClientRepository', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
   })
+
+  const apiEnrollmentRequest = {
+    id: 101,
+    clientId: 9,
+    clientName: 'Light Yagami',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    date: '2026-10-15T00:00:00.000Z',
+    type: 'ASIGNAR',
+  }
+
+  const mappedEnrollmentRequest = {
+    id: 101,
+    clientId: 9,
+    clientName: 'Light Yagami',
+    programId: 3,
+    programName: 'Movilidad y Bienestar',
+    date: '2026-10-15',
+    type: 'ASIGNAR',
+  }
 
   it('determina la rutina activa según active y assignmentState del backend, no por index === 0', async () => {
     api.get.mockImplementation((url: string) => {
@@ -328,5 +350,306 @@ describe('HttpClientRepository', () => {
         },
       ],
     })
+  })
+
+  it('envía el rango de fechas a todos los endpoints del reporte de progreso', async () => {
+    api.get.mockImplementation((url: string) => {
+      if (url === '/report/progress') {
+        return Promise.resolve({
+          data: {
+            client: { id: 9, name: 'Light Yagami' },
+            summary: {
+              sessions: 0,
+              totalMinutes: 0,
+              averageDurationMinutes: 0,
+              averageCompletionRate: 0,
+              completedExercises: 0,
+              executedExercises: 0,
+              totalRoutineExercises: 0,
+              firstSessionDate: null,
+              lastSessionDate: null,
+            },
+            byProgram: [],
+            recentSessions: [],
+          },
+        })
+      }
+      if (url === '/report/routine-performance') {
+        return Promise.resolve({ data: { summary: { byIntensity: [] } } })
+      }
+      if (url === '/sessions') {
+        return Promise.resolve({ data: { items: [] } })
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`))
+    })
+
+    const report = await new HttpClientRepository().getProgressReport(
+      9,
+      undefined,
+      undefined,
+      '2026-10-01',
+      '2026-10-15',
+    )
+
+    const expectedFilters = {
+      clientId: 9,
+      dateFrom: '2026-10-01',
+      dateTo: '2026-10-15',
+    }
+    expect(api.get).toHaveBeenCalledWith('/report/progress', {
+      params: { ...expectedFilters, recentLimit: 50 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/report/routine-performance', {
+      params: expectedFilters,
+    })
+    expect(api.get).toHaveBeenCalledWith('/sessions', {
+      params: { ...expectedFilters, page: 1, limit: 50 },
+    })
+    expect(report.totalSessions).toBe(0)
+  })
+
+  it('carga todas las páginas del catálogo de programas y lo mapea al dominio', async () => {
+    const apiProgram = {
+      programId: 1,
+      name: 'Hipertrofia inicial',
+      active: true,
+      objective: 'Aumentar fuerza',
+      description: 'Programa de fuerza progresiva.',
+      routineCount: 2,
+      enrolledClientsCount: 10,
+      attends: false,
+    }
+
+    api.get.mockImplementation(
+      (url: string, config?: { params?: { page?: number } }) => {
+        if (url === '/programs') {
+          const page = config?.params?.page ?? 1
+          return Promise.resolve({
+            data: {
+              programs: [
+                page === 1
+                  ? apiProgram
+                  : {
+                      ...apiProgram,
+                      programId: 3,
+                      name: 'Movilidad y Bienestar',
+                    },
+              ],
+              page,
+              limit: 100,
+              total: 2,
+              totalPages: 2,
+            },
+          })
+        }
+        return Promise.reject(new Error(`URL inesperada: ${url}`))
+      },
+    )
+
+    const programs = await new HttpClientRepository().getGymPrograms()
+
+    expect(api.get).toHaveBeenCalledWith('/programs', {
+      params: { page: 1, limit: 100 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/programs', {
+      params: { page: 2, limit: 100 },
+    })
+    expect(programs).toEqual([
+      {
+        programId: 1,
+        name: 'Hipertrofia inicial',
+        objective: 'Aumentar fuerza',
+        description: 'Programa de fuerza progresiva.',
+        active: true,
+        routineCount: 2,
+        enrolledClientsCount: 10,
+      },
+      {
+        programId: 3,
+        name: 'Movilidad y Bienestar',
+        objective: 'Aumentar fuerza',
+        description: 'Programa de fuerza progresiva.',
+        active: true,
+        routineCount: 2,
+        enrolledClientsCount: 10,
+      },
+    ])
+  })
+
+  it('gestiona solicitudes de inscripción con los endpoints de training_program', async () => {
+    api.get.mockResolvedValue({
+      data: { requests: [apiEnrollmentRequest] },
+    })
+    api.post.mockResolvedValue({ data: { request: apiEnrollmentRequest } })
+    api.patch.mockResolvedValue({
+      data: { request: { ...apiEnrollmentRequest, type: 'DESASIGNAR' } },
+    })
+    api.delete.mockResolvedValue({ status: 204 })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getEnrollmentRequests()).toEqual([
+      mappedEnrollmentRequest,
+    ])
+    expect(api.get).toHaveBeenCalledWith('/request/training_program')
+
+    expect(await repository.requestProgramEnrollment(9, 3)).toEqual(
+      mappedEnrollmentRequest,
+    )
+    expect(api.post).toHaveBeenCalledWith('/request/training_program', {
+      clientId: 9,
+      programId: 3,
+    })
+
+    expect(
+      await repository.requestProgramStateChange(9, 3, 'Inactivo'),
+    ).toEqual({ ...mappedEnrollmentRequest, type: 'DESASIGNAR' })
+    expect(api.patch).toHaveBeenCalledWith('/clients/9/programs/3', {
+      state: 'Inactivo',
+    })
+
+    await repository.cancelEnrollmentRequest(101)
+    expect(api.delete).toHaveBeenCalledWith('/request/training_program/101')
+  })
+
+  it('gestiona rutinas disponibles y solicitudes de asignación de rutina', async () => {
+    const apiAssignmentRequest = {
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16T00:00:00.000Z',
+      type: 'ASIGNAR',
+    }
+
+    api.get.mockImplementation(
+      (url: string, config?: { params?: { assignment?: string } }) => {
+        if (url === '/programs/1/routines') {
+          expect(config?.params).toEqual({
+            assignment: 'not_assigned',
+            validationStatus: 'Aprobada',
+            page: 1,
+            limit: 100,
+          })
+          return Promise.resolve({
+            data: {
+              program: {
+                programId: 1,
+                name: 'Hipertrofia inicial',
+                active: true,
+                objective: 'Fuerza',
+                description: 'Programa de fuerza',
+                routineCount: 2,
+                enrolledClientsCount: 10,
+                attends: false,
+              },
+              routines: [
+                {
+                  id: 5,
+                  name: 'Fuerza avanzada',
+                  date: '2026-10-16T00:00:00.000Z',
+                  validation: { status: 'Aprobada' },
+                  programNames: ['Hipertrofia inicial'],
+                },
+              ],
+              total: 1,
+              page: 1,
+              limit: 100,
+              totalPages: 1,
+            },
+          })
+        }
+        if (url === '/request/routine_assignment') {
+          return Promise.resolve({ data: { requests: [apiAssignmentRequest] } })
+        }
+        return Promise.reject(new Error(`URL inesperada: ${url}`))
+      },
+    )
+    api.post.mockResolvedValue({ data: { request: apiAssignmentRequest } })
+    api.delete.mockResolvedValue({ status: 204 })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getAvailableRoutinesForProgram(1)).toEqual([
+      {
+        id: 5,
+        name: 'Fuerza avanzada',
+        programId: 1,
+        programName: 'Hipertrofia inicial',
+      },
+    ])
+
+    expect(await repository.getRoutineAssignmentRequests()).toEqual([
+      {
+        id: 55,
+        clientId: 9,
+        clientName: 'Light Yagami',
+        routineId: 5,
+        routineName: 'Fuerza avanzada',
+        date: '2026-10-16',
+        type: 'ASIGNAR',
+      },
+    ])
+
+    expect(await repository.requestRoutineAssignment(9, 5)).toEqual({
+      id: 55,
+      clientId: 9,
+      clientName: 'Light Yagami',
+      routineId: 5,
+      routineName: 'Fuerza avanzada',
+      date: '2026-10-16',
+      type: 'ASIGNAR',
+    })
+    expect(api.post).toHaveBeenCalledWith('/request/routine_assignment', {
+      clientId: 9,
+      routineId: 5,
+    })
+
+    await repository.cancelRoutineAssignmentRequest(55)
+    expect(api.delete).toHaveBeenCalledWith('/request/routine_assignment/55')
+  })
+
+  it('carga el reporte RF-28 de abandono de ejercicios y filtra por programa', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        generatedAt: '2026-12-15T10:00:00.000Z',
+        period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+        summary: {
+          exercisesAnalyzed: 1,
+          assignments: 5,
+          abandonedAssignments: 3,
+          abandonmentRate: 60,
+        },
+        exercises: [
+          {
+            rank: 1,
+            exerciseId: 1,
+            name: 'Press de banca',
+            creator: { id: 6, name: 'Satoru Gojo' },
+            programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+            assignedClients: 5,
+            abandonedClients: 3,
+            abandonmentRate: 60,
+          },
+        ],
+      },
+    })
+
+    const repository = new HttpClientRepository()
+
+    expect(await repository.getExerciseAbandonmentReport()).toMatchObject({
+      period: { cutoffDate: '2026-11-15' },
+      summary: { abandonmentRate: 60 },
+    })
+    expect(api.get).toHaveBeenCalledWith('/report/exercise-abandonment', {
+      params: {},
+    })
+
+    await repository.getExerciseAbandonmentReport(3)
+    expect(api.get).toHaveBeenLastCalledWith(
+      '/report/exercise-abandonment',
+      { params: { programId: 3 } },
+    )
   })
 })

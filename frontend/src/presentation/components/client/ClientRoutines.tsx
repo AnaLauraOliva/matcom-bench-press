@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   ClipboardList,
@@ -10,7 +10,9 @@ import {
 
 import type {
   AdjustmentRequestStatus,
+  AvailableProgramRoutine,
   ClientRoutine,
+  ClientRoutineAssignmentRequest,
   RequestRoutineAdjustmentInput,
   RoutineAdjustmentRequest,
   TrainerOption,
@@ -25,23 +27,25 @@ import { RoutineBlockCard } from './routineBlockStrategies'
 type ClientRoutinesProps = {
   routines: ClientRoutine[]
   enrolledPrograms?: ClientProgram[]
+  availableRoutines?: AvailableProgramRoutine[]
+  routineAssignmentRequests?: ClientRoutineAssignmentRequest[]
   adjustmentRequests: RoutineAdjustmentRequest[]
   trainersByRoutine: Record<number, TrainerOption[]>
   isSubmittingAdjustment: boolean
   isSubmittingRoutineRequest?: boolean
+  isLoadingAvailableRoutines?: boolean
   onLoadTrainersForRoutine: (routineId: number) => Promise<TrainerOption[]>
   onLoadAvailableRoutines?: (programId: number) => Promise<void>
   onRequestAdjustment: (
     input: RequestRoutineAdjustmentInput,
   ) => Promise<RoutineAdjustmentRequest>
   onCancelAdjustment: (requestId: number) => Promise<RoutineAdjustmentRequest>
-  onRequestRoutineAssignment?: (
-    clientId: number,
-    routineId: number,
-  ) => Promise<void>
+  onRequestRoutineAssignment?: (routineId: number) => Promise<void>
   onCancelRoutineAssignment?: (requestId: number) => Promise<void>
   onGoToSessions: () => void
 }
+
+const NO_PROGRAMS: ClientProgram[] = []
 
 const ADJUSTMENT_STATUS_STYLES: Record<AdjustmentRequestStatus, string> = {
   Pendiente: 'bg-amber-50 text-amber-700',
@@ -57,12 +61,20 @@ const ADJUSTMENT_STATUS_STYLES: Record<AdjustmentRequestStatus, string> = {
  */
 function ClientRoutines({
   routines,
+  enrolledPrograms = NO_PROGRAMS,
+  availableRoutines = [],
+  routineAssignmentRequests = [],
   adjustmentRequests,
   trainersByRoutine,
   isSubmittingAdjustment,
+  isSubmittingRoutineRequest = false,
+  isLoadingAvailableRoutines = false,
   onLoadTrainersForRoutine,
+  onLoadAvailableRoutines,
   onRequestAdjustment,
   onCancelAdjustment,
+  onRequestRoutineAssignment,
+  onCancelRoutineAssignment,
   onGoToSessions,
 }: ClientRoutinesProps) {
   const [selectedRoutineId, setSelectedRoutineId] = useState<number | null>(null)
@@ -72,6 +84,27 @@ function ClientRoutines({
   const [formSuccess, setFormSuccess] = useState<string | null>(null)
   const [cancelTarget, setCancelTarget] =
     useState<RoutineAdjustmentRequest | null>(null)
+  const [assignmentProgramId, setAssignmentProgramId] = useState<number | ''>('')
+  const [assignmentError, setAssignmentError] = useState<string | null>(null)
+  const [assignmentSuccess, setAssignmentSuccess] = useState<string | null>(
+    null,
+  )
+  const [assignmentCancelTarget, setAssignmentCancelTarget] =
+    useState<ClientRoutineAssignmentRequest | null>(null)
+
+  useEffect(() => {
+    if (!onLoadAvailableRoutines || enrolledPrograms.length === 0) return
+    const initialProgram =
+      enrolledPrograms.find((program) => program.state === 'Activo') ??
+      enrolledPrograms[0]
+    void onLoadAvailableRoutines(initialProgram.programId)
+  }, [enrolledPrograms, onLoadAvailableRoutines])
+
+  const activeAssignmentProgramId =
+    assignmentProgramId ||
+    enrolledPrograms.find((program) => program.state === 'Activo')?.programId ||
+    enrolledPrograms[0]?.programId ||
+    ''
 
   const currentRoutine =
     routines.find((routine) => routine.id === selectedRoutineId) ??
@@ -147,20 +180,209 @@ function ClientRoutines({
     }
   }
 
+  const handleSelectAssignmentProgram = (value: string) => {
+    const programId = Number(value)
+    setAssignmentProgramId(programId || '')
+    setAssignmentError(null)
+    setAssignmentSuccess(null)
+    if (programId && onLoadAvailableRoutines) {
+      void onLoadAvailableRoutines(programId)
+    }
+  }
+
+  const handleRequestRoutineAssignment = async (routineId: number) => {
+    if (!onRequestRoutineAssignment) return
+    setAssignmentError(null)
+    setAssignmentSuccess(null)
+    try {
+      await onRequestRoutineAssignment(routineId)
+      setAssignmentSuccess('Solicitud de asignación enviada.')
+    } catch (error) {
+      setAssignmentError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo enviar la solicitud de asignación.',
+      )
+    }
+  }
+
+  const handleConfirmAssignmentCancel = async () => {
+    if (!assignmentCancelTarget || !onCancelRoutineAssignment) return
+    setAssignmentError(null)
+    setAssignmentSuccess(null)
+    try {
+      await onCancelRoutineAssignment(assignmentCancelTarget.id)
+      setAssignmentSuccess('Solicitud de asignación cancelada.')
+    } catch (error) {
+      setAssignmentError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo cancelar la solicitud de asignación.',
+      )
+    } finally {
+      setAssignmentCancelTarget(null)
+    }
+  }
+
+  const assignmentSection = onRequestRoutineAssignment ? (
+    <section className="rounded-2xl border border-[#e3ecea] bg-white p-5 sm:p-6 print:hidden">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-xl bg-[#eaf5f3] text-[#008d82]">
+          <ClipboardList size={19} />
+        </span>
+        <div>
+          <h2 className="font-bold text-[#214c48]">
+            Solicitar una rutina aprobada
+          </h2>
+          <p className="mt-0.5 text-xs text-[#91a29f]">
+            El jefe de sala asignará la rutina que solicites
+          </p>
+        </div>
+      </div>
+
+      {enrolledPrograms.length === 0 ? (
+        <p className="text-xs text-[#718783]">
+          Inscríbete a un programa para poder solicitar una de sus rutinas.
+        </p>
+      ) : (
+        <div className="text-xs font-semibold text-[#52716d]">
+          <span className="mb-2 block">Programa</span>
+          <CustomSelect
+            value={String(activeAssignmentProgramId)}
+            placeholder="Selecciona un programa"
+            options={enrolledPrograms.map((program) => ({
+              value: String(program.programId),
+              label: program.programName,
+            }))}
+            onChange={handleSelectAssignmentProgram}
+          />
+        </div>
+      )}
+
+      {activeAssignmentProgramId !== '' && (
+        <div className="mt-4">
+          {isLoadingAvailableRoutines ? (
+            <p className="text-xs text-[#91a29f]">
+              Cargando rutinas disponibles…
+            </p>
+          ) : availableRoutines.length === 0 ? (
+            <p className="text-xs text-[#91a29f]">
+              No hay rutinas aprobadas sin asignar en este programa.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {availableRoutines.map((routine) => {
+                const hasPendingRequest = routineAssignmentRequests.some(
+                  (request) => request.routineId === routine.id,
+                )
+                return (
+                  <li
+                    key={routine.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#edf2f1] bg-[#f8fbfa] px-3.5 py-3"
+                  >
+                    <span className="text-xs font-bold text-[#214c48]">
+                      {routine.name}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSubmittingRoutineRequest || hasPendingRequest}
+                      onClick={() =>
+                        void handleRequestRoutineAssignment(routine.id)
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#008d82] transition hover:text-[#004c4c] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Send size={14} />
+                      {hasPendingRequest
+                        ? 'Solicitud pendiente'
+                        : 'Solicitar asignación'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {routineAssignmentRequests.length > 0 && (
+        <div className="mt-5 border-t border-[#edf2f1] pt-4">
+          <h3 className="text-xs font-bold text-[#214c48]">
+            Mis solicitudes de asignación
+          </h3>
+          <div className="mt-2 space-y-2">
+            {routineAssignmentRequests.map((request) => (
+              <div
+                key={request.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f8fbfa] px-3.5 py-2.5"
+              >
+                <span className="text-xs text-[#315652]">
+                  <strong>{request.routineName}</strong> · {request.type} ·{' '}
+                  {formatDate(request.date)}
+                </span>
+                {onCancelRoutineAssignment && (
+                  <button
+                    type="button"
+                    disabled={isSubmittingRoutineRequest}
+                    onClick={() => setAssignmentCancelTarget(request)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 transition hover:text-rose-700 disabled:opacity-50"
+                  >
+                    <XCircle size={14} /> Cancelar asignación
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {assignmentError && (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+        >
+          {assignmentError}
+        </p>
+      )}
+
+      {assignmentSuccess && (
+        <p
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+        >
+          <CheckCircle2 size={15} className="shrink-0" />
+          {assignmentSuccess}
+        </p>
+      )}
+    </section>
+  ) : null
+
   if (routines.length === 0) {
     return (
-      <section className="rounded-2xl border border-[#e3ecea] bg-white p-8 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf5f3] text-[#008d82]">
-          <ClipboardList size={26} />
-        </span>
-        <h2 className="mt-4 text-lg font-bold text-[#214c48]">
-          Sin rutinas asignadas todavía
-        </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-[#718783]">
-          Cuando un entrenador genere y el jefe de sala apruebe tu plan de
-          entrenamiento, podrás consultarlo aquí al instante.
-        </p>
-      </section>
+      <div className="space-y-6">
+        <section className="rounded-2xl border border-[#e3ecea] bg-white p-8 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf5f3] text-[#008d82]">
+            <ClipboardList size={26} />
+          </span>
+          <h2 className="mt-4 text-lg font-bold text-[#214c48]">
+            Sin rutinas asignadas todavía
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[#718783]">
+            Cuando un entrenador genere y el jefe de sala apruebe tu plan de
+            entrenamiento, podrás consultarlo aquí al instante.
+          </p>
+        </section>
+        {assignmentSection}
+        {assignmentCancelTarget && (
+          <ConfirmDialog
+            title="Cancelar solicitud de asignación"
+            message={`¿Deseas cancelar la solicitud de la rutina «${assignmentCancelTarget.routineName}»?`}
+            confirmLabel="Sí, cancelar solicitud"
+            confirmTone="danger"
+            onConfirm={() => void handleConfirmAssignmentCancel()}
+            onCancel={() => setAssignmentCancelTarget(null)}
+          />
+        )}
+      </div>
     )
   }
 
@@ -202,6 +424,8 @@ function ClientRoutines({
           </div>
         </div>
       </section>
+
+      {assignmentSection}
 
       {currentRoutine && (
         <div className="grid gap-6 xl:grid-cols-[1.55fr_1fr] print:block">
@@ -485,6 +709,17 @@ function ClientRoutines({
           confirmTone="danger"
           onConfirm={() => void handleConfirmCancel()}
           onCancel={() => setCancelTarget(null)}
+        />
+      )}
+
+      {assignmentCancelTarget && (
+        <ConfirmDialog
+          title="Cancelar solicitud de asignación"
+          message={`¿Deseas cancelar la solicitud de la rutina «${assignmentCancelTarget.routineName}»?`}
+          confirmLabel="Sí, cancelar solicitud"
+          confirmTone="danger"
+          onConfirm={() => void handleConfirmAssignmentCancel()}
+          onCancel={() => setAssignmentCancelTarget(null)}
         />
       )}
     </div>
