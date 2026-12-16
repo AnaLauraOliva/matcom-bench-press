@@ -1,8 +1,10 @@
 import type {
   AdminReportRepository,
+  ReportFilters,
 } from '../../../application/ports/AdminReportRepository'
 import type {
   AdjustmentPerformanceReport,
+  AdminProgressReport,
   ExerciseAbandonmentReport,
   GeneratedRoutinesReport,
   IntensityPerformanceReport,
@@ -18,11 +20,191 @@ const VALIDATORS: ReportValidator[] = [
   { id: 4, name: 'María González' },
   { id: 5, name: 'Satoru Gojo' },
 ]
+const CLIENTS: ReportValidator[] = [
+  { id: 9, name: 'Light Yagami' },
+  { id: 15, name: 'Sofía Herrera' },
+]
 
 /** Datos de ejemplo para explorar el panel sin backend. */
 export class MockAdminReportRepository implements AdminReportRepository {
   async getValidators(): Promise<ReportValidator[]> {
     return VALIDATORS
+  }
+
+  async getClients(): Promise<ReportValidator[]> {
+    return CLIENTS
+  }
+
+  async getProgressReport(
+    filters?: ReportFilters & {
+      clientId?: number
+      programId?: number
+      routineId?: number
+    },
+  ): Promise<AdminProgressReport> {
+    const selectedClient =
+      filters?.clientId !== undefined
+        ? (CLIENTS.find((item) => item.id === filters.clientId) ?? null)
+        : null
+
+    const byClientAll = [
+      {
+        clientId: 9,
+        clientName: 'Light Yagami',
+        sessions: 3,
+        totalMinutes: 200,
+        averageDurationMinutes: 66.7,
+        averageCompletionRate: 93.3,
+        completedExercises: 12,
+        executedExercises: 13,
+        totalRoutineExercises: 13,
+        firstSessionDate: '2026-10-15T00:00:00.000Z',
+        lastSessionDate: '2026-10-19T00:00:00.000Z',
+      },
+      {
+        clientId: 15,
+        clientName: 'Sofía Herrera',
+        sessions: 2,
+        totalMinutes: 115,
+        averageDurationMinutes: 57.5,
+        averageCompletionRate: 83.5,
+        completedExercises: 5,
+        executedExercises: 6,
+        totalRoutineExercises: 6,
+        firstSessionDate: '2026-12-03T00:00:00.000Z',
+        lastSessionDate: '2026-12-10T00:00:00.000Z',
+      },
+    ]
+
+    const byClient = selectedClient
+      ? byClientAll.filter((item) => item.clientId === selectedClient.id)
+      : byClientAll
+
+    return {
+      client: selectedClient
+        ? { id: selectedClient.id, name: selectedClient.name ?? '' }
+        : null,
+      summary: {
+        sessions: byClient.reduce((sum, item) => sum + item.sessions, 0),
+        totalMinutes: byClient.reduce((sum, item) => sum + item.totalMinutes, 0),
+        averageDurationMinutes: selectedClient ? 66.7 : 63,
+        averageCompletionRate: selectedClient ? 93.3 : 89.4,
+        completedExercises: byClient.reduce(
+          (sum, item) => sum + item.completedExercises,
+          0,
+        ),
+        executedExercises: byClient.reduce(
+          (sum, item) => sum + item.executedExercises,
+          0,
+        ),
+        totalRoutineExercises: byClient.reduce(
+          (sum, item) => sum + item.totalRoutineExercises,
+          0,
+        ),
+        firstSessionDate: '2026-10-15T00:00:00.000Z',
+        lastSessionDate: '2026-12-10T00:00:00.000Z',
+      },
+      byProgram: [
+        {
+          programId: 1,
+          programName: 'Hipertrofia inicial',
+          sessions: 4,
+          totalMinutes: 265,
+          averageDurationMinutes: 66.3,
+          averageCompletionRate: 86.8,
+          completedExercises: 14,
+          executedExercises: 16,
+          totalRoutineExercises: 16,
+          firstSessionDate: '2026-10-17T00:00:00.000Z',
+          lastSessionDate: '2026-12-10T00:00:00.000Z',
+        },
+        {
+          programId: 2,
+          programName: 'Resistencia general',
+          sessions: 1,
+          totalMinutes: 50,
+          averageDurationMinutes: 50,
+          averageCompletionRate: 100,
+          completedExercises: 3,
+          executedExercises: 3,
+          totalRoutineExercises: 3,
+          firstSessionDate: '2026-10-15T00:00:00.000Z',
+          lastSessionDate: '2026-10-15T00:00:00.000Z',
+        },
+      ],
+      byMonth: [
+        {
+          month: '2026-10',
+          sessions: 3,
+          totalMinutes: 200,
+          averageDurationMinutes: 66.7,
+          averageCompletionRate: 93.3,
+          completedExercises: 12,
+          executedExercises: 13,
+          totalRoutineExercises: 13,
+          firstSessionDate: '2026-10-15T00:00:00.000Z',
+          lastSessionDate: '2026-10-19T00:00:00.000Z',
+        },
+        {
+          month: '2026-12',
+          sessions: 2,
+          totalMinutes: 115,
+          averageDurationMinutes: 57.5,
+          averageCompletionRate: 83.5,
+          completedExercises: 5,
+          executedExercises: 6,
+          totalRoutineExercises: 6,
+          firstSessionDate: '2026-12-03T00:00:00.000Z',
+          lastSessionDate: '2026-12-10T00:00:00.000Z',
+        },
+      ],
+      byRoutine: [
+        {
+          routineId: 1,
+          routineName: 'Fuerza cuerpo completo',
+          sessions: 2,
+          totalMinutes: 150,
+          averageDurationMinutes: 75,
+          averageCompletionRate: 90,
+          completedExercises: 9,
+          executedExercises: 10,
+          totalRoutineExercises: 10,
+          firstSessionDate: '2026-10-17T00:00:00.000Z',
+          lastSessionDate: '2026-10-19T00:00:00.000Z',
+        },
+      ],
+      byClient,
+      recentSessions: [
+        {
+          id: 4,
+          clientId: 15,
+          clientName: 'Sofía Herrera',
+          routineId: 7,
+          routineName: 'Empuje y tracción',
+          date: '2026-12-10T00:00:00.000Z',
+          durationMinutes: 55,
+          completionRate: 100,
+          executedExercises: 3,
+          completedExercises: 3,
+          totalRoutineExercises: 3,
+        },
+        {
+          id: 1,
+          clientId: 9,
+          clientName: 'Light Yagami',
+          routineId: 1,
+          routineName: 'Fuerza cuerpo completo',
+          date: '2026-10-19T00:00:00.000Z',
+          durationMinutes: 80,
+          completionRate: 100,
+          executedExercises: 5,
+          completedExercises: 5,
+          totalRoutineExercises: 5,
+        },
+      ].filter((item) =>
+        selectedClient ? item.clientId === selectedClient.id : true,
+      ),
+    }
   }
 
   async getGeneratedRoutines(

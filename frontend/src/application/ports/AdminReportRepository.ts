@@ -1,5 +1,6 @@
 import type {
   AdjustmentPerformanceReport,
+  AdminProgressReport,
   ExerciseAbandonmentReport,
   GeneratedRoutinesReport,
   IntensityPerformanceReport,
@@ -13,6 +14,41 @@ import type {
 
 export type { ReportFilters } from '../../domain/entities/AdminReports'
 
+/** Parámetros necesarios para descargar en PDF cualquiera de los 9 reportes. */
+export type AdminReportPdfRequest =
+  | {
+      tab: 'progress'
+      filters?: ReportFilters & {
+        clientId?: number
+        programId?: number
+        routineId?: number
+      }
+    }
+  | { tab: 'generated'; programId: number; filters?: ReportFilters }
+  | { tab: 'popular'; programId: number }
+  | {
+      tab: 'validations'
+      validatorId: number
+      filters?: ReportFilters & { state?: 'Aprobada' | 'Rechazada' }
+    }
+  | {
+      tab: 'performance'
+      filters?: ReportFilters & { routineId?: number }
+    }
+  | { tab: 'comparison'; ids: readonly number[] }
+  | {
+      tab: 'intensity'
+      filters?: ReportFilters & { programId?: number }
+    }
+  | {
+      tab: 'abandonment'
+      filters?: ReportFilters & { programId?: number }
+    }
+  | {
+      tab: 'adjustments'
+      filters?: ReportFilters & { programId?: number }
+    }
+
 /**
  * Consultas de los reportes globales disponibles para el administrador.
  *
@@ -22,6 +58,18 @@ export type { ReportFilters } from '../../domain/entities/AdminReports'
 export interface AdminReportRepository {
   /** Jefes de sala que pueden aparecer en el reporte de validaciones. */
   getValidators(): Promise<ReportValidator[]>
+
+  /** Clientes activos/registrados para filtrar el reporte general de progreso. */
+  getClients(): Promise<ReportValidator[]>
+
+  /** Reporte general o individual de progreso de clientes (`GET /api/report/progress`). */
+  getProgressReport(
+    filters?: ReportFilters & {
+      clientId?: number
+      programId?: number
+      routineId?: number
+    },
+  ): Promise<AdminProgressReport>
 
   /** RF-22: rutinas generadas automáticamente para un programa. */
   getGeneratedRoutines(
@@ -60,4 +108,10 @@ export interface AdminReportRepository {
   getAdjustmentPerformance(
     filters?: ReportFilters & { programId?: number },
   ): Promise<AdjustmentPerformanceReport>
+
+  /** Descarga el reporte directamente en PDF desde el backend (`?format=pdf`). */
+  downloadReportPdf?(
+    request: AdminReportPdfRequest,
+    fallbackFileName: string,
+  ): Promise<void>
 }

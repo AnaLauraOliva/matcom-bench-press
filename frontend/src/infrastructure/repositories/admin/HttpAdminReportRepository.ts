@@ -1,10 +1,13 @@
 import apiClient from '../../http/apiClient'
+import { downloadReportPdf as fetchPdfFromApi } from '../../http/downloadReportPdf'
 import type {
+  AdminReportPdfRequest,
   AdminReportRepository,
   ReportFilters,
 } from '../../../application/ports/AdminReportRepository'
 import type {
   AdjustmentPerformanceReport,
+  AdminProgressReport,
   ExerciseAbandonmentReport,
   GeneratedRoutineRow,
   GeneratedRoutinesReport,
@@ -19,6 +22,7 @@ import type {
 import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 
 const PAGE_LIMIT = 100
+const PROGRESS_RECENT_LIMIT = 50
 
 type ApiPage<T> = {
   items: T[]
@@ -33,6 +37,11 @@ type ApiTrainer = {
   trainerId: number
   name: string
   isHeadTrainer: boolean
+}
+
+type ApiClientUser = {
+  idUser: number
+  name: string
 }
 
 /** Elimina los filtros sin valor para no enviar parámetros vacíos al backend. */
@@ -138,6 +147,53 @@ export class HttpAdminReportRepository implements AdminReportRepository {
     }
   }
 
+  async getClients(): Promise<ReportValidator[]> {
+    try {
+      const firstPage = await apiClient.get<ApiPage<ApiClientUser>>('/users', {
+        params: { page: 1, limit: PAGE_LIMIT, role: 'CLIENT' },
+      })
+
+      const remainingPages = await Promise.all(
+        Array.from(
+          { length: Math.max(0, (firstPage.data.totalPages ?? 1) - 1) },
+          (_, index) =>
+            apiClient
+              .get<ApiPage<ApiClientUser>>('/users', {
+                params: {
+                  page: index + 2,
+                  limit: PAGE_LIMIT,
+                  role: 'CLIENT',
+                },
+              })
+              .then((response) => response.data),
+        ),
+      )
+
+      return [firstPage.data, ...remainingPages]
+        .flatMap((page) => page.items)
+        .map((client) => ({ id: client.idUser, name: client.name }))
+        .sort((left, right) =>
+          (left.name ?? '').localeCompare(right.name ?? '', 'es'),
+        )
+    } catch (error) {
+      throw extractApiError(error, 'No se pudo cargar la lista de clientes.')
+    }
+  }
+
+  getProgressReport(
+    filters?: ReportFilters & {
+      clientId?: number
+      programId?: number
+      routineId?: number
+    },
+  ): Promise<AdminProgressReport> {
+    return request(
+      '/report/progress',
+      { ...reportParams(filters), recentLimit: PROGRESS_RECENT_LIMIT },
+      'No se pudo cargar el reporte general de progreso.',
+    )
+  }
+
   getGeneratedRoutines(
     programId: number,
     filters?: ReportFilters,
@@ -234,5 +290,70 @@ export class HttpAdminReportRepository implements AdminReportRepository {
       reportParams(filters),
       'No se pudo cargar el reporte de desempeño tras ajustes.',
     )
+  }
+
+  downloadReportPdf(
+    pdfRequest: AdminReportPdfRequest,
+    fallbackFileName: string,
+  ): Promise<void> {
+    switch (pdfRequest.tab) {
+      case 'progress':
+        return fetchPdfFromApi(
+          '/report/progress',
+          {
+            ...reportParams(pdfRequest.filters),
+            recentLimit: PROGRESS_RECENT_LIMIT,
+          },
+          fallbackFileName,
+        )
+      case 'generated':
+        return fetchPdfFromApi(
+          '/report/routine',
+          { ...reportParams(pdfRequest.filters), programId: pdfRequest.programId },
+          fallbackFileName,
+        )
+      case 'popular':
+        return fetchPdfFromApi(
+          `/programs/${pdfRequest.programId}/top-exercises`,
+          {},
+          fallbackFileName,
+        )
+      case 'validations':
+        return fetchPdfFromApi(
+          `/validators/${pdfRequest.validatorId}/routines`,
+          reportParams(pdfRequest.filters),
+          fallbackFileName,
+        )
+      case 'performance':
+        return fetchPdfFromApi(
+          '/report/routine-performance',
+          reportParams(pdfRequest.filters),
+          fallbackFileName,
+        )
+      case 'comparison':
+        return fetchPdfFromApi(
+          '/routines/comparison',
+          { ids: pdfRequest.ids.join(',') },
+          fallbackFileName,
+        )
+      case 'intensity':
+        return fetchPdfFromApi(
+          '/report/intensity-performance',
+          reportParams(pdfRequest.filters),
+          fallbackFileName,
+        )
+      case 'abandonment':
+        return fetchPdfFromApi(
+          '/report/exercise-abandonment',
+          reportParams(pdfRequest.filters),
+          fallbackFileName,
+        )
+      case 'adjustments':
+        return fetchPdfFromApi(
+          '/report/adjustment-performance',
+          reportParams(pdfRequest.filters),
+          fallbackFileName,
+        )
+    }
   }
 }

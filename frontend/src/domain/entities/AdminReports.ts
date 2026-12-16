@@ -30,6 +30,53 @@ export type ReportFilters = {
   sortOrder?: 'asc' | 'desc'
 }
 
+/** Métricas comunes de progreso general o agrupado (`GET /api/report/progress`). */
+export type ProgressMetrics = {
+  sessions: number
+  totalMinutes: number
+  averageDurationMinutes: number
+  averageCompletionRate: number
+  completedExercises: number
+  executedExercises: number
+  totalRoutineExercises: number
+  firstSessionDate: string | null
+  lastSessionDate: string | null
+}
+
+/** Reporte global de progreso para el administrador (`GET /api/report/progress`). */
+export type AdminProgressReport = {
+  client: { id: number; name: string } | null
+  summary: ProgressMetrics
+  byProgram: (ProgressMetrics & {
+    programId: number
+    programName: string
+  })[]
+  byMonth: (ProgressMetrics & {
+    month: string
+  })[]
+  byRoutine: (ProgressMetrics & {
+    routineId: number
+    routineName: string
+  })[]
+  byClient: (ProgressMetrics & {
+    clientId: number
+    clientName: string
+  })[]
+  recentSessions: {
+    id: number
+    clientId: number
+    clientName: string
+    routineId: number
+    routineName: string
+    date: string
+    durationMinutes: number
+    completionRate: number
+    executedExercises: number
+    completedExercises: number
+    totalRoutineExercises: number
+  }[]
+}
+
 /** Fila del reporte de rutinas generadas automáticamente (RF-22). */
 export type GeneratedRoutineRow = {
   routineId: number
@@ -333,6 +380,7 @@ export type AdjustmentPerformanceReport = {
 
 /** Unión de los reportes que puede mostrar el panel. */
 export type AdminReport =
+  | AdminProgressReport
   | GeneratedRoutinesReport
   | TopExercisesReport
   | ValidationsReport
