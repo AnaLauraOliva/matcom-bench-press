@@ -19,6 +19,9 @@ pids
 # Coverage
 coverage/
 
+# Respaldos de bases de datos
+backups/
+
 # Build outputs (Ojo: quitamos el / del inicio para que aplique a todo el proyecto)
 dist/
 dist-ssr/

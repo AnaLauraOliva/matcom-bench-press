@@ -6,7 +6,7 @@ ROOT := $(CURDIR)
 LOGS := $(ROOT)/logs
 PIDS := $(ROOT)/pids
 
-.PHONY: help install start stop stop-processes check-env check-container check-docker db-migrate db-seed mongo-seed mongo-check mongo-fix db-studio check reset
+.PHONY: help install start stop stop-processes check-env check-container check-docker db-migrate db-seed mongo-seed mongo-check mongo-fix db-backup db-backup-weekly db-restore perf db-studio check reset
 
 help:
 	@echo "Uso: make <objetivo>"
@@ -19,6 +19,10 @@ help:
 	@echo "  mongo-seed     Carga estructuras de rutina en MongoDB"
 	@echo "  mongo-check    Informa rutinas y estructuras inconsistentes (no borra)"
 	@echo "  mongo-fix      Elimina estructuras huérfanas en MongoDB"
+	@echo "  db-backup      Respaldo completo diario de PostgreSQL y MongoDB"
+	@echo "  db-backup-weekly Respaldo completo semanal de PostgreSQL y MongoDB"
+	@echo "  db-restore     Restaura un respaldo (ARGS=\"--from <ruta> --yes\")"
+	@echo "  perf           Ejecuta la prueba de rendimiento con k6 (p95 < 200 ms)"
 	@echo "  db-studio      Abre Prisma Studio"
 	@echo "  check          Typecheck, lint y build de ambos proyectos"
 	@echo "  reset          Borra la BD y la reconstruye (DESTRUCTIVO)"
@@ -96,6 +100,33 @@ mongo-check:
 
 mongo-fix:
 	cd backend && npm run mongo:consistency:fix
+
+db-backup:
+	cd backend && npm run db:backup
+
+db-backup-weekly:
+	cd backend && npm run db:backup:weekly
+
+db-restore:
+	cd backend && npm run db:restore -- $(ARGS)
+
+perf:
+	@if command -v k6 >/dev/null 2>&1; then \
+		cd backend && \
+		BASE_URL="$(or $(BASE_URL),http://localhost:3000)" \
+		VUS="$(or $(VUS),10)" \
+		PERF_EMAIL="$(or $(PERF_EMAIL),diana.admin@gym.test)" \
+		PERF_PASSWORD="$(or $(PERF_PASSWORD),Dimoon2!)" \
+		k6 run performance/k6-load.js; \
+	else \
+		docker run --rm --network host \
+			-e BASE_URL="$(or $(BASE_URL),http://localhost:3000)" \
+			-e VUS="$(or $(VUS),10)" \
+			-e PERF_EMAIL="$(or $(PERF_EMAIL),diana.admin@gym.test)" \
+			-e PERF_PASSWORD="$(or $(PERF_PASSWORD),Dimoon2!)" \
+			-v "$(ROOT)/backend/performance:/scripts:ro" \
+			grafana/k6 run /scripts/k6-load.js; \
+	fi
 
 db-studio:
 	cd backend && npm run prisma:studio
