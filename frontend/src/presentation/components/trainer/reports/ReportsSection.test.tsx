@@ -28,6 +28,10 @@ const {
   getProgramRoutines,
   compareRoutines,
   exportComparisonPdf,
+  getIntensityPerformance,
+  getExerciseAbandonment,
+  getAdjustmentPerformance,
+  downloadReportPdf,
 } = vi.hoisted(() => ({
   getProgressReport: vi.fn(),
   getGeneratedRoutinesReport: vi.fn(),
@@ -39,6 +43,10 @@ const {
   getProgramRoutines: vi.fn(),
   compareRoutines: vi.fn(),
   exportComparisonPdf: vi.fn(),
+  getIntensityPerformance: vi.fn(),
+  getExerciseAbandonment: vi.fn(),
+  getAdjustmentPerformance: vi.fn(),
+  downloadReportPdf: vi.fn(),
 }))
 
 vi.mock('../../../../infrastructure/repositories/clients/clientRepositoryFactory', () => ({
@@ -82,6 +90,18 @@ vi.mock(
       getProgramRoutines,
       compare: compareRoutines,
       exportPdf: exportComparisonPdf,
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../../infrastructure/repositories/admin/adminReportRepositoryFactory',
+  () => ({
+    createAdminReportRepository: () => ({
+      getIntensityPerformance,
+      getExerciseAbandonment,
+      getAdjustmentPerformance,
+      downloadReportPdf,
     }),
   }),
 )
@@ -376,6 +396,65 @@ const COMPARISON = {
   },
 }
 
+const ANALYSIS_INTENSITY = {
+  programs: [
+    {
+      programId: 1,
+      programName: 'Hipertrofia inicial',
+      sessions: 2,
+      clients: 1,
+      correlation: {
+        coefficient: 0.5,
+        strength: 'MODERADA',
+        direction: 'POSITIVA',
+        dataPoints: 2,
+        explanation: 'Explicación de prueba.',
+      },
+      byIntensity: [
+        {
+          intensity: 'MEDIA',
+          level: 2,
+          clients: 1,
+          plannedExercises: 2,
+          completedExercises: 1,
+          averagePerformance: 50,
+        },
+      ],
+      points: [],
+    },
+  ],
+  comparison: [],
+}
+
+const ANALYSIS_ABANDONMENT = {
+  generatedAt: '2026-12-13T10:00:00.000Z',
+  period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+  summary: {
+    exercisesAnalyzed: 1,
+    assignments: 1,
+    abandonedAssignments: 1,
+    abandonmentRate: 100,
+  },
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 5,
+      name: 'Press de banca',
+      creator: { id: 3, name: 'Carlos Pérez' },
+      programs: [{ id: 1, name: 'Hipertrofia inicial' }],
+      assignedClients: 1,
+      abandonedClients: 1,
+      abandonmentRate: 100,
+    },
+  ],
+}
+
+const ANALYSIS_ADJUSTMENTS = {
+  rows: [],
+  byLocationProgram: [],
+  summary: { total: 0, above: 0, equal: 0, below: 0, noData: 0 },
+}
+
 const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
   validator: { id: 6, name: 'Satoru Gojo' },
   validations: [
@@ -443,12 +522,19 @@ beforeEach(() => {
   compareRoutines.mockReset()
   compareRoutines.mockResolvedValue(COMPARISON)
   exportComparisonPdf.mockReset()
+  getIntensityPerformance.mockReset()
+  getIntensityPerformance.mockResolvedValue(ANALYSIS_INTENSITY)
+  getExerciseAbandonment.mockReset()
+  getExerciseAbandonment.mockResolvedValue(ANALYSIS_ABANDONMENT)
+  getAdjustmentPerformance.mockReset()
+  getAdjustmentPerformance.mockResolvedValue(ANALYSIS_ADJUSTMENTS)
+  downloadReportPdf.mockReset()
 })
 
 describe('ReportsSection', () => {
   // El caso de uso reenvía también dateFrom/dateTo al repositorio; estas
   // pruebas no filtran por fecha, así que llegan como undefined.
-  it('muestra Progreso de clientes por defecto y Análisis de rendimiento como marcador', () => {
+  it('muestra Progreso de clientes por defecto y Análisis de programas con el componente reutilizable', async () => {
     renderSection()
 
     expect(
@@ -457,18 +543,80 @@ describe('ReportsSection', () => {
     expect(
       screen.getByRole('tabpanel', { name: 'Progreso de clientes' }),
     ).toBeVisible()
+    expect(
+      screen.queryByRole('tab', { name: 'Análisis de rendimiento' }),
+    ).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Análisis de rendimiento' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Análisis de programas' }))
 
     const panel = screen.getByRole('tabpanel', {
-      name: 'Análisis de rendimiento',
+      name: 'Análisis de programas',
     })
     expect(panel).toBeVisible()
     expect(
       within(panel).getByText(
-        'Esta subsección estará disponible próximamente.',
+        'Solo puedes analizar los programas que atiendes.',
       ),
     ).toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('heading', {
+        name: 'Intensidad y desempeño',
+      }),
+    ).toBeInTheDocument()
+    expect(getIntensityPerformance).toHaveBeenCalledWith({ programId: 1 })
+    expect(getExerciseAbandonment).toHaveBeenCalledWith({ programId: 1 })
+    expect(getAdjustmentPerformance).toHaveBeenCalledWith({ programId: 1 })
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del análisis de programas',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia general' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('solo ofrece en Análisis de programas los programas que el entrenador puede generar', async () => {
+    renderSection(undefined, {
+      id: 3,
+      name: 'Carlos Pérez',
+      role: 'TRAINER',
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Análisis de programas' }))
+
+    const panel = screen.getByRole('tabpanel', {
+      name: 'Análisis de programas',
+    })
+    expect(
+      within(panel).getByText(
+        'Solo puedes analizar los programas que atiendes.',
+      ),
+    ).toBeInTheDocument()
+    await within(panel).findByRole('heading', {
+      name: 'Intensidad y desempeño',
+    })
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del análisis de programas',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia inicial' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Resistencia general' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(panel).queryByRole('option', { name: 'Preparación deportiva' }),
+    ).not.toBeInTheDocument()
   })
 
   it('muestra Comparación de rutinas con el componente reutilizable para el jefe de sala', async () => {
@@ -482,7 +630,7 @@ describe('ReportsSection', () => {
     expect(panel).toBeVisible()
     expect(
       within(panel).getByText(
-        'Solo puedes comparar rutinas de los programas que puedes generar o validar.',
+        'Solo puedes comparar rutinas de los programas que atiendes.',
       ),
     ).toBeInTheDocument()
     expect(
@@ -523,7 +671,7 @@ describe('ReportsSection', () => {
     })
     expect(
       within(panel).getByText(
-        'Solo puedes comparar rutinas de los programas que puedes generar.',
+        'Solo puedes comparar rutinas de los programas que atiendes.',
       ),
     ).toBeInTheDocument()
     await within(panel).findByRole('heading', {
@@ -602,7 +750,7 @@ describe('ReportsSection', () => {
     const panel = screen.getByRole('tabpanel', { name: 'Ejercicios populares' })
     expect(
       within(panel).getByText(
-        'Solo puedes ver los ejercicios populares de los programas que puedes generar.',
+        'Solo puedes ver los ejercicios populares de los programas que atiendes.',
       ),
     ).toBeInTheDocument()
     await within(panel).findByRole('table', {

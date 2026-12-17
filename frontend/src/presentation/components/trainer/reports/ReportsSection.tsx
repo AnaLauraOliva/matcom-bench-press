@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3 } from 'lucide-react'
 
 import type { UserRole } from '../../../../application/dtos/auth'
 import { GetClientProgressReport } from '../../../../application/use-cases/clients/GetClientProgressReport'
@@ -21,15 +20,12 @@ import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
 import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../../reports/PopularExercisesReport'
+import ProgramAnalysisReport from '../../reports/ProgramAnalysisReport'
 import RoutineComparisonReport from '../../reports/RoutineComparisonReport'
 import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
 const clientRepository = createClientRepository()
 const getClientProgressReport = new GetClientProgressReport(clientRepository)
-
-const PLACEHOLDER_TABS = [
-  { id: 'performance', label: 'Análisis de rendimiento' },
-] as const
 
 const TABS = [
   { id: 'progress', label: 'Progreso de clientes' },
@@ -37,7 +33,7 @@ const TABS = [
   { id: 'popular', label: 'Ejercicios populares' },
   { id: 'validation', label: 'Validación' },
   { id: 'comparison', label: 'Comparación de rutinas' },
-  { id: 'performance', label: 'Análisis de rendimiento' },
+  { id: 'analysis', label: 'Análisis de programas' },
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
@@ -45,9 +41,9 @@ type ReportsTab = (typeof TABS)[number]['id']
 /**
  * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
  * cliente dentro de los programas que el entrenador atiende, Rutinas generadas
- * usa esos mismos programas, Ejercicios populares y Comparación de rutinas se
- * limitan según el rol, Validación muestra las validaciones propias del jefe
- * de sala y Análisis de rendimiento queda como marcador de próxima funcionalidad.
+ * usa esos mismos programas, Ejercicios populares, Comparación de rutinas y
+ * Análisis de programas se limitan según el rol, y Validación muestra las
+ * validaciones propias del jefe de sala.
  */
 function ReportsSection({
   enrollments,
@@ -98,11 +94,9 @@ function ReportsSection({
   const popularProgramScopeMessage =
     viewer.role === 'ADMIN'
       ? undefined
-      : viewer.role === 'HEAD_TRAINER'
-        ? 'Solo puedes ver los ejercicios populares de los programas que atiendes.'
-        : 'Solo puedes ver los ejercicios populares de los programas que puedes generar.'
+      : 'Solo puedes ver los ejercicios populares de los programas que atiendes.'
 
-  const comparisonPrograms = useMemo(() => {
+  const scopedReportPrograms = useMemo(() => {
     if (viewer.role === 'ADMIN') return programs
     if (viewer.role === 'HEAD_TRAINER') {
       return programs.filter(
@@ -115,9 +109,12 @@ function ReportsSection({
   const comparisonProgramScopeMessage =
     viewer.role === 'ADMIN'
       ? undefined
-      : viewer.role === 'HEAD_TRAINER'
-        ? 'Solo puedes comparar rutinas de los programas que puedes generar o validar.'
-        : 'Solo puedes comparar rutinas de los programas que puedes generar.'
+      : 'Solo puedes comparar rutinas de los programas que atiendes.'
+
+  const analysisProgramScopeMessage =
+    viewer.role === 'ADMIN'
+      ? undefined
+      : 'Solo puedes analizar los programas que atiendes.'
 
   const attendedProgramIds = useMemo(
     () => new Set(attendedPrograms.map((program) => program.id)),
@@ -368,33 +365,25 @@ function ReportsSection({
       >
         {activeTab === 'comparison' && (
           <RoutineComparisonReport
-            programs={comparisonPrograms}
+            programs={scopedReportPrograms}
             programScopeMessage={comparisonProgramScopeMessage}
           />
         )}
       </div>
 
-      {PLACEHOLDER_TABS.map((tab) => (
-        <div
-          key={tab.id}
-          role="tabpanel"
-          id={`reports-panel-${tab.id}`}
-          aria-labelledby={`reports-tab-${tab.id}`}
-          hidden={activeTab !== tab.id}
-        >
-          <section className="rounded-2xl border border-[#e3ecea] bg-white p-8 sm:p-10">
-            <div className="mx-auto max-w-lg py-8 text-center">
-              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf5f3] text-[#008d82]">
-                <BarChart3 size={26} />
-              </span>
-              <h2 className="mt-5 text-xl font-bold text-[#214c48]">{tab.label}</h2>
-              <p className="mt-2 text-sm leading-6 text-[#829693]">
-                Esta subsección estará disponible próximamente.
-              </p>
-            </div>
-          </section>
-        </div>
-      ))}
+      <div
+        role="tabpanel"
+        id="reports-panel-analysis"
+        aria-labelledby="reports-tab-analysis"
+        hidden={activeTab !== 'analysis'}
+      >
+        {activeTab === 'analysis' && (
+          <ProgramAnalysisReport
+            programs={scopedReportPrograms}
+            programScopeMessage={analysisProgramScopeMessage}
+          />
+        )}
+      </div>
     </div>
   )
 }

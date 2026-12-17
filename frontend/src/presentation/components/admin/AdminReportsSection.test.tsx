@@ -306,6 +306,65 @@ const COMPARISON = {
   },
 }
 
+const ANALYSIS_INTENSITY = {
+  programs: [
+    {
+      programId: 1,
+      programName: 'Hipertrofia',
+      sessions: 2,
+      clients: 1,
+      correlation: {
+        coefficient: 0.5,
+        strength: 'MODERADA',
+        direction: 'POSITIVA',
+        dataPoints: 2,
+        explanation: 'Explicación de prueba.',
+      },
+      byIntensity: [
+        {
+          intensity: 'MEDIA',
+          level: 2,
+          clients: 1,
+          plannedExercises: 2,
+          completedExercises: 1,
+          averagePerformance: 50,
+        },
+      ],
+      points: [],
+    },
+  ],
+  comparison: [],
+}
+
+const ANALYSIS_ABANDONMENT = {
+  generatedAt: '2026-12-13T10:00:00.000Z',
+  period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+  summary: {
+    exercisesAnalyzed: 1,
+    assignments: 1,
+    abandonedAssignments: 1,
+    abandonmentRate: 100,
+  },
+  exercises: [
+    {
+      rank: 1,
+      exerciseId: 5,
+      name: 'Press de banca',
+      creator: { id: 3, name: 'Carlos Pérez' },
+      programs: [{ id: 1, name: 'Hipertrofia' }],
+      assignedClients: 1,
+      abandonedClients: 1,
+      abandonmentRate: 100,
+    },
+  ],
+}
+
+const ANALYSIS_ADJUSTMENTS = {
+  rows: [],
+  byLocationProgram: [],
+  summary: { total: 0, above: 0, equal: 0, below: 0, noData: 0 },
+}
+
 const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
   validator: { id: 4, name: 'María González' },
   validations: [
@@ -351,6 +410,9 @@ describe('AdminReportsSection', () => {
     mocks.getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
     mocks.getProgramRoutines.mockResolvedValue(ROUTINES.slice(0, 2))
     mocks.compareRoutines.mockResolvedValue(COMPARISON)
+    mocks.getIntensityPerformance.mockResolvedValue(ANALYSIS_INTENSITY)
+    mocks.getExerciseAbandonment.mockResolvedValue(ANALYSIS_ABANDONMENT)
+    mocks.getAdjustmentPerformance.mockResolvedValue(ANALYSIS_ADJUSTMENTS)
     mocks.downloadReportPdf.mockResolvedValue(undefined)
   })
 
@@ -591,6 +653,50 @@ describe('AdminReportsSection', () => {
     expect(
       screen.getByRole('button', { name: 'Exportar a PDF' }),
     ).toBeDisabled()
+  })
+
+  it('unifica intensidad, abandono y ajustes en Análisis de programas', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    expect(
+      screen.queryByRole('tab', { name: 'Intensidad y desempeño' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('tab', { name: 'Abandono' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('tab', { name: 'Ajustes' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Análisis de programas' }))
+
+    const panel = screen.getByRole('tabpanel', {
+      name: 'Análisis de programas',
+    })
+    expect(
+      await within(panel).findByRole('heading', {
+        name: 'Intensidad y desempeño',
+      }),
+    ).toBeInTheDocument()
+    expect(mocks.getIntensityPerformance).toHaveBeenCalledWith({ programId: 1 })
+    expect(mocks.getExerciseAbandonment).toHaveBeenCalledWith({ programId: 1 })
+    expect(mocks.getAdjustmentPerformance).toHaveBeenCalledWith({ programId: 1 })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa del análisis de programas',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia' }),
+    ).toBeInTheDocument()
   })
 
   it('no consulta validaciones si no hay revisores', async () => {

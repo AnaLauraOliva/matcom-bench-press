@@ -2,11 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
 import type {
-  AdjustmentPerformanceReport,
   AdminProgressReport,
   AdminReport,
-  ExerciseAbandonmentReport,
-  IntensityPerformanceReport,
   RoutinePerformanceReport,
 } from '../../../domain/entities/AdminReports'
 import { createAdminReportRepository } from '../../../infrastructure/repositories/admin/adminReportRepositoryFactory'
@@ -17,10 +14,11 @@ import CustomSelect from '../common/CustomSelect'
 import ExportPdfButton from '../common/ExportPdfButton'
 import SectionCard from '../common/SectionCard'
 import SectionTabs from '../common/SectionTabs'
-import ReportBarChart from './ReportBarChart'
-import ReportTable, { type ReportColumn } from './ReportTable'
+import ReportBarChart from '../reports/ReportBarChart'
+import ReportTable, { type ReportColumn } from '../reports/ReportTable'
 import GeneratedRoutinesReport from '../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../reports/PopularExercisesReport'
+import ProgramAnalysisReport from '../reports/ProgramAnalysisReport'
 import RoutineComparisonReport from '../reports/RoutineComparisonReport'
 import ValidatedRoutinesReport from '../reports/ValidatedRoutinesReport'
 
@@ -35,22 +33,15 @@ const TABS = [
   { id: 'validations', label: 'Validaciones' },
   { id: 'performance', label: 'Desempeño en rutinas' },
   { id: 'comparison', label: 'Comparación de rutinas' },
-  { id: 'intensity', label: 'Intensidad y desempeño' },
-  { id: 'abandonment', label: 'Abandono' },
-  { id: 'adjustments', label: 'Ajustes' },
+  { id: 'programAnalysis', label: 'Análisis de programas' },
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
 
 type FilterOption = { id: number; name: string }
 
-const PROGRAM_TABS: ReportsTab[] = [
-  'progress',
-  'intensity',
-  'abandonment',
-  'adjustments',
-]
-const DATE_TABS: ReportsTab[] = ['progress', 'performance', 'intensity']
+const PROGRAM_TABS: ReportsTab[] = ['progress']
+const DATE_TABS: ReportsTab[] = ['progress', 'performance']
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
@@ -147,7 +138,8 @@ function AdminReportsSection() {
       activeTab === 'generated' ||
       activeTab === 'popular' ||
       activeTab === 'validations' ||
-      activeTab === 'comparison'
+      activeTab === 'comparison' ||
+      activeTab === 'programAnalysis'
     ) {
       return
     }
@@ -167,22 +159,6 @@ function AdminReportsSection() {
         query = reportRepository.getRoutinePerformance({
           ...filters,
           routineId: performanceRoutineId,
-        })
-        break
-      case 'intensity':
-        query = reportRepository.getIntensityPerformance({
-          ...filters,
-          programId: activeProgramId,
-        })
-        break
-      case 'abandonment':
-        query = reportRepository.getExerciseAbandonment({
-          programId: activeProgramId,
-        })
-        break
-      case 'adjustments':
-        query = reportRepository.getAdjustmentPerformance({
-          programId: activeProgramId,
         })
         break
     }
@@ -229,65 +205,6 @@ function AdminReportsSection() {
       label: 'Finalización',
       value: (row) => percent(row.averageCompletionRate),
     },
-  ]
-
-  const intensityColumns: ReportColumn<IntensityPerformanceReport['programs'][number]>[] = [
-    { key: 'name', label: 'Programa', value: (row) => row.programName },
-    { key: 'sessions', label: 'Sesiones', value: (row) => row.sessions },
-    { key: 'coefficient', label: 'Coeficiente', value: (row) => row.correlation.coefficient ?? '—' },
-    {
-      key: 'strength',
-      label: 'Fuerza',
-      value: (row) => row.correlation.strength ?? '—',
-    },
-    {
-      key: 'direction',
-      label: 'Dirección',
-      value: (row) => row.correlation.direction ?? '—',
-    },
-  ]
-
-  const abandonmentColumns: ReportColumn<ExerciseAbandonmentReport['exercises'][number]>[] = [
-    { key: 'rank', label: '#', value: (row) => row.rank },
-    { key: 'name', label: 'Ejercicio', value: (row) => row.name },
-    { key: 'creator', label: 'Creador', value: (row) => row.creator.name },
-    {
-      key: 'programs',
-      label: 'Programas',
-      value: (row) => row.programs.map((program) => program.name).join(', '),
-    },
-    { key: 'assigned', label: 'Asignados', value: (row) => row.assignedClients },
-    { key: 'abandoned', label: 'Abandonados', value: (row) => row.abandonedClients },
-    {
-      key: 'rate',
-      label: 'Tasa',
-      value: (row) => percent(row.abandonmentRate),
-    },
-  ]
-
-  const adjustmentColumns: ReportColumn<AdjustmentPerformanceReport['rows'][number]>[] = [
-    { key: 'name', label: 'Cliente', value: (row) => row.clientName },
-    { key: 'location', label: 'Sede', value: (row) => row.locationName },
-    { key: 'program', label: 'Programa', value: (row) => row.programName },
-    {
-      key: 'client',
-      label: 'Cliente %',
-      value: (row) => percent(row.clientAverage),
-    },
-    {
-      key: 'locationAverage',
-      label: 'Sede %',
-      value: (row) => percent(row.locationAverage),
-    },
-    {
-      key: 'difference',
-      label: 'Diferencia',
-      value: (row) =>
-        row.difference === null
-          ? '—'
-          : `${row.difference > 0 ? '+' : ''}${row.difference} pp`,
-    },
-    { key: 'status', label: 'Estado', value: (row) => row.status },
   ]
 
   const progressClientColumns: ReportColumn<AdminProgressReport['byClient'][number]>[] = [
@@ -346,7 +263,8 @@ function AdminReportsSection() {
       activeTab === 'generated' ||
       activeTab === 'popular' ||
       activeTab === 'validations' ||
-      activeTab === 'comparison'
+      activeTab === 'comparison' ||
+      activeTab === 'programAnalysis'
     ) {
       return
     }
@@ -371,33 +289,6 @@ function AdminReportsSection() {
           {
             tab: 'performance',
             filters: { ...filters, routineId: performanceRoutineId },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'intensity':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'intensity',
-            filters: { ...filters, programId: activeProgramId },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'abandonment':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'abandonment',
-            filters: { programId: activeProgramId },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'adjustments':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'adjustments',
-            filters: { programId: activeProgramId },
           },
           fallbackFileName,
         )
@@ -544,99 +435,6 @@ function AdminReportsSection() {
           </>
         )
       }
-      case 'intensity': {
-        const data = report as IntensityPerformanceReport | null
-        if (!data) return null
-        return (
-          <>
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Correlación por programa
-              </h3>
-              <ReportTable
-                columns={intensityColumns}
-                rows={data.programs}
-                rowKey={(row) => row.programId}
-              />
-            </SectionCard>
-            {data.programs.map((program) => (
-              <ReportBarChart
-                key={program.programId}
-                title={`Rendimiento por intensidad · ${program.programName}`}
-                unit=" %"
-                bars={program.byIntensity.map((item) => ({
-                  label: item.intensity,
-                  value: item.averagePerformance ?? 0,
-                  detail:
-                    item.averagePerformance === null
-                      ? 'Sin ejecuciones'
-                      : `${item.completedExercises}/${item.plannedExercises}`,
-                }))}
-              />
-            ))}
-          </>
-        )
-      }
-      case 'abandonment': {
-        const data = report as ExerciseAbandonmentReport | null
-        if (!data) return null
-        return (
-          <>
-            <ReportBarChart
-              title="Tasa global de abandono"
-              unit=" %"
-              bars={[
-                {
-                  label: 'Abandono',
-                  value: data.summary.abandonmentRate,
-                  detail: `${data.summary.exercisesAnalyzed} ejercicios analizados`,
-                },
-              ]}
-            />
-            <SectionCard>
-              <h3 className="mb-1 font-bold text-[#214c48]">
-                Ejercicios con mayor abandono
-              </h3>
-              <p className="mb-4 text-xs text-[#91a29f]">
-                Sin ejecuciones en el último mes (corte{' '}
-                {formatDate(data.period.cutoffDate)})
-              </p>
-              <ReportTable
-                columns={abandonmentColumns}
-                rows={data.exercises}
-                rowKey={(row) => row.exerciseId}
-              />
-            </SectionCard>
-          </>
-        )
-      }
-      case 'adjustments': {
-        const data = report as AdjustmentPerformanceReport | null
-        if (!data) return null
-        return (
-          <>
-            <ReportBarChart
-              title="Clientes con ajuste frente a su sede"
-              bars={[
-                { label: 'Por encima', value: data.summary.above },
-                { label: 'Igual', value: data.summary.equal },
-                { label: 'Por debajo', value: data.summary.below },
-                { label: 'Sin datos', value: data.summary.noData },
-              ]}
-            />
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Desempeño tras ajustes de rutina
-              </h3>
-              <ReportTable
-                columns={adjustmentColumns}
-                rows={data.rows}
-                rowKey={(row) => `${row.clientId}-${row.programId}`}
-              />
-            </SectionCard>
-          </>
-        )
-      }
     }
   }
 
@@ -665,7 +463,8 @@ function AdminReportsSection() {
         {activeTab === 'generated' ||
         activeTab === 'popular' ||
         activeTab === 'validations' ||
-        activeTab === 'comparison' ? (
+        activeTab === 'comparison' ||
+        activeTab === 'programAnalysis' ? (
           !optionsReady ? (
             <SectionCard>
               <p className="py-10 text-center text-sm text-[#829693]">
@@ -678,6 +477,8 @@ function AdminReportsSection() {
             <PopularExercisesReport programs={programs} />
           ) : activeTab === 'comparison' ? (
             <RoutineComparisonReport programs={programs} />
+          ) : activeTab === 'programAnalysis' ? (
+            <ProgramAnalysisReport programs={programs} />
           ) : (
             <ValidatedRoutinesReport mode="select" validators={validators} />
           )
