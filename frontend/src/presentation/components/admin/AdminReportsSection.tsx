@@ -203,7 +203,8 @@ function AdminReportsSection() {
     {
       key: 'rate',
       label: 'Finalización',
-      value: (row) => percent(row.averageCompletionRate),
+      value: (row) => row.averageCompletionRate ?? 0,
+      render: (row) => percent(row.averageCompletionRate),
     },
   ]
 
@@ -214,17 +215,23 @@ function AdminReportsSection() {
     {
       key: 'avgDuration',
       label: 'Duración media',
-      value: (row) => `${Math.round(row.averageDurationMinutes)} min`,
+      value: (row) => row.averageDurationMinutes,
+      render: (row) => `${Math.round(row.averageDurationMinutes)} min`,
     },
     {
       key: 'rate',
       label: 'Cumplimiento',
-      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+      value: (row) => row.averageCompletionRate,
+      render: (row) => `${Math.round(row.averageCompletionRate)} %`,
     },
     {
       key: 'exercises',
       label: 'Ejercicios',
-      value: (row) => `${row.completedExercises}/${row.totalRoutineExercises || row.executedExercises}`,
+      value: (row) =>
+        row.completedExercises /
+        (row.totalRoutineExercises || row.executedExercises || 1),
+      render: (row) =>
+        `${row.completedExercises}/${row.totalRoutineExercises || row.executedExercises}`,
     },
   ]
 
@@ -235,19 +242,31 @@ function AdminReportsSection() {
     {
       key: 'rate',
       label: 'Cumplimiento',
-      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+      value: (row) => row.averageCompletionRate,
+      render: (row) => `${Math.round(row.averageCompletionRate)} %`,
     },
   ]
 
   const progressSessionColumns: ReportColumn<AdminProgressReport['recentSessions'][number]>[] = [
-    { key: 'date', label: 'Fecha', value: (row) => formatDate(row.date) },
+    {
+      key: 'date',
+      label: 'Fecha',
+      value: (row) => new Date(row.date).getTime(),
+      render: (row) => formatDate(row.date),
+    },
     { key: 'client', label: 'Cliente', value: (row) => row.clientName },
     { key: 'routine', label: 'Rutina', value: (row) => row.routineName },
-    { key: 'duration', label: 'Duración', value: (row) => `${row.durationMinutes} min` },
+    {
+      key: 'duration',
+      label: 'Duración',
+      value: (row) => row.durationMinutes,
+      render: (row) => `${row.durationMinutes} min`,
+    },
     {
       key: 'rate',
       label: 'Finalización',
-      value: (row) => `${Math.round(row.completionRate)} %`,
+      value: (row) => row.completionRate,
+      render: (row) => `${Math.round(row.completionRate)} %`,
     },
   ]
 

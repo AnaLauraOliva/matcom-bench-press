@@ -390,6 +390,13 @@ const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
   },
 }
 
+function columnTexts(table: HTMLElement, columnIndex: number) {
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[columnIndex]?.textContent)
+}
+
 describe('AdminReportsSection', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset()
@@ -571,6 +578,316 @@ describe('AdminReportsSection', () => {
     )
 
     expect(within(clientTable).getByText('300')).toBeInTheDocument()
+  })
+
+  it('ordena Actividad reciente por fecha cronológica', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      recentSessions: [
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 1,
+          clientName: 'Enero',
+          date: '2026-01-05T00:00:00.000Z',
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 2,
+          clientName: 'Diciembre',
+          date: '2026-12-10T00:00:00.000Z',
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 3,
+          clientName: 'Marzo',
+          date: '2026-03-02T00:00:00.000Z',
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const recentTable = (await screen.findAllByRole('table'))[2]
+
+    fireEvent.click(
+      within(recentTable).getByRole('button', { name: 'Ordenar por Fecha' }),
+    )
+
+    expect(columnTexts(recentTable, 1)).toEqual([
+      'Diciembre',
+      'Marzo',
+      'Enero',
+    ])
+  })
+
+  it('ordena Actividad reciente por finalización numérica', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      recentSessions: [
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 1,
+          clientName: 'Cien',
+          completionRate: 100,
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 2,
+          clientName: 'Cincuenta',
+          completionRate: 50,
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 3,
+          clientName: 'Noventa y cinco',
+          completionRate: 95,
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const recentTable = (await screen.findAllByRole('table'))[2]
+
+    fireEvent.click(
+      within(recentTable).getByRole('button', {
+        name: 'Ordenar por Finalización',
+      }),
+    )
+
+    expect(columnTexts(recentTable, 1)).toEqual([
+      'Cincuenta',
+      'Noventa y cinco',
+      'Cien',
+    ])
+  })
+
+  it('ordena Actividad reciente por duración numérica', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      recentSessions: [
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 1,
+          clientName: 'Larga',
+          durationMinutes: 120,
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 2,
+          clientName: 'Corta',
+          durationMinutes: 50,
+        },
+        {
+          ...PROGRESS.recentSessions[0],
+          id: 3,
+          clientName: 'Media',
+          durationMinutes: 70,
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const recentTable = (await screen.findAllByRole('table'))[2]
+
+    fireEvent.click(
+      within(recentTable).getByRole('button', {
+        name: 'Ordenar por Duración',
+      }),
+    )
+
+    expect(columnTexts(recentTable, 1)).toEqual(['Corta', 'Media', 'Larga'])
+  })
+
+  it('ordena Progreso por cliente por proporción de ejercicios', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      byClient: [
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 1,
+          clientName: 'Mitad',
+          completedExercises: 5,
+          totalRoutineExercises: 10,
+          executedExercises: 10,
+        },
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 2,
+          clientName: 'Casi todo',
+          completedExercises: 9,
+          totalRoutineExercises: 10,
+          executedExercises: 10,
+        },
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 3,
+          clientName: 'Menos de la mitad',
+          completedExercises: 8,
+          totalRoutineExercises: 20,
+          executedExercises: 20,
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const clientTable = (await screen.findAllByRole('table'))[0]
+
+    fireEvent.click(
+      within(clientTable).getByRole('button', {
+        name: 'Ordenar por Ejercicios',
+      }),
+    )
+
+    expect(columnTexts(clientTable, 0)).toEqual([
+      'Menos de la mitad',
+      'Mitad',
+      'Casi todo',
+    ])
+  })
+
+  it('ordena Progreso por cliente por duración media y cumplimiento numéricos', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      byClient: [
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 1,
+          clientName: 'Larga',
+          averageDurationMinutes: 120,
+          averageCompletionRate: 100,
+        },
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 2,
+          clientName: 'Corta',
+          averageDurationMinutes: 50,
+          averageCompletionRate: 50,
+        },
+        {
+          ...PROGRESS.byClient[0],
+          clientId: 3,
+          clientName: 'Media',
+          averageDurationMinutes: 70,
+          averageCompletionRate: 95,
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const clientTable = (await screen.findAllByRole('table'))[0]
+
+    fireEvent.click(
+      within(clientTable).getByRole('button', {
+        name: 'Ordenar por Duración media',
+      }),
+    )
+    expect(columnTexts(clientTable, 0)).toEqual(['Corta', 'Media', 'Larga'])
+
+    fireEvent.click(
+      within(clientTable).getByRole('button', {
+        name: 'Ordenar por Cumplimiento',
+      }),
+    )
+    expect(columnTexts(clientTable, 0)).toEqual(['Corta', 'Media', 'Larga'])
+  })
+
+  it('ordena Progreso por rutina por cumplimiento numérico', async () => {
+    mocks.getProgressReport.mockResolvedValue({
+      ...PROGRESS,
+      byRoutine: [
+        {
+          ...PROGRESS.byRoutine[0],
+          routineId: 1,
+          routineName: 'Rutina cien',
+          averageCompletionRate: 100,
+        },
+        {
+          ...PROGRESS.byRoutine[0],
+          routineId: 2,
+          routineName: 'Rutina cincuenta',
+          averageCompletionRate: 50,
+        },
+        {
+          ...PROGRESS.byRoutine[0],
+          routineId: 3,
+          routineName: 'Rutina noventa',
+          averageCompletionRate: 90,
+        },
+      ],
+    })
+    render(<AdminReportsSection />)
+    const routineTable = (await screen.findAllByRole('table'))[1]
+
+    fireEvent.click(
+      within(routineTable).getByRole('button', {
+        name: 'Ordenar por Cumplimiento',
+      }),
+    )
+
+    expect(columnTexts(routineTable, 0)).toEqual([
+      'Rutina cincuenta',
+      'Rutina noventa',
+      'Rutina cien',
+    ])
+  })
+
+  it('ordena Desempeño en rutinas por finalización numérica', async () => {
+    mocks.getRoutinePerformance.mockResolvedValue({
+      summary: {
+        totalRoutines: 3,
+        totalSessions: 6,
+        totalClients: 2,
+        averageCompletionRate: 80,
+        byIntensity: [],
+      },
+      routines: [
+        {
+          routineId: 1,
+          routineName: 'Rutina cien',
+          programs: [],
+          sessions: 2,
+          clientCount: 1,
+          exerciseCount: 5,
+          plannedExercises: 10,
+          completedExercises: 10,
+          averageCompletionRate: 100,
+        },
+        {
+          routineId: 2,
+          routineName: 'Rutina cincuenta',
+          programs: [],
+          sessions: 2,
+          clientCount: 1,
+          exerciseCount: 5,
+          plannedExercises: 10,
+          completedExercises: 5,
+          averageCompletionRate: 50,
+        },
+        {
+          routineId: 3,
+          routineName: 'Rutina noventa',
+          programs: [],
+          sessions: 2,
+          clientCount: 1,
+          exerciseCount: 5,
+          plannedExercises: 10,
+          completedExercises: 9,
+          averageCompletionRate: 90,
+        },
+      ],
+      comparison: [],
+    })
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Desempeño en rutinas' }))
+    const table = await screen.findByRole('table')
+
+    fireEvent.click(
+      within(table).getByRole('button', {
+        name: 'Ordenar por Finalización',
+      }),
+    )
+
+    expect(columnTexts(table, 0)).toEqual([
+      'Rutina cincuenta',
+      'Rutina noventa',
+      'Rutina cien',
+    ])
   })
 
   it('muestra el error del backend sin ocultar los filtros', async () => {
