@@ -10,28 +10,28 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IListRoutinesPage,
     IRoutineFilters,
     IRoutineGateway,
     IRoutinePagination,
-} from "../src/application/gateways/routine-gateway.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
 import type {
     IProgramGateway,
     IProgramWithAccess,
-} from "../src/application/gateways/program-gateway.js";
+} from "../src/application/gateways/programs/program-gateway.js";
 import type {
     IProgramRoutinesOutputBoundary,
     IProgramRoutinesResponse,
-} from "../src/application/use-cases/list-program-routines/list-program-routines-boundaries.js";
-import { ListProgramRoutinesInteractor } from "../src/application/use-cases/list-program-routines/list-program-routines-interactor.js";
-import { ProgramAccessChecker } from "../src/application/services/program-access-checker.js";
+} from "../src/application/use-cases/programs/list-program-routines/list-program-routines-boundaries.js";
+import { ListProgramRoutinesInteractor } from "../src/application/use-cases/programs/list-program-routines/list-program-routines-interactor.js";
+import { ProgramAccessChecker } from "../src/application/services/programs/program-access-checker.js";
 import type { PrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
-import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/prisma-routine-data-source.js";
-import type { ITrainingProgram } from "../src/domain/entities/training-program.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { ProgramAccessPolicy } from "../src/domain/policies/program-access-policy.js";
+import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/routines/prisma-routine-data-source.js";
+import type { ITrainingProgram } from "../src/domain/entities/programs/training-program.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { ProgramAccessPolicy } from "../src/domain/policies/programs/program-access-policy.js";
 
 const client: IUserActor = { idUser: 9, role: "CLIENT" };
 const trainer: IUserActor = { idUser: 7, role: "TRAINER" };

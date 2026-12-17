@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     CreateAdjustmentRequestResult,
     IAdjustmentRequestFilters,
@@ -17,14 +17,14 @@ import type {
     INewAdjustmentRequestData,
     ITrainerRoutineEligibility,
     UpdateAdjustmentRequestResult,
-} from "../src/application/gateways/adjustment-request-gateway.js";
-import type { IAssignableClientGateway } from "../src/application/gateways/assignable-client-gateway.js";
-import type { IAssignableClient } from "../src/domain/entities/assignable-client.js";
+} from "../src/application/gateways/adjustments/adjustment-request-gateway.js";
+import type { IAssignableClientGateway } from "../src/application/gateways/assignments/assignable-client-gateway.js";
+import type { IAssignableClient } from "../src/domain/entities/assignments/assignable-client.js";
 import type {
     AssignRoutineResult,
     ChangeAssignmentStateResult,
     IRoutineAssignmentGateway,
-} from "../src/application/gateways/routine-assignment-gateway.js";
+} from "../src/application/gateways/assignments/routine-assignment-gateway.js";
 import type {
     IListPendingRoutinesPage,
     IListRoutinesPage,
@@ -33,52 +33,52 @@ import type {
     IRoutineGateway,
     IRoutineValidationHistoryPage,
     IRoutineWithAccess,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
-import { RoutineAccessChecker } from "../src/application/services/routine-access-checker.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRegisterRoutineValidationResult } from "../src/domain/entities/validation/routine-validation-result.js";
+import { RoutineAccessChecker } from "../src/application/services/routines/routine-access-checker.js";
 import type {
     ICreateAdjustmentRequestOutputBoundary,
     ICreateAdjustmentRequestResponse,
-} from "../src/application/use-cases/create-adjustment-request/create-adjustment-request-boundaries.js";
-import { CreateAdjustmentRequestInteractor } from "../src/application/use-cases/create-adjustment-request/create-adjustment-request-interactor.js";
+} from "../src/application/use-cases/adjustments/create-adjustment-request/create-adjustment-request-boundaries.js";
+import { CreateAdjustmentRequestInteractor } from "../src/application/use-cases/adjustments/create-adjustment-request/create-adjustment-request-interactor.js";
 import type {
     IGetAdjustmentRequestOutputBoundary,
     IGetAdjustmentRequestResponse,
-} from "../src/application/use-cases/get-adjustment-request/get-adjustment-request-boundaries.js";
-import { GetAdjustmentRequestInteractor } from "../src/application/use-cases/get-adjustment-request/get-adjustment-request-interactor.js";
+} from "../src/application/use-cases/adjustments/get-adjustment-request/get-adjustment-request-boundaries.js";
+import { GetAdjustmentRequestInteractor } from "../src/application/use-cases/adjustments/get-adjustment-request/get-adjustment-request-interactor.js";
 import type {
     IListAdjustmentRequestsOutputBoundary,
     IListAdjustmentRequestsResponse,
-} from "../src/application/use-cases/list-adjustment-requests/list-adjustment-requests-boundaries.js";
-import { ListAdjustmentRequestsInteractor } from "../src/application/use-cases/list-adjustment-requests/list-adjustment-requests-interactor.js";
+} from "../src/application/use-cases/adjustments/list-adjustment-requests/list-adjustment-requests-boundaries.js";
+import { ListAdjustmentRequestsInteractor } from "../src/application/use-cases/adjustments/list-adjustment-requests/list-adjustment-requests-interactor.js";
 import type {
     IListAdjustmentTrainersOutputBoundary,
     IListAdjustmentTrainersResponse,
-} from "../src/application/use-cases/list-adjustment-trainers/list-adjustment-trainers-boundaries.js";
-import { ListAdjustmentTrainersInteractor } from "../src/application/use-cases/list-adjustment-trainers/list-adjustment-trainers-interactor.js";
+} from "../src/application/use-cases/adjustments/list-adjustment-trainers/list-adjustment-trainers-boundaries.js";
+import { ListAdjustmentTrainersInteractor } from "../src/application/use-cases/adjustments/list-adjustment-trainers/list-adjustment-trainers-interactor.js";
 import type {
     IUpdateAdjustmentRequestStateOutputBoundary,
     IUpdateAdjustmentRequestStateResponse,
-} from "../src/application/use-cases/update-adjustment-request-state/update-adjustment-request-state-boundaries.js";
-import { UpdateAdjustmentRequestStateInteractor } from "../src/application/use-cases/update-adjustment-request-state/update-adjustment-request-state-interactor.js";
+} from "../src/application/use-cases/adjustments/update-adjustment-request-state/update-adjustment-request-state-boundaries.js";
+import { UpdateAdjustmentRequestStateInteractor } from "../src/application/use-cases/adjustments/update-adjustment-request-state/update-adjustment-request-state-interactor.js";
 import type {
     AdjustmentRequestState,
     AdjustmentRequestTargetState,
     IAdjustmentRequest,
     IAdjustmentTrainerOption,
-} from "../src/domain/entities/adjustment-request.js";
-import type { AssignmentState } from "../src/domain/entities/assignment-state.js";
-import type { IProgramGenerationTarget } from "../src/domain/entities/routine-generation.js";
-import type { IRoutineSummary } from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { AdjustmentRequestPolicy } from "../src/domain/policies/adjustment-request-policy.js";
-import { RoutineAccessPolicy } from "../src/domain/policies/routine-access-policy.js";
-import { RoutineAssignmentPolicy } from "../src/domain/policies/routine-assignment-policy.js";
+} from "../src/domain/entities/adjustments/adjustment-request.js";
+import type { AssignmentState } from "../src/domain/entities/assignments/assignment-state.js";
+import type { IProgramGenerationTarget } from "../src/domain/entities/routines/routine-generation.js";
+import type { IRoutineSummary } from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { AdjustmentRequestPolicy } from "../src/domain/policies/adjustments/adjustment-request-policy.js";
+import { RoutineAccessPolicy } from "../src/domain/policies/routines/routine-access-policy.js";
+import { RoutineAssignmentPolicy } from "../src/domain/policies/assignments/routine-assignment-policy.js";
 import {
     createAdjustmentRequestBodySchema,
     listAdjustmentRequestsQuerySchema,
     updateAdjustmentRequestStateBodySchema,
-} from "../src/interfaces/validators/adjustment-request-schemas.js";
+} from "../src/interfaces/validators/adjustments/adjustment-request-schemas.js";
 
 const client9: IUserActor = { idUser: 9, role: "CLIENT" };
 const client10: IUserActor = { idUser: 10, role: "CLIENT" };

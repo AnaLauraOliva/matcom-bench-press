@@ -11,22 +11,22 @@ import { describe, test } from "node:test";
 import type {
     IRoutineAccessCheck,
     IRoutinePerformanceGateway,
-} from "../src/application/gateways/routine-performance-gateway.js";
-import { GetRoutinePerformanceInteractor } from "../src/application/use-cases/get-routine-performance/get-routine-performance-interactor.js";
+} from "../src/application/gateways/reports/routine-performance-gateway.js";
+import { GetRoutinePerformanceInteractor } from "../src/application/use-cases/reports/get-routine-performance/get-routine-performance-interactor.js";
 import type {
     IRoutinePerformanceFilters,
     IRoutinePerformanceRoutine,
     IRoutinePerformanceSession,
-} from "../src/domain/entities/routine-performance.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineAccessPolicy } from "../src/domain/policies/routine-access-policy.js";
+} from "../src/domain/entities/reports/routine-performance.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineAccessPolicy } from "../src/domain/policies/routines/routine-access-policy.js";
 import {
     SessionPolicy,
     type SessionAccessScope,
-} from "../src/domain/policies/session-policy.js";
-import { RoutinePerformanceAnalyzer } from "../src/domain/services/routine-performance-analyzer.js";
-import { GetRoutinePerformancePresenter } from "../src/interfaces/presenters/get-routine-performance-presenter.js";
-import { routinePerformanceQuerySchema } from "../src/interfaces/validators/routine-performance-schemas.js";
+} from "../src/domain/policies/sessions/session-policy.js";
+import { RoutinePerformanceAnalyzer } from "../src/domain/services/reports/routine-performance-analyzer.js";
+import { GetRoutinePerformancePresenter } from "../src/interfaces/presenters/reports/get-routine-performance-presenter.js";
+import { routinePerformanceQuerySchema } from "../src/interfaces/validators/reports/routine-performance-schemas.js";
 
 function makeRoutine(
     overrides: Partial<IRoutinePerformanceRoutine> = {},

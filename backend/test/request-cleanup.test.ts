@@ -11,9 +11,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { PrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
-import { PrismaProgramManagementDataSource } from "../src/infrastructure/database/prisma/prisma-program-management-data-source.js";
-import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/prisma-routine-data-source.js";
-import { PrismaUserProfileDataSource } from "../src/infrastructure/database/prisma/prisma-user-profile-data-source.js";
+import { PrismaProgramManagementDataSource } from "../src/infrastructure/database/prisma/programs/prisma-program-management-data-source.js";
+import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/routines/prisma-routine-data-source.js";
+import { PrismaUserProfileDataSource } from "../src/infrastructure/database/prisma/users/prisma-user-profile-data-source.js";
 
 // Los dobles solo implementan los métodos que usan los flujos bajo prueba.
 const asPrisma = (fake: unknown): PrismaClient => fake as PrismaClient;

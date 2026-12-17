@@ -10,15 +10,15 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Exercise } from "../src/domain/entities/exercise.js";
-import type { IProgramGenerationTarget } from "../src/domain/entities/routine-generation.js";
-import type { IRoutineStructureData } from "../src/domain/entities/routine-structure.js";
-import type { IRoutineSummary } from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineGenerationPolicy } from "../src/domain/policies/routine-generation-policy.js";
-import { RoutineGenerator } from "../src/domain/services/routine-generator.js";
-import type { ExerciseGateway } from "../src/application/gateways/exercise-gateway.js";
-import type { MuscleGroupGateway } from "../src/application/gateways/muscle-group-gateway.js";
+import type { Exercise } from "../src/domain/entities/exercises/exercise.js";
+import type { IProgramGenerationTarget } from "../src/domain/entities/routines/routine-generation.js";
+import type { IRoutineStructureData } from "../src/domain/entities/routines/routine-structure.js";
+import type { IRoutineSummary } from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineGenerationPolicy } from "../src/domain/policies/routines/routine-generation-policy.js";
+import { RoutineGenerator } from "../src/domain/services/routines/routine-generator.js";
+import type { ExerciseGateway } from "../src/application/gateways/exercises/exercise-gateway.js";
+import type { MuscleGroupGateway } from "../src/application/gateways/exercises/muscle-group-gateway.js";
 import type {
     IListPendingRoutinesPage,
     INewRoutineData,
@@ -26,14 +26,14 @@ import type {
     IRoutineGateway,
     IRoutinePagination,
     IUpdateRoutineData,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
-import { MuscleGroupChecker } from "../src/application/services/muscle-group-checker.js";
-import { GenerateRoutineInteractor } from "../src/application/use-cases/generate-routine/generate-routine-interactor.js";
-import { CachedRoutineStructureGateway } from "../src/interfaces/gateways/cached-routine-structure-gateway.js";
-import { GenerateRoutinePresenter } from "../src/interfaces/presenters/generate-routine-presenter.js";
-import { generateRoutineBodySchema } from "../src/interfaces/validators/routine-schemas.js";
-import { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
+import { MuscleGroupChecker } from "../src/application/services/exercises/muscle-group-checker.js";
+import { GenerateRoutineInteractor } from "../src/application/use-cases/routines/generate-routine/generate-routine-interactor.js";
+import { CachedRoutineStructureGateway } from "../src/interfaces/gateways/routines/cached-routine-structure-gateway.js";
+import { GenerateRoutinePresenter } from "../src/interfaces/presenters/routines/generate-routine-presenter.js";
+import { generateRoutineBodySchema } from "../src/interfaces/validators/routines/routine-schemas.js";
+import { IRegisterRoutineValidationResult } from "../src/domain/entities/validation/routine-validation-result.js";
 
 const SAMPLE_EXERCISES: readonly Exercise[] = [
     {

@@ -10,24 +10,24 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IRoutineEditState,
     IRoutineGateway,
     IRoutineValidationHistoryFilters,
     IRoutineValidationHistoryPage,
-} from "../src/application/gateways/routine-gateway.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
 import type {
     IGetRoutineValidationHistoryOutputBoundary,
     IGetRoutineValidationHistoryResponse,
-} from "../src/application/use-cases/get-routine-validation-history/get-routine-validation-history-boundaries.js";
-import { GetRoutineValidationHistoryInteractor } from "../src/application/use-cases/get-routine-validation-history/get-routine-validation-history-interactor.js";
-import type { IRoutineValidationHistoryEntry } from "../src/domain/entities/routine-validation-history.js";
+} from "../src/application/use-cases/validation/get-routine-validation-history/get-routine-validation-history-boundaries.js";
+import { GetRoutineValidationHistoryInteractor } from "../src/application/use-cases/validation/get-routine-validation-history/get-routine-validation-history-interactor.js";
+import type { IRoutineValidationHistoryEntry } from "../src/domain/entities/validation/routine-validation-history.js";
 import type {
     IRoutineSummary,
     RoutineValidationStatus,
-} from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
+} from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
 
 const creator: IUserActor = { idUser: 7, role: "TRAINER" };
 const otherTrainer: IUserActor = { idUser: 8, role: "TRAINER" };

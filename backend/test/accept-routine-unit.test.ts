@@ -10,21 +10,21 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IRoutineGateway,
     IRoutineWithAccess,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
 import type {
     IAcceptRoutineOutputBoundary,
     IAcceptRoutineResponse,
-} from "../src/application/use-cases/accept-routine/accept-routine-boundaries.js";
-import { AcceptRoutineInteractor } from "../src/application/use-cases/accept-routine/accept-routine-interactor.js";
-import type { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
-import type { IRoutineStructureData } from "../src/domain/entities/routine-structure.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { ValidationAccessPolicy } from "../src/domain/policies/validation-access-policy.js";
+} from "../src/application/use-cases/validation/accept-routine/accept-routine-boundaries.js";
+import { AcceptRoutineInteractor } from "../src/application/use-cases/validation/accept-routine/accept-routine-interactor.js";
+import type { IRegisterRoutineValidationResult } from "../src/domain/entities/validation/routine-validation-result.js";
+import type { IRoutineStructureData } from "../src/domain/entities/routines/routine-structure.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { ValidationAccessPolicy } from "../src/domain/policies/validation/validation-access-policy.js";
 
 const headTrainer: IUserActor = { idUser: 6, role: "HEAD_TRAINER" };
 const ROUTINE_ID = 42;

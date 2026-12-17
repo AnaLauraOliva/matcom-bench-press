@@ -9,34 +9,34 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IRoutineCreationRequestFilters,
     IRoutineCreationRequestGateway,
     IProgramStatus,
-} from "../src/application/gateways/routine-creation-request-gateway.js";
+} from "../src/application/gateways/routine-creation-requests/routine-creation-request-gateway.js";
 import type {
     ICreateRoutineCreationRequestOutputBoundary,
     ICreateRoutineCreationRequestResponse,
-} from "../src/application/use-cases/create-routine-creation-request/create-routine-creation-request-boundaries.js";
-import { CreateRoutineCreationRequestInteractor } from "../src/application/use-cases/create-routine-creation-request/create-routine-creation-request-interactor.js";
+} from "../src/application/use-cases/routine-creation-requests/create-routine-creation-request/create-routine-creation-request-boundaries.js";
+import { CreateRoutineCreationRequestInteractor } from "../src/application/use-cases/routine-creation-requests/create-routine-creation-request/create-routine-creation-request-interactor.js";
 import type {
     IListRoutineCreationRequestsOutputBoundary,
     IListRoutineCreationRequestsResponse,
-} from "../src/application/use-cases/list-routine-creation-requests/list-routine-creation-requests-boundaries.js";
-import { ListRoutineCreationRequestsInteractor } from "../src/application/use-cases/list-routine-creation-requests/list-routine-creation-requests-interactor.js";
+} from "../src/application/use-cases/routine-creation-requests/list-routine-creation-requests/list-routine-creation-requests-boundaries.js";
+import { ListRoutineCreationRequestsInteractor } from "../src/application/use-cases/routine-creation-requests/list-routine-creation-requests/list-routine-creation-requests-interactor.js";
 import type {
     IUpdateRoutineCreationRequestStateOutputBoundary,
     IUpdateRoutineCreationRequestStateResponse,
-} from "../src/application/use-cases/update-routine-creation-request-state/update-routine-creation-request-state-boundaries.js";
-import { UpdateRoutineCreationRequestStateInteractor } from "../src/application/use-cases/update-routine-creation-request-state/update-routine-creation-request-state-interactor.js";
+} from "../src/application/use-cases/routine-creation-requests/update-routine-creation-request-state/update-routine-creation-request-state-boundaries.js";
+import { UpdateRoutineCreationRequestStateInteractor } from "../src/application/use-cases/routine-creation-requests/update-routine-creation-request-state/update-routine-creation-request-state-interactor.js";
 import type {
     IRoutineCreationRequest,
     RoutineCreationRequestState,
-} from "../src/domain/entities/routine-creation-request.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineCreationRequestPolicy } from "../src/domain/policies/routine-creation-request-policy.js";
-import { listRoutineCreationRequestsQuerySchema } from "../src/interfaces/validators/routine-creation-request-schemas.js";
+} from "../src/domain/entities/routine-creation-requests/routine-creation-request.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineCreationRequestPolicy } from "../src/domain/policies/routine-creation-requests/routine-creation-request-policy.js";
+import { listRoutineCreationRequestsQuerySchema } from "../src/interfaces/validators/routine-creation-requests/routine-creation-request-schemas.js";
 
 const admin: IUserActor = { idUser: 1, role: "ADMIN" };
 const headTrainer: IUserActor = { idUser: 6, role: "HEAD_TRAINER" };

@@ -6,7 +6,7 @@ import type {
     IPdfSummarySection,
     IPdfTableColumn,
     IPdfTableSection,
-} from "../../application/gateways/pdf-document-generator.js";
+} from "../../application/gateways/shared/pdf-document-generator.js";
 
 const COLORS = {
     primary: "#004C4C",
