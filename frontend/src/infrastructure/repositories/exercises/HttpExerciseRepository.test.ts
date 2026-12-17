@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
 
 vi.mock('../../http/apiClient', () => ({ default: api }))
 
@@ -10,6 +10,7 @@ describe('HttpExerciseRepository.create', () => {
   beforeEach(() => {
     api.get.mockReset()
     api.post.mockReset()
+    api.delete.mockReset()
     api.get.mockResolvedValue({
       data: { muscleGroups: [{ id: 1, name: 'Pectorales' }] },
     })
@@ -48,5 +49,25 @@ describe('HttpExerciseRepository.create', () => {
       muscleGroupIds: [1],
     })
     expect(created.intensity).toBe('Alto')
+  })
+})
+
+describe('HttpExerciseRepository.delete', () => {
+  beforeEach(() => {
+    api.get.mockReset()
+    api.post.mockReset()
+    api.delete.mockReset()
+    api.get.mockResolvedValue({
+      data: { muscleGroups: [{ id: 1, name: 'Pectorales' }] },
+    })
+  })
+
+  it('envía la baja del ejercicio al backend', async () => {
+    api.delete.mockResolvedValue({ status: 204 })
+
+    const repository = new HttpExerciseRepository()
+    await repository.delete(17)
+
+    expect(api.delete).toHaveBeenCalledWith('/exercises/17')
   })
 })
