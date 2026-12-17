@@ -34,13 +34,16 @@ const TOP_LIMIT = 10
 const LOAD_ERROR = 'No se pudo cargar el reporte de ejercicios populares.'
 const EXPORT_ERROR = 'No se pudo exportar el reporte a PDF.'
 
+type LocalSortField = 'rank' | 'muscleGroups'
+type SortableField = PopularExercisesReportSortField | LocalSortField
+
 const COLUMNS: ReadonlyArray<{
-  field: PopularExercisesReportSortField | null
+  field: SortableField
   label: string
 }> = [
-  { field: null, label: '#' },
+  { field: 'rank', label: '#' },
   { field: 'name', label: 'Ejercicio' },
-  { field: null, label: 'Grupos musculares' },
+  { field: 'muscleGroups', label: 'Grupos musculares' },
   { field: 'intensity', label: 'Intensidad' },
   { field: 'routinesCount', label: 'Rutinas' },
   { field: 'usagePercentage', label: '% de uso' },
@@ -87,6 +90,10 @@ function PopularExercisesReport({
     useState<PopularExercisesReportSortField>('routinesCount')
   const [sortOrder, setSortOrder] =
     useState<PopularExercisesReportSortOrder>('desc')
+  const [localSort, setLocalSort] = useState<{
+    field: LocalSortField
+    order: PopularExercisesReportSortOrder
+  } | null>(null)
   const [loaded, setLoaded] = useState<{
     key: string
     scopeKey: string
@@ -167,9 +174,19 @@ function PopularExercisesReport({
     setSelectedProgramId(Number(value))
     setSortBy('routinesCount')
     setSortOrder('desc')
+    setLocalSort(null)
   }
 
-  const handleSort = (field: PopularExercisesReportSortField) => {
+  const handleSort = (field: SortableField) => {
+    if (field === 'rank' || field === 'muscleGroups') {
+      setLocalSort((current) =>
+        current?.field === field
+          ? { field, order: current.order === 'asc' ? 'desc' : 'asc' }
+          : { field, order: 'asc' },
+      )
+      return
+    }
+    setLocalSort(null)
     if (sortBy === field) {
       setSortOrder((current) => (current === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -179,6 +196,46 @@ function PopularExercisesReport({
       )
     }
   }
+
+  // El backend renumera `rank` según el orden solicitado; el puesto del top 10
+  // se calcula por popularidad para que el número viaje con su ejercicio.
+  const rankById = new Map(
+    report
+      ? [...report.exercises]
+          .sort(
+            (left, right) =>
+              right.routinesCount - left.routinesCount ||
+              left.name.localeCompare(right.name, 'es', {
+                sensitivity: 'base',
+              }) ||
+              left.exerciseId - right.exerciseId,
+          )
+          .map((exercise, index) => [exercise.exerciseId, index + 1] as const)
+      : [],
+  )
+
+  const activeSortField: SortableField = localSort?.field ?? sortBy
+  const activeSortOrder = localSort?.order ?? sortOrder
+  const sortedExercises = report
+    ? localSort
+      ? [...report.exercises].sort((left, right) => {
+          const comparison =
+            localSort.field === 'rank'
+              ? (rankById.get(left.exerciseId) ?? 0) -
+                (rankById.get(right.exerciseId) ?? 0)
+              : left.muscleGroups
+                  .map((group) => group.name)
+                  .join(', ')
+                  .localeCompare(
+                    right.muscleGroups
+                      .map((group) => group.name)
+                      .join(', '),
+                    'es',
+                  )
+          return localSort.order === 'asc' ? comparison : -comparison
+        })
+      : report.exercises
+    : []
 
   const handleExport = async () => {
     if (activeProgramId === undefined) return
@@ -352,44 +409,37 @@ function PopularExercisesReport({
                             key={column.label}
                             scope="col"
                             aria-sort={
-                              column.field !== null && sortBy === column.field
-                                ? sortOrder === 'asc'
+                              activeSortField === column.field
+                                ? activeSortOrder === 'asc'
                                   ? 'ascending'
                                   : 'descending'
                                 : undefined
                             }
                             className="px-3 py-2.5 font-bold"
                           >
-                            {column.field !== null ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  column.field !== null &&
-                                  handleSort(column.field)
-                                }
-                                className="inline-flex min-h-6 items-center gap-1.5 uppercase hover:text-[#004c4c]"
-                              >
-                                <span>{column.label}</span>
-                                <SortIcon
-                                  active={sortBy === column.field}
-                                  direction={sortOrder}
-                                />
-                              </button>
-                            ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSort(column.field)}
+                              className="inline-flex min-h-6 items-center gap-1.5 uppercase hover:text-[#004c4c]"
+                            >
                               <span>{column.label}</span>
-                            )}
+                              <SortIcon
+                                active={activeSortField === column.field}
+                                direction={activeSortOrder}
+                              />
+                            </button>
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {report.exercises.map((exercise) => (
+                      {sortedExercises.map((exercise) => (
                         <tr
                           key={exercise.exerciseId}
                           className="border-b border-[#f0f4f3] last:border-0"
                         >
                           <td className="px-3 py-2.5 font-semibold text-[#315652]">
-                            {exercise.rank}
+                            {rankById.get(exercise.exerciseId)}
                           </td>
                           <td className="px-3 py-2.5 font-semibold text-[#315652]">
                             {exercise.name}

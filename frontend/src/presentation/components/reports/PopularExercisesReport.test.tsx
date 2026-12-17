@@ -191,6 +191,106 @@ describe('PopularExercisesReport', () => {
     )
   })
 
+  it('ordena localmente los grupos musculares del top 10 sin consultar al backend', async () => {
+    render(<PopularExercisesReport programs={PROGRAMS} />)
+    const table = await screen.findByRole('table', {
+      name: 'Ejercicios más usados en rutinas aprobadas del programa',
+    })
+    const exerciseNames = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[1].textContent)
+
+    expect(exerciseNames()).toEqual(['Press de banca', 'Remo con barra'])
+    expect(getReport).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(
+      within(table).getByRole('button', { name: 'Grupos musculares' }),
+    )
+
+    expect(exerciseNames()).toEqual(['Remo con barra', 'Press de banca'])
+    expect(getReport).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(
+      within(table).getByRole('button', { name: 'Grupos musculares' }),
+    )
+
+    expect(exerciseNames()).toEqual(['Press de banca', 'Remo con barra'])
+    expect(getReport).toHaveBeenCalledTimes(1)
+  })
+
+  it('ordena localmente por el puesto del top 10 sin consultar al backend', async () => {
+    render(<PopularExercisesReport programs={PROGRAMS} />)
+    const table = await screen.findByRole('table', {
+      name: 'Ejercicios más usados en rutinas aprobadas del programa',
+    })
+    const rows = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => {
+          const cells = within(row).getAllByRole('cell')
+          return { rank: cells[0].textContent, name: cells[1].textContent }
+        })
+    const rankButton = within(table).getByRole('button', { name: '#' })
+
+    fireEvent.click(rankButton)
+
+    expect(rows()).toEqual([
+      { rank: '1', name: 'Press de banca' },
+      { rank: '2', name: 'Remo con barra' },
+    ])
+
+    fireEvent.click(rankButton)
+
+    expect(rows()).toEqual([
+      { rank: '2', name: 'Remo con barra' },
+      { rank: '1', name: 'Press de banca' },
+    ])
+    expect(getReport).toHaveBeenCalledTimes(1)
+  })
+
+  it('conserva el puesto estable de cada ejercicio aunque el backend reordene', async () => {
+    render(<PopularExercisesReport programs={PROGRAMS} />)
+    const table = await screen.findByRole('table', {
+      name: 'Ejercicios más usados en rutinas aprobadas del programa',
+    })
+    const rows = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => {
+          const cells = within(row).getAllByRole('cell')
+          return { rank: cells[0].textContent, name: cells[1].textContent }
+        })
+
+    getReport.mockResolvedValueOnce({
+      ...REPORT,
+      exercises: [
+        { ...REPORT.exercises[1], rank: 1 },
+        { ...REPORT.exercises[0], rank: 2 },
+      ],
+    })
+    fireEvent.click(within(table).getByRole('button', { name: 'Ejercicio' }))
+
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        { rank: '2', name: 'Remo con barra' },
+        { rank: '1', name: 'Press de banca' },
+      ]),
+    )
+
+    fireEvent.click(
+      within(table).getByRole('button', { name: 'Grupos musculares' }),
+    )
+
+    expect(rows()).toEqual([
+      { rank: '2', name: 'Remo con barra' },
+      { rank: '1', name: 'Press de banca' },
+    ])
+  })
+
   it('exporta el PDF con el programa y el orden actuales y descarga el archivo', async () => {
     const blob = new Blob(['pdf'], { type: 'application/pdf' })
     const createObjectURL = vi.fn().mockReturnValue('blob:reporte')

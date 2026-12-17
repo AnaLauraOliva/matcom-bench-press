@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 import ScrollArea from '../common/ScrollArea'
@@ -6,8 +6,10 @@ import ScrollArea from '../common/ScrollArea'
 export type ReportColumn<T> = {
   key: string
   label: string
-  /** Texto o número que se muestra en la celda y se usa para ordenar. */
+  /** Texto o número que se usa para ordenar la columna. */
   value: (row: T) => string | number
+  /** Contenido de la celda cuando no basta con el texto de `value`. */
+  render?: (row: T) => ReactNode
 }
 
 type ReportTableProps<T> = {
@@ -15,6 +17,8 @@ type ReportTableProps<T> = {
   rows: T[]
   rowKey: (row: T) => string | number
   emptyMessage?: string
+  /** Título accesible de la tabla; se oculta visualmente. */
+  caption?: string
 }
 
 /** Tabla de reportes con columnas ordenables por el usuario (RF-32). */
@@ -23,6 +27,7 @@ function ReportTable<T>({
   rows,
   rowKey,
   emptyMessage = 'No hay datos para los filtros seleccionados.',
+  caption,
 }: ReportTableProps<T>) {
   const [sortKey, setSortKey] = useState(columns[0]?.key ?? '')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
@@ -60,10 +65,11 @@ function ReportTable<T>({
   return (
     <ScrollArea className="overflow-x-auto">
       <table className="w-full min-w-160 text-left text-sm">
+        {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr className="border-b border-[#edf2f1] text-[11px] uppercase tracking-wider text-[#91a29f]">
             {columns.map((column) => (
-              <th key={column.key} className="px-3 py-3 font-bold">
+              <th key={column.key} scope="col" className="px-3 py-3 font-bold">
                 <button
                   type="button"
                   aria-label={`Ordenar por ${column.label}`}
@@ -93,7 +99,7 @@ function ReportTable<T>({
             >
               {columns.map((column) => (
                 <td key={column.key} className="px-3 py-3.5 text-[#52716d]">
-                  {column.value(row)}
+                  {column.render ? column.render(row) : column.value(row)}
                 </td>
               ))}
             </tr>

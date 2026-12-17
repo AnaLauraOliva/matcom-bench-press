@@ -468,7 +468,12 @@ export class MockAdminReportRepository implements AdminReportRepository {
     }
   }
 
-  async getIntensityPerformance(): Promise<IntensityPerformanceReport> {
+  async getIntensityPerformance(
+    filters?: ReportFilters & { programId?: number },
+  ): Promise<IntensityPerformanceReport> {
+    if (filters?.programId !== undefined && filters.programId !== PROGRAM.id) {
+      return { programs: [], comparison: [] }
+    }
     return {
       programs: [
         {
@@ -532,7 +537,22 @@ export class MockAdminReportRepository implements AdminReportRepository {
     }
   }
 
-  async getExerciseAbandonment(): Promise<ExerciseAbandonmentReport> {
+  async getExerciseAbandonment(
+    filters?: ReportFilters & { programId?: number },
+  ): Promise<ExerciseAbandonmentReport> {
+    if (filters?.programId !== undefined && filters.programId !== PROGRAM.id) {
+      return {
+        generatedAt: '2026-12-13T10:00:00.000Z',
+        period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
+        summary: {
+          exercisesAnalyzed: 0,
+          assignments: 0,
+          abandonedAssignments: 0,
+          abandonmentRate: 0,
+        },
+        exercises: [],
+      }
+    }
     return {
       generatedAt: '2026-12-13T10:00:00.000Z',
       period: { months: 1, cutoffDate: '2026-11-15T00:00:00.000Z' },
@@ -557,7 +577,16 @@ export class MockAdminReportRepository implements AdminReportRepository {
     }
   }
 
-  async getAdjustmentPerformance(): Promise<AdjustmentPerformanceReport> {
+  async getAdjustmentPerformance(
+    filters?: ReportFilters & { programId?: number },
+  ): Promise<AdjustmentPerformanceReport> {
+    if (filters?.programId !== undefined && filters.programId !== PROGRAM.id) {
+      return {
+        rows: [],
+        byLocationProgram: [],
+        summary: { total: 0, above: 0, equal: 0, below: 0, noData: 0 },
+      }
+    }
     return {
       rows: [
         {
