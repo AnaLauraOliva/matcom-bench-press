@@ -21,6 +21,7 @@ export type ValidatedRoutineReportItem = {
 /** Columnas por las que el backend permite ordenar el reporte. */
 export type ValidatedRoutinesReportSortField =
   | 'routineName'
+  | 'programs'
   | 'state'
   | 'date'
   | 'observations'

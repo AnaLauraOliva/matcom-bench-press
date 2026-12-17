@@ -355,6 +355,32 @@ describe("Ordenamiento de listados", () => {
         );
     });
 
+    test("rutinas validadas por programas", async () => {
+        const byProgramAsc = await get(
+            "/api/validators/13/routines?sortBy=programs&sortOrder=asc&limit=100",
+            sessions.admin,
+        );
+        assertMonotonic(
+            byProgramAsc.validations,
+            (row: any) =>
+                row.programs.map((program: any) => program.name).join(", "),
+            "asc",
+            "validaciones por programas",
+        );
+
+        const byProgramDesc = await get(
+            "/api/validators/13/routines?sortBy=programs&sortOrder=desc&limit=100",
+            sessions.admin,
+        );
+        assertMonotonic(
+            byProgramDesc.validations,
+            (row: any) =>
+                row.programs.map((program: any) => program.name).join(", "),
+            "desc",
+            "validaciones por programas",
+        );
+    });
+
     test("rechaza campos de orden desconocidos", async () => {
         const exercises = await request("GET", "/api/exercises?sortBy=nope", {
             token: sessions.admin,

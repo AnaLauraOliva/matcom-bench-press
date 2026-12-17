@@ -43,7 +43,7 @@ type ReportColumn =
 
 const COLUMNS: readonly ReportColumn[] = [
   { field: 'routineName', label: 'Rutina' },
-  { field: null, label: 'Programas' },
+  { field: 'programs', label: 'Programas' },
   { field: 'state', label: 'Estado' },
   { field: 'date', label: 'Fecha de validación' },
   { field: 'observations', label: 'Observaciones' },

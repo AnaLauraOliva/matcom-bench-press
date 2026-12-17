@@ -121,8 +121,8 @@ describe('ValidatedRoutinesReport', () => {
       screen.getByRole('columnheader', { name: 'Programas' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Programas' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'Programas' }),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('Movilidad y Bienestar, Recuperación'),
     ).toBeInTheDocument()
@@ -407,6 +407,28 @@ describe('ValidatedRoutinesReport', () => {
       expect(getReport).toHaveBeenLastCalledWith({
         validatorId: 6,
         sortBy: 'observations',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 20,
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Programas' }))
+    await waitFor(() =>
+      expect(getReport).toHaveBeenLastCalledWith({
+        validatorId: 6,
+        sortBy: 'programs',
+        sortOrder: 'asc',
+        page: 1,
+        limit: 20,
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Programas' }))
+    await waitFor(() =>
+      expect(getReport).toHaveBeenLastCalledWith({
+        validatorId: 6,
+        sortBy: 'programs',
         sortOrder: 'desc',
         page: 1,
         limit: 20,

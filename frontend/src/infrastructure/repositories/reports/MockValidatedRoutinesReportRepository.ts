@@ -54,6 +54,15 @@ type SortComparator = (
 
 const SORT_STRATEGIES: Record<ValidatedRoutinesReportSortField, SortComparator> = {
   routineName: (a, b) => a.routineName.localeCompare(b.routineName),
+  programs: (a, b) =>
+    a.programs
+      .map((program) => program.name)
+      .join(', ')
+      .localeCompare(
+        b.programs.map((program) => program.name).join(', '),
+        'es',
+        { sensitivity: 'base' },
+      ),
   state: (a, b) => a.state.localeCompare(b.state),
   date: (a, b) => a.validationDate.localeCompare(b.validationDate),
   observations: (a, b) => a.observations.localeCompare(b.observations),

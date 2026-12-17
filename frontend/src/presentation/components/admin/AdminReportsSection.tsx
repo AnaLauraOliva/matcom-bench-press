@@ -2,12 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
 import type {
-  AdjustmentPerformanceReport,
   AdminProgressReport,
   AdminReport,
-  ExerciseAbandonmentReport,
-  IntensityPerformanceReport,
-  RoutineComparisonReport,
   RoutinePerformanceReport,
 } from '../../../domain/entities/AdminReports'
 import { createAdminReportRepository } from '../../../infrastructure/repositories/admin/adminReportRepositoryFactory'
@@ -18,10 +14,12 @@ import CustomSelect from '../common/CustomSelect'
 import ExportPdfButton from '../common/ExportPdfButton'
 import SectionCard from '../common/SectionCard'
 import SectionTabs from '../common/SectionTabs'
-import ReportBarChart from './ReportBarChart'
-import ReportTable, { type ReportColumn } from './ReportTable'
+import ReportBarChart from '../reports/ReportBarChart'
+import ReportTable, { type ReportColumn } from '../reports/ReportTable'
 import GeneratedRoutinesReport from '../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../reports/PopularExercisesReport'
+import ProgramAnalysisReport from '../reports/ProgramAnalysisReport'
+import RoutineComparisonReport from '../reports/RoutineComparisonReport'
 import ValidatedRoutinesReport from '../reports/ValidatedRoutinesReport'
 
 const reportRepository = createAdminReportRepository()
@@ -35,22 +33,15 @@ const TABS = [
   { id: 'validations', label: 'Validaciones' },
   { id: 'performance', label: 'Desempeño en rutinas' },
   { id: 'comparison', label: 'Comparación de rutinas' },
-  { id: 'intensity', label: 'Intensidad y desempeño' },
-  { id: 'abandonment', label: 'Abandono' },
-  { id: 'adjustments', label: 'Ajustes' },
+  { id: 'programAnalysis', label: 'Análisis de programas' },
 ] as const
 
 type ReportsTab = (typeof TABS)[number]['id']
 
 type FilterOption = { id: number; name: string }
 
-const PROGRAM_TABS: ReportsTab[] = [
-  'progress',
-  'intensity',
-  'abandonment',
-  'adjustments',
-]
-const DATE_TABS: ReportsTab[] = ['progress', 'performance', 'intensity']
+const PROGRAM_TABS: ReportsTab[] = ['progress']
+const DATE_TABS: ReportsTab[] = ['progress', 'performance']
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
@@ -124,25 +115,12 @@ function AdminReportsSection() {
 
   const activeProgramId =
     activeTab === 'progress' ? programId : (programId ?? programs[0]?.id)
-  const selectedRoutineIds = useMemo(
-    () =>
-      routineIds.length
-        ? routineIds.slice(0, 5)
-        : routines.slice(0, 2).map((routine) => routine.id),
-    [routineIds, routines],
-  )
-  const routineKey = selectedRoutineIds.join(',')
-  const requirementError =
-    optionsReady &&
-    activeTab === 'comparison' &&
-    selectedRoutineIds.length < 2
-      ? 'Selecciona al menos dos rutinas para comparar.'
-      : null
+  const performanceRoutineId = routineIds[0] ?? routines[0]?.id
   const requestKey = [
     activeTab,
     clientId ?? '',
     activeProgramId ?? '',
-    routineKey,
+    performanceRoutineId ?? '',
     dateFrom,
     dateTo,
   ].join('|')
@@ -157,15 +135,15 @@ function AdminReportsSection() {
   useEffect(() => {
     if (
       !optionsReady ||
-      requirementError ||
       activeTab === 'generated' ||
       activeTab === 'popular' ||
-      activeTab === 'validations'
+      activeTab === 'validations' ||
+      activeTab === 'comparison' ||
+      activeTab === 'programAnalysis'
     ) {
       return
     }
     let isActive = true
-    const comparisonIds = selectedRoutineIds
 
     let query: Promise<AdminReport>
     switch (activeTab) {
@@ -180,26 +158,7 @@ function AdminReportsSection() {
       case 'performance':
         query = reportRepository.getRoutinePerformance({
           ...filters,
-          routineId: comparisonIds[0],
-        })
-        break
-      case 'comparison':
-        query = reportRepository.getRoutineComparison(comparisonIds)
-        break
-      case 'intensity':
-        query = reportRepository.getIntensityPerformance({
-          ...filters,
-          programId: activeProgramId,
-        })
-        break
-      case 'abandonment':
-        query = reportRepository.getExerciseAbandonment({
-          programId: activeProgramId,
-        })
-        break
-      case 'adjustments':
-        query = reportRepository.getAdjustmentPerformance({
-          programId: activeProgramId,
+          routineId: performanceRoutineId,
         })
         break
     }
@@ -227,32 +186,15 @@ function AdminReportsSection() {
     dateTo,
     filters,
     optionsReady,
+    performanceRoutineId,
     requestKey,
-    requirementError,
     routineIds,
-    routineKey,
-    selectedRoutineIds,
   ])
 
   // Los datos de la consulta anterior no se muestran mientras cambian los filtros.
   const report = loaded?.key === requestKey ? loaded.data : null
-  const error = requirementError ?? (loadError?.key === requestKey ? loadError.message : null)
+  const error = loadError?.key === requestKey ? loadError.message : null
   const isLoading = !optionsReady || (!report && !error)
-
-  function toggleRoutine(id: number) {
-    setRoutineIds((current) => {
-      const selected = current.length
-        ? current
-        : routines.slice(0, 2).map((routine) => routine.id)
-
-      if (selected.includes(id)) {
-        // La comparación necesita al menos dos rutinas.
-        return selected.length > 2 ? selected.filter((item) => item !== id) : selected
-      }
-      if (selected.length >= 5) return selected
-      return [...selected, id]
-    })
-  }
 
   const performanceColumns: ReportColumn<RoutinePerformanceReport['routines'][number]>[] = [
     { key: 'name', label: 'Rutina', value: (row) => row.routineName },
@@ -261,67 +203,9 @@ function AdminReportsSection() {
     {
       key: 'rate',
       label: 'Finalización',
-      value: (row) => percent(row.averageCompletionRate),
+      value: (row) => row.averageCompletionRate ?? 0,
+      render: (row) => percent(row.averageCompletionRate),
     },
-  ]
-
-  const intensityColumns: ReportColumn<IntensityPerformanceReport['programs'][number]>[] = [
-    { key: 'name', label: 'Programa', value: (row) => row.programName },
-    { key: 'sessions', label: 'Sesiones', value: (row) => row.sessions },
-    { key: 'coefficient', label: 'Coeficiente', value: (row) => row.correlation.coefficient ?? '—' },
-    {
-      key: 'strength',
-      label: 'Fuerza',
-      value: (row) => row.correlation.strength ?? '—',
-    },
-    {
-      key: 'direction',
-      label: 'Dirección',
-      value: (row) => row.correlation.direction ?? '—',
-    },
-  ]
-
-  const abandonmentColumns: ReportColumn<ExerciseAbandonmentReport['exercises'][number]>[] = [
-    { key: 'rank', label: '#', value: (row) => row.rank },
-    { key: 'name', label: 'Ejercicio', value: (row) => row.name },
-    { key: 'creator', label: 'Creador', value: (row) => row.creator.name },
-    {
-      key: 'programs',
-      label: 'Programas',
-      value: (row) => row.programs.map((program) => program.name).join(', '),
-    },
-    { key: 'assigned', label: 'Asignados', value: (row) => row.assignedClients },
-    { key: 'abandoned', label: 'Abandonados', value: (row) => row.abandonedClients },
-    {
-      key: 'rate',
-      label: 'Tasa',
-      value: (row) => percent(row.abandonmentRate),
-    },
-  ]
-
-  const adjustmentColumns: ReportColumn<AdjustmentPerformanceReport['rows'][number]>[] = [
-    { key: 'name', label: 'Cliente', value: (row) => row.clientName },
-    { key: 'location', label: 'Sede', value: (row) => row.locationName },
-    { key: 'program', label: 'Programa', value: (row) => row.programName },
-    {
-      key: 'client',
-      label: 'Cliente %',
-      value: (row) => percent(row.clientAverage),
-    },
-    {
-      key: 'locationAverage',
-      label: 'Sede %',
-      value: (row) => percent(row.locationAverage),
-    },
-    {
-      key: 'difference',
-      label: 'Diferencia',
-      value: (row) =>
-        row.difference === null
-          ? '—'
-          : `${row.difference > 0 ? '+' : ''}${row.difference} pp`,
-    },
-    { key: 'status', label: 'Estado', value: (row) => row.status },
   ]
 
   const progressClientColumns: ReportColumn<AdminProgressReport['byClient'][number]>[] = [
@@ -331,17 +215,23 @@ function AdminReportsSection() {
     {
       key: 'avgDuration',
       label: 'Duración media',
-      value: (row) => `${Math.round(row.averageDurationMinutes)} min`,
+      value: (row) => row.averageDurationMinutes,
+      render: (row) => `${Math.round(row.averageDurationMinutes)} min`,
     },
     {
       key: 'rate',
       label: 'Cumplimiento',
-      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+      value: (row) => row.averageCompletionRate,
+      render: (row) => `${Math.round(row.averageCompletionRate)} %`,
     },
     {
       key: 'exercises',
       label: 'Ejercicios',
-      value: (row) => `${row.completedExercises}/${row.totalRoutineExercises || row.executedExercises}`,
+      value: (row) =>
+        row.completedExercises /
+        (row.totalRoutineExercises || row.executedExercises || 1),
+      render: (row) =>
+        `${row.completedExercises}/${row.totalRoutineExercises || row.executedExercises}`,
     },
   ]
 
@@ -352,19 +242,31 @@ function AdminReportsSection() {
     {
       key: 'rate',
       label: 'Cumplimiento',
-      value: (row) => `${Math.round(row.averageCompletionRate)} %`,
+      value: (row) => row.averageCompletionRate,
+      render: (row) => `${Math.round(row.averageCompletionRate)} %`,
     },
   ]
 
   const progressSessionColumns: ReportColumn<AdminProgressReport['recentSessions'][number]>[] = [
-    { key: 'date', label: 'Fecha', value: (row) => formatDate(row.date) },
+    {
+      key: 'date',
+      label: 'Fecha',
+      value: (row) => new Date(row.date).getTime(),
+      render: (row) => formatDate(row.date),
+    },
     { key: 'client', label: 'Cliente', value: (row) => row.clientName },
     { key: 'routine', label: 'Rutina', value: (row) => row.routineName },
-    { key: 'duration', label: 'Duración', value: (row) => `${row.durationMinutes} min` },
+    {
+      key: 'duration',
+      label: 'Duración',
+      value: (row) => row.durationMinutes,
+      render: (row) => `${row.durationMinutes} min`,
+    },
     {
       key: 'rate',
       label: 'Finalización',
-      value: (row) => `${Math.round(row.completionRate)} %`,
+      value: (row) => row.completionRate,
+      render: (row) => `${Math.round(row.completionRate)} %`,
     },
   ]
 
@@ -376,17 +278,15 @@ function AdminReportsSection() {
       window.print()
       return
     }
-    if (requirementError) throw new Error(requirementError)
-
     if (
       activeTab === 'generated' ||
       activeTab === 'popular' ||
-      activeTab === 'validations'
+      activeTab === 'validations' ||
+      activeTab === 'comparison' ||
+      activeTab === 'programAnalysis'
     ) {
       return
     }
-
-    const comparisonIds = selectedRoutineIds
 
     switch (activeTab) {
       case 'progress':
@@ -407,43 +307,7 @@ function AdminReportsSection() {
         await reportRepository.downloadReportPdf(
           {
             tab: 'performance',
-            filters: { ...filters, routineId: comparisonIds[0] },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'comparison':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'comparison',
-            ids: comparisonIds,
-          },
-          fallbackFileName,
-        )
-        break
-      case 'intensity':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'intensity',
-            filters: { ...filters, programId: activeProgramId },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'abandonment':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'abandonment',
-            filters: { programId: activeProgramId },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'adjustments':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'adjustments',
-            filters: { programId: activeProgramId },
+            filters: { ...filters, routineId: performanceRoutineId },
           },
           fallbackFileName,
         )
@@ -590,163 +454,6 @@ function AdminReportsSection() {
           </>
         )
       }
-      case 'comparison': {
-        const data = report as RoutineComparisonReport | null
-        if (!data) return null
-        return (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {data.routines.map((routine) => (
-              <SectionCard key={routine.id}>
-                <h3 className="font-bold text-[#214c48]">{routine.name}</h3>
-                <p className="mt-1 text-xs text-[#91a29f]">
-                  {routine.programs.map((program) => program.name).join(', ')} ·{' '}
-                  {routine.exerciseCount} ejercicios ·{' '}
-                  {routine.balance.criteriaMet}/{routine.balance.criteriaEvaluated}{' '}
-                  criterios cumplidos
-                </p>
-                <div className="mt-4">
-                  <ReportBarChart
-                    title="Distribución muscular"
-                    bars={routine.muscleGroupDistribution.map((item) => ({
-                      label: item.name,
-                      value: item.exercises,
-                      detail: percent(item.percentage),
-                    }))}
-                  />
-                </div>
-                <div className="mt-4">
-                  <ReportBarChart
-                    title="Distribución por intensidad"
-                    bars={routine.intensityDistribution.map((item) => ({
-                      label: item.intensity,
-                      value: item.exercises,
-                      detail: percent(item.percentage),
-                    }))}
-                  />
-                </div>
-                <ul className="mt-4 space-y-2">
-                  {routine.criteria.map((criterion) => (
-                    <li
-                      key={criterion.code}
-                      className="flex items-start justify-between gap-3 text-xs"
-                    >
-                      <span className="text-[#52716d]">{criterion.name}</span>
-                      <span
-                        className={`shrink-0 font-bold ${
-                          criterion.status === 'MET'
-                            ? 'text-emerald-700'
-                            : criterion.status === 'NOT_MET'
-                              ? 'text-rose-700'
-                              : 'text-[#91a29f]'
-                        }`}
-                      >
-                        {criterion.status === 'MET'
-                          ? 'Cumplido'
-                          : criterion.status === 'NOT_MET'
-                            ? 'No cumplido'
-                            : 'No evaluable'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </SectionCard>
-            ))}
-          </div>
-        )
-      }
-      case 'intensity': {
-        const data = report as IntensityPerformanceReport | null
-        if (!data) return null
-        return (
-          <>
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Correlación por programa
-              </h3>
-              <ReportTable
-                columns={intensityColumns}
-                rows={data.programs}
-                rowKey={(row) => row.programId}
-              />
-            </SectionCard>
-            {data.programs.map((program) => (
-              <ReportBarChart
-                key={program.programId}
-                title={`Rendimiento por intensidad · ${program.programName}`}
-                unit=" %"
-                bars={program.byIntensity.map((item) => ({
-                  label: item.intensity,
-                  value: item.averagePerformance ?? 0,
-                  detail:
-                    item.averagePerformance === null
-                      ? 'Sin ejecuciones'
-                      : `${item.completedExercises}/${item.plannedExercises}`,
-                }))}
-              />
-            ))}
-          </>
-        )
-      }
-      case 'abandonment': {
-        const data = report as ExerciseAbandonmentReport | null
-        if (!data) return null
-        return (
-          <>
-            <ReportBarChart
-              title="Tasa global de abandono"
-              unit=" %"
-              bars={[
-                {
-                  label: 'Abandono',
-                  value: data.summary.abandonmentRate,
-                  detail: `${data.summary.exercisesAnalyzed} ejercicios analizados`,
-                },
-              ]}
-            />
-            <SectionCard>
-              <h3 className="mb-1 font-bold text-[#214c48]">
-                Ejercicios con mayor abandono
-              </h3>
-              <p className="mb-4 text-xs text-[#91a29f]">
-                Sin ejecuciones en el último mes (corte{' '}
-                {formatDate(data.period.cutoffDate)})
-              </p>
-              <ReportTable
-                columns={abandonmentColumns}
-                rows={data.exercises}
-                rowKey={(row) => row.exerciseId}
-              />
-            </SectionCard>
-          </>
-        )
-      }
-      case 'adjustments': {
-        const data = report as AdjustmentPerformanceReport | null
-        if (!data) return null
-        return (
-          <>
-            <ReportBarChart
-              title="Clientes con ajuste frente a su sede"
-              bars={[
-                { label: 'Por encima', value: data.summary.above },
-                { label: 'Igual', value: data.summary.equal },
-                { label: 'Por debajo', value: data.summary.below },
-                { label: 'Sin datos', value: data.summary.noData },
-              ]}
-            />
-            <SectionCard>
-              <h3 className="mb-4 font-bold text-[#214c48]">
-                Desempeño tras ajustes de rutina
-              </h3>
-              <ReportTable
-                columns={adjustmentColumns}
-                rows={data.rows}
-                rowKey={(row) => `${row.clientId}-${row.programId}`}
-              />
-            </SectionCard>
-          </>
-        )
-      }
     }
   }
 
@@ -774,7 +481,9 @@ function AdminReportsSection() {
 
         {activeTab === 'generated' ||
         activeTab === 'popular' ||
-        activeTab === 'validations' ? (
+        activeTab === 'validations' ||
+        activeTab === 'comparison' ||
+        activeTab === 'programAnalysis' ? (
           !optionsReady ? (
             <SectionCard>
               <p className="py-10 text-center text-sm text-[#829693]">
@@ -785,6 +494,10 @@ function AdminReportsSection() {
             <GeneratedRoutinesReport programs={programs} />
           ) : activeTab === 'popular' ? (
             <PopularExercisesReport programs={programs} />
+          ) : activeTab === 'comparison' ? (
+            <RoutineComparisonReport programs={programs} />
+          ) : activeTab === 'programAnalysis' ? (
+            <ProgramAnalysisReport programs={programs} />
           ) : (
             <ValidatedRoutinesReport mode="select" validators={validators} />
           )
@@ -878,14 +591,10 @@ function AdminReportsSection() {
           )}
         </div>
 
-        {(activeTab === 'comparison' ||
-          activeTab === 'performance' ||
-          activeTab === 'progress') && (
+        {(activeTab === 'performance' || activeTab === 'progress') && (
           <fieldset className="mt-4">
             <legend className="text-xs font-bold text-[#315652]">
-              {activeTab === 'comparison'
-                ? 'Rutinas a comparar (entre 2 y 5)'
-                : 'Rutina a analizar (opcional)'}
+              Rutina a analizar (opcional)
             </legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {activeTab === 'progress' && (
@@ -905,20 +614,12 @@ function AdminReportsSection() {
                   className="flex items-center gap-2 rounded-lg border border-[#dce8e7] bg-white px-3 py-2 text-xs text-[#315652]"
                 >
                   <input
-                    type={activeTab === 'comparison' ? 'checkbox' : 'radio'}
-                    name={activeTab === 'comparison' ? 'admin-report-routines' : 'admin-report-routine'}
+                    type="radio"
+                    name="admin-report-routine"
                     checked={
-                      activeTab === 'comparison'
-                        ? selectedRoutineIds.includes(routine.id)
-                        : (routineIds[0] ?? (activeTab === 'progress' ? undefined : routines[0]?.id)) === routine.id
+                      (routineIds[0] ?? (activeTab === 'progress' ? undefined : routines[0]?.id)) === routine.id
                     }
-                    onChange={() => {
-                      if (activeTab === 'comparison') {
-                        toggleRoutine(routine.id)
-                      } else {
-                        setRoutineIds([routine.id])
-                      }
-                    }}
+                    onChange={() => setRoutineIds([routine.id])}
                   />
                   {routine.name}
                 </label>
