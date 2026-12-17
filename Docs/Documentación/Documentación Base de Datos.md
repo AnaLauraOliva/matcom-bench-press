@@ -36,7 +36,7 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 
 | Entidad | Descripción |
 | --- | --- |
-| `Ejercicio` | Ejercicio del banco (nombre, descripción, creador). |
+| `Ejercicio` | Ejercicio del banco (nombre, descripción, fecha, creador, intensidad `BAJA`/`MEDIA`/`ALTA`). |
 | `Tipo_Ejercicio` | Tipo: Fuerza, Cardio o Flexibilidad. |
 | `Clasificacion_por_Tipo` | Relación muchos-a-muchos entre ejercicio y tipo. |
 | `Grupo_Muscular` | Grupo muscular (ej. Pectorales, Cuádriceps). |
@@ -46,12 +46,13 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 
 | Entidad | Descripción |
 | --- | --- |
-| `Programa_de_Entrenamiento` | Programa con nombre, objetivo y descripción. |
+| `Programa_de_Entrenamiento` | Programa con nombre, estado (`activo`), objetivo y descripción. |
 | `Programa_Cubre_Grupo` | Qué grupos musculares cubre cada programa. |
-| `Rutina` | Rutina creada por un entrenador (proporciones fuerza/cardio/flexibilidad, cantidad de ejercicios). |
+| `Rutina` | Rutina creada por un entrenador (proporciones fuerza/cardio/flexibilidad, cantidad de ejercicios, si fue `generada_automaticamente` y marca de baja lógica `eliminada` para rutinas aprobadas). |
 | `Rutina_Pertenece_Programa` | Qué rutinas pertenecen a qué programas. |
 | `Inlcluye_Ejercicio` | Qué ejercicios incluye cada rutina. |
-| `Validar_Rutina` | Validación de una rutina por un jefe de sala (aprobada, observaciones, fecha). |
+| `Validar_Rutina` | Validación vigente de una rutina por un jefe de sala (aprobada, observaciones, fecha). |
+| `Historial_Validacion_Rutina` | Historial completo de eventos de validación de una rutina (`Pendiente`, `Aprobada` o `Rechazada`, con fecha, observaciones e `id_actor`). |
 
 ### Asignaciones y seguimiento
 
@@ -61,8 +62,11 @@ Un usuario puede ser a la vez cliente, entrenador, administrador y/o jefe de sal
 | `Puede_Validar_Rutina` | Permiso de un entrenador para validar rutinas de un programa. |
 | `Inscripcion_Programa` | Inscripción de un cliente a un programa (fecha, estado). |
 | `Peticion_Inscripcion` | Solicitud pendiente de un cliente para inscribirse, reincorporarse o darse de baja de un programa (`ASIGNAR`, `REASIGNAR`, `DESASIGNAR`). |
+| `Peticion_Asignacion` | Solicitud pendiente de un cliente para que se le asigne una rutina (`ASIGNAR`, `REASIGNAR`, `DESASIGNAR`). |
+| `Solicitud_Creacion_Rutina` | Solicitud creada por un jefe de sala para elaborar una nueva rutina (`mensaje`, `estado`, `fecha`). |
+| `Solicitud_Creacion_Rutina_Programa` | Programas incluidos en cada `Solicitud_Creacion_Rutina`. |
 | `Rutina_Asignada` | Rutina asignada a un cliente (estado). |
-| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones y tasa de finalización). |
+| `Sesion` | Sesión de entrenamiento ejecutada (fecha, duración, observaciones, `total_ejercicios_rutina` y tasa de finalización). |
 | `Sesion_Ejercicio` | Ejercicios ejecutados en cada sesión (si fueron completados y notas por ejercicio). |
 | `Solicitud_Ajuste` | Solicitud de un cliente a un entrenador para ajustar una rutina (`id_solicitud`, motivo, resultado, estado, fecha, fecha de resolución). |
 | `Es_Modificacion` | Trazabilidad entre una rutina original y la rutina modificada tras aplicar un ajuste (`id_rutina_original`, `id_rutina_modificada`). |
@@ -78,11 +82,14 @@ Entrenador 1──1 Jefe_de_sala
 Sede 1──N Cliente
 Cliente N──M Programa_de_Entrenamiento (Inscripcion_Programa)
 Cliente N──M Programa_de_Entrenamiento (Peticion_Inscripcion)
+Cliente N──M Rutina (Peticion_Asignacion)
 Cliente N──M Rutina (Rutina_Asignada)
 Rutina_Asignada 1──N Sesion
 Sesion N──M Ejercicio (Sesion_Ejercicio)
 
 Entrenador N──M Programa_de_Entrenamiento (Puede_Generar_Rutina, Puede_Validar_Rutina)
+Jefe_de_sala 1──N Solicitud_Creacion_Rutina
+Solicitud_Creacion_Rutina N──M Programa_de_Entrenamiento (Solicitud_Creacion_Rutina_Programa)
 Programa_de_Entrenamiento N──M Rutina (Rutina_Pertenece_Programa)
 Rutina N──M Ejercicio (Inlcluye_Ejercicio)
 Ejercicio N──M Tipo_Ejercicio (Clasificacion_por_Tipo)
@@ -91,6 +98,8 @@ Programa_de_Entrenamiento N──M Grupo_Muscular (Programa_Cubre_Grupo)
 
 Jefe_de_sala 1──N Validar_Rutina
 Rutina 1──1 Validar_Rutina
+Rutina 1──N Historial_Validacion_Rutina
+Usuario 1──N Historial_Validacion_Rutina
 Cliente 1──N Solicitud_Ajuste
 Entrenador 1──N Solicitud_Ajuste
 Rutina 1──N Solicitud_Ajuste
@@ -138,7 +147,7 @@ Una vez dentro:
 
 ```js
 show dbs
-use gimnasioDB   # o el nombre de base de datos que hayas configurado
+use nombrebd   # o el nombre de base de datos configurado en MONGODB_URI
 show collections
 db.rutina_estructura.find()
 ```
@@ -179,7 +188,8 @@ Cada ejercicio dentro de un bloque:
 | `series` | `number` \| `null` | Número de series. |
 | `repeticiones` | `number` \| `null` | Repeticiones por serie. |
 | `tiempo` | `number` \| `null` | Tiempo en segundos. |
-| `nivel_intensidad` | `string` | `'bajo'`, `'medio'` o `'alto'`. |
+
+> **Nota:** La intensidad (`BAJA`, `MEDIA`, `ALTA`) de cada ejercicio reside en PostgreSQL (`Ejercicio.intensidad`), no en el documento de MongoDB; el backend la combina al consultar la estructura de la rutina.
 
 ### Conexión y seed
 
@@ -192,7 +202,7 @@ cd backend
 npm run mongo:seed
 ```
 
-Este script lee `backend/scripts/seed-data/routine-structures.ts` e inserta (sin sobrescribir si ya existen) tres estructuras de rutina: fuerza cuerpo completo, resistencia básica y movilidad general.
+Este script lee `backend/scripts/seed-data/routine-structures.ts` e inserta (sin sobrescribir si ya existen) nueve estructuras de rutina correspondientes a las rutinas de ejemplo (IDs 1 al 9).
 
 ### Consistencia con PostgreSQL
 
@@ -217,6 +227,6 @@ El servicio `mongo` en `docker-compose.yml` monta el volumen `mongo-data` en `/d
 
 ## Relación con el resto del proyecto
 
-- El **backend** (`docs/Documentación/Documentación Backend.md`) usa Prisma para PostgreSQL y Mongoose para MongoDB.
-- El **frontend** (`docs/Documentación/Documentación Frontend.md`) consume la API del backend, no accede directamente a ninguna base de datos.
+- El **backend** ([`Documentación Backend.md`](./Documentación%20Backend.md)) usa Prisma para PostgreSQL y Mongoose para MongoDB.
+- El **frontend** ([`Documentación Frontend.md`](./Documentación%20Frontend.md)) consume la API del backend, no accede directamente a ninguna base de datos.
 - Para levantar todo el proyecto de una sola vez, usa los comandos descritos en el `README.md` de la raíz (`make start` en Linux o `.\dev.ps1 start` en Windows).
