@@ -10,12 +10,12 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { IRoutineGateway } from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
+import type { IRoutineGateway } from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
 import {
     RoutineConsistencyService,
     type IRoutineConsistencyReport,
-} from "../src/application/services/routine-consistency-service.js";
+} from "../src/application/services/routines/routine-consistency-service.js";
 import { RoutineConsistencyJob } from "../src/infrastructure/jobs/routine-consistency-job.js";
 
 function createFakes(

@@ -11,34 +11,34 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
-import type { ExerciseGateway } from "../src/application/gateways/exercise-gateway.js";
-import type { MuscleGroupGateway } from "../src/application/gateways/muscle-group-gateway.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
+import type { ExerciseGateway } from "../src/application/gateways/exercises/exercise-gateway.js";
+import type { MuscleGroupGateway } from "../src/application/gateways/exercises/muscle-group-gateway.js";
 import type {
     IRoutineEditState,
     IRoutineGateway,
     IUpdateRoutineData,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
-import { MuscleGroupChecker } from "../src/application/services/muscle-group-checker.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
+import { MuscleGroupChecker } from "../src/application/services/exercises/muscle-group-checker.js";
 import type {
     IRegenerateRoutineOutputBoundary,
     IRegenerateRoutineResponse,
-} from "../src/application/use-cases/regenerate-routine/regenerate-routine-boundaries.js";
-import { RegenerateRoutineInteractor } from "../src/application/use-cases/regenerate-routine/regenerate-routine-interactor.js";
-import type { Exercise } from "../src/domain/entities/exercise.js";
+} from "../src/application/use-cases/routines/regenerate-routine/regenerate-routine-boundaries.js";
+import { RegenerateRoutineInteractor } from "../src/application/use-cases/routines/regenerate-routine/regenerate-routine-interactor.js";
+import type { Exercise } from "../src/domain/entities/exercises/exercise.js";
 import type {
     IGenerateRoutineInput,
     IProgramGenerationTarget,
-} from "../src/domain/entities/routine-generation.js";
-import type { IRoutineStructureData } from "../src/domain/entities/routine-structure.js";
+} from "../src/domain/entities/routines/routine-generation.js";
+import type { IRoutineStructureData } from "../src/domain/entities/routines/routine-structure.js";
 import type {
     IRoutineSummary,
     RoutineValidationStatus,
-} from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineGenerationPolicy } from "../src/domain/policies/routine-generation-policy.js";
-import { RoutineGenerator } from "../src/domain/services/routine-generator.js";
+} from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineGenerationPolicy } from "../src/domain/policies/routines/routine-generation-policy.js";
+import { RoutineGenerator } from "../src/domain/services/routines/routine-generator.js";
 
 const EXERCISES: readonly Exercise[] = [
     {

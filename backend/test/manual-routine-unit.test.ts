@@ -13,25 +13,25 @@ import { describe, test } from "node:test";
 import type {
     INewRoutineData,
     IRoutineGateway,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
-import type { ExerciseGateway } from "../src/application/gateways/exercise-gateway.js";
-import { CreateManualRoutineInteractor } from "../src/application/use-cases/create-manual-routine/create-manual-routine-interactor.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
+import type { ExerciseGateway } from "../src/application/gateways/exercises/exercise-gateway.js";
+import { CreateManualRoutineInteractor } from "../src/application/use-cases/routines/create-manual-routine/create-manual-routine-interactor.js";
 import type {
     ICreateManualRoutineOutputBoundary,
     ICreateManualRoutineResponse,
-} from "../src/application/use-cases/create-manual-routine/create-manual-routine-boundaries.js";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
-import type { Exercise } from "../src/domain/entities/exercise.js";
+} from "../src/application/use-cases/routines/create-manual-routine/create-manual-routine-boundaries.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
+import type { Exercise } from "../src/domain/entities/exercises/exercise.js";
 import type {
     IManualRoutineBlockInput,
     IManualRoutineInput,
     IProgramGenerationTarget,
-} from "../src/domain/entities/routine-generation.js";
-import type { IRoutineStructureData } from "../src/domain/entities/routine-structure.js";
-import type { IRoutineSummary } from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { ManualRoutinePolicy } from "../src/domain/policies/manual-routine-policy.js";
+} from "../src/domain/entities/routines/routine-generation.js";
+import type { IRoutineStructureData } from "../src/domain/entities/routines/routine-structure.js";
+import type { IRoutineSummary } from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { ManualRoutinePolicy } from "../src/domain/policies/routines/manual-routine-policy.js";
 
 const EXERCISES: readonly Exercise[] = [
     {

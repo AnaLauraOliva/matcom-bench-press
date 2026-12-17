@@ -3,7 +3,7 @@
 import 'dotenv/config'
 import { createPrismaClient } from '../src/infrastructure/database/prisma/prisma-client.js'
 import { Gender, Intensity, Type } from '../src/infrastructure/database/generated/enums.js'
-import { BcryptPasswordHashGateway } from '../src/interfaces/gateways/bcrypt-password-hash-gateway.js'
+import { BcryptPasswordHashGateway } from '../src/interfaces/gateways/auth/bcrypt-password-hash-gateway.js'
 
 function required(name: string): string {
     const value = process.env[name]

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { BarChart3, Copy, Layers, MapPin, Menu, Users } from 'lucide-react'
+import { BarChart3, Copy, Dumbbell, Layers, MapPin, Menu, Users } from 'lucide-react'
 
 import AdminProgramsSection from '../components/admin/AdminProgramsSection'
 import AdminReportsSection from '../components/admin/AdminReportsSection'
+import DuplicateExercisesSection from '../components/admin/DuplicateExercisesSection'
 import DuplicateRoutinesSection from '../components/admin/DuplicateRoutinesSection'
 import ManageLocationsSection from '../components/admin/ManageLocationsSection'
 import UsersSection from '../components/admin/UsersSection'
@@ -17,6 +18,7 @@ const SECTIONS = [
   { id: 'locations', label: 'Sedes', icon: MapPin },
   { id: 'programs', label: 'Programas', icon: Layers },
   { id: 'duplicates', label: 'Rutinas duplicadas', icon: Copy },
+  { id: 'exercise-duplicates', label: 'Ejercicios duplicados', icon: Dumbbell },
   { id: 'reports', label: 'Reportes', icon: BarChart3 },
 ] as const
 
@@ -38,6 +40,10 @@ const PAGE_CONTENT: Record<AdminSection, { title: string; description: string }>
   duplicates: {
     title: 'Rutinas duplicadas',
     description: 'Revisa y elimina las copias de rutinas con la misma configuración.',
+  },
+  'exercise-duplicates': {
+    title: 'Ejercicios duplicados',
+    description: 'Consulta todos los ejercicios del banco y elimina duplicados o registros innecesarios.',
   },
   reports: {
     title: 'Reportes',
@@ -145,6 +151,9 @@ function AdminPage() {
             {activeSection === 'locations' && <ManageLocationsSection />}
             {activeSection === 'programs' && <AdminProgramsSection />}
             {activeSection === 'duplicates' && <DuplicateRoutinesSection />}
+            {activeSection === 'exercise-duplicates' && (
+              <DuplicateExercisesSection />
+            )}
             {activeSection === 'reports' && <AdminReportsSection />}
           </div>
         </main>

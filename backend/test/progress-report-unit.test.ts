@@ -8,11 +8,11 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { IProgressSession } from "../src/domain/entities/progress-report.js";
+import type { IProgressSession } from "../src/domain/entities/reports/progress-report.js";
 import {
     buildProgressMetrics,
     buildProgressReport,
-} from "../src/domain/services/progress-report-builder.js";
+} from "../src/domain/services/reports/progress-report-builder.js";
 
 function makeSession(
     overrides: Partial<IProgressSession> = {},

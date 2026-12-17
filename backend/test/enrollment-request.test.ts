@@ -9,57 +9,57 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IEnrollmentRequestFilters,
     IEnrollmentRequestGateway,
     IProgramEnrollmentRequestStatus,
-} from "../src/application/gateways/enrollment-request-gateway.js";
+} from "../src/application/gateways/enrollments/enrollment-request-gateway.js";
 import type {
     IClientFilters,
     IClientGateway,
     IClientPage,
-} from "../src/application/gateways/client-gateway.js";
+} from "../src/application/gateways/clients/client-gateway.js";
 import type {
     IChangeEnrollmentStateOutputBoundary,
     IChangeEnrollmentStateResponse,
-} from "../src/application/use-cases/change-enrollment-state/change-enrollment-state-boundaries.js";
-import { ChangeEnrollmentStateInteractor } from "../src/application/use-cases/change-enrollment-state/change-enrollment-state-interactor.js";
+} from "../src/application/use-cases/enrollments/change-enrollment-state/change-enrollment-state-boundaries.js";
+import { ChangeEnrollmentStateInteractor } from "../src/application/use-cases/enrollments/change-enrollment-state/change-enrollment-state-interactor.js";
 import type {
     ICreateEnrollmentRequestOutputBoundary,
     ICreateEnrollmentRequestResponse,
-} from "../src/application/use-cases/create-enrollment-request/create-enrollment-request-boundaries.js";
-import { CreateEnrollmentRequestInteractor } from "../src/application/use-cases/create-enrollment-request/create-enrollment-request-interactor.js";
+} from "../src/application/use-cases/enrollments/create-enrollment-request/create-enrollment-request-boundaries.js";
+import { CreateEnrollmentRequestInteractor } from "../src/application/use-cases/enrollments/create-enrollment-request/create-enrollment-request-interactor.js";
 import type {
     IDeleteEnrollmentRequestOutputBoundary,
-} from "../src/application/use-cases/delete-enrollment-request/delete-enrollment-request-boundaries.js";
-import { DeleteEnrollmentRequestInteractor } from "../src/application/use-cases/delete-enrollment-request/delete-enrollment-request-interactor.js";
+} from "../src/application/use-cases/enrollments/delete-enrollment-request/delete-enrollment-request-boundaries.js";
+import { DeleteEnrollmentRequestInteractor } from "../src/application/use-cases/enrollments/delete-enrollment-request/delete-enrollment-request-interactor.js";
 import type {
     IListEnrollmentRequestsOutputBoundary,
     IListEnrollmentRequestsResponse,
-} from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-boundaries.js";
-import { ListEnrollmentRequestsInteractor } from "../src/application/use-cases/list-enrollment-requests/list-enrollment-requests-interactor.js";
+} from "../src/application/use-cases/enrollments/list-enrollment-requests/list-enrollment-requests-boundaries.js";
+import { ListEnrollmentRequestsInteractor } from "../src/application/use-cases/enrollments/list-enrollment-requests/list-enrollment-requests-interactor.js";
 import type {
     IListActiveProgramsOutputBoundary,
     IListActiveProgramsResponse,
-} from "../src/application/use-cases/list-active-programs/list-active-programs-boundaries.js";
-import { ListActiveProgramsInteractor } from "../src/application/use-cases/list-active-programs/list-active-programs-interactor.js";
+} from "../src/application/use-cases/programs/list-active-programs/list-active-programs-boundaries.js";
+import { ListActiveProgramsInteractor } from "../src/application/use-cases/programs/list-active-programs/list-active-programs-interactor.js";
 import {
     activeProgramsQuerySchema,
     listEnrollmentRequestsQuerySchema,
-} from "../src/interfaces/validators/enrollment-request-schemas.js";
+} from "../src/interfaces/validators/enrollments/enrollment-request-schemas.js";
 import type {
     EnrollmentRequestType,
     IEnrollmentRequest,
-} from "../src/domain/entities/enrollment-request.js";
+} from "../src/domain/entities/enrollments/enrollment-request.js";
 import type {
     IClientProgramEnrollment,
-} from "../src/domain/entities/client-summary.js";
-import type { EnrollmentState } from "../src/domain/entities/enrollment-state.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import type { MemberAccessScope } from "../src/domain/policies/member-access-scope.js";
-import { ClientAccessPolicy } from "../src/domain/policies/client-access-policy.js";
-import { EnrollmentRequestPolicy } from "../src/domain/policies/enrollment-request-policy.js";
+} from "../src/domain/entities/clients/client-summary.js";
+import type { EnrollmentState } from "../src/domain/entities/enrollments/enrollment-state.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import type { MemberAccessScope } from "../src/domain/policies/shared/member-access-scope.js";
+import { ClientAccessPolicy } from "../src/domain/policies/clients/client-access-policy.js";
+import { EnrollmentRequestPolicy } from "../src/domain/policies/enrollments/enrollment-request-policy.js";
 
 const client: IUserActor = { idUser: 9, role: "CLIENT" };
 const otherClient: IUserActor = { idUser: 10, role: "CLIENT" };

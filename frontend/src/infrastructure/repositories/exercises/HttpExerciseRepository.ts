@@ -1,4 +1,5 @@
 import apiClient from '../../http/apiClient'
+import { getApiErrorMessage } from '../../../shared/http/apiErrorMessage'
 import type { ExerciseRepository } from '../../../application/ports/ExerciseRepository'
 import type {
   CreateExerciseInput,
@@ -66,6 +67,17 @@ export class HttpExerciseRepository implements ExerciseRepository {
     ])
 
     return mapExercise(response.data.exercise, groups)
+  }
+
+  async delete(exerciseId: number): Promise<void> {
+    try {
+      await apiClient.delete(`/exercises/${exerciseId}`)
+    } catch (error) {
+      throw new Error(
+        getApiErrorMessage(error, 'No se pudo eliminar el ejercicio.'),
+        { cause: error },
+      )
+    }
   }
 
   private fetchExercisePage(page: number): Promise<ApiExercisePage> {

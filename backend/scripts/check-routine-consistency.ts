@@ -12,14 +12,14 @@
  */
 
 import "dotenv/config";
-import { RoutineConsistencyService } from "../src/application/services/routine-consistency-service.js";
+import { RoutineConsistencyService } from "../src/application/services/routines/routine-consistency-service.js";
 import { env } from "../src/config/env.js";
 import { connectMongo } from "../src/infrastructure/database/mongo/connect-mongo.js";
 import { MongoRoutineStructureDataSource } from "../src/infrastructure/database/mongo/mongo-routine-structure-data-source.js";
 import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
-import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/prisma-routine-data-source.js";
-import { RoutineGatewayImpl } from "../src/interfaces/gateways/routine-gateway-impl.js";
-import { RoutineStructureGatewayImpl } from "../src/interfaces/gateways/routine-structure-gateway-impl.js";
+import { PrismaRoutineDataSource } from "../src/infrastructure/database/prisma/routines/prisma-routine-data-source.js";
+import { RoutineGatewayImpl } from "../src/interfaces/gateways/routines/routine-gateway-impl.js";
+import { RoutineStructureGatewayImpl } from "../src/interfaces/gateways/routines/routine-structure-gateway-impl.js";
 
 const fix = process.argv.includes("--fix");
 const prisma = createPrismaClient(env.DATABASE_URL);

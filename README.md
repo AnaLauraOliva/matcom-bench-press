@@ -57,6 +57,10 @@ Ejecuta siempre desde la raíz del repositorio. `start` deja backend y frontend 
 | `make mongo-seed` | `.\dev.ps1 mongo-seed` | Carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`. | `cd backend && npm run mongo:seed`. |
 | `make mongo-check` | `.\dev.ps1 mongo-check` | Informa rutinas sin estructura y estructuras huérfanas, sin borrar nada. | `cd backend && npm run mongo:consistency`. |
 | `make mongo-fix` | `.\dev.ps1 mongo-fix` | Elimina de MongoDB las estructuras que ya no tienen rutina en PostgreSQL. | `cd backend && npm run mongo:consistency:fix`. |
+| `make db-backup` | `cd backend; npm run db:backup` | Crea un respaldo completo diario (`pg_dump` + `mongodump`) en `backups/daily`. | `pg_dump` y `mongodump` a través de Docker Compose. |
+| `make db-backup-weekly` | `cd backend; npm run db:backup:weekly` | Crea un respaldo completo semanal en `backups/weekly`. | `pg_dump` y `mongodump` a través de Docker Compose. |
+| `make db-restore ARGS="--from <ruta> --yes"` | `cd backend; npm run db:restore -- --from <ruta> --yes` | Restaura PostgreSQL y MongoDB desde un respaldo. Sin `--from` usa el más reciente. | `pg_restore` y `mongorestore` a través de Docker Compose. |
+| `make perf` | `cd backend; npm run test:performance` | Ejecuta la prueba de rendimiento k6 con umbral `p95 < 200 ms` (requiere k6 instalado). | `k6 run performance/k6-load.js`. |
 | `make db-studio` | `.\dev.ps1 db-studio` | Abre Prisma Studio para explorar PostgreSQL. | `cd backend && npm run prisma:studio`. |
 | `make check` | `.\dev.ps1 check` | Verifica tipos, lint y compilación de ambos proyectos (no ejecuta pruebas). | `typecheck` + `build` en backend, y `lint` + `build` en frontend. |
 | `make reset` | `.\dev.ps1 reset` | **Destructivo.** Borra la BD completa (PostgreSQL y MongoDB), reconstruye migraciones y recarga seeds. | `stop`, `docker compose down -v`, `start`, `db-migrate`, `db-seed` y `mongo-seed`. |
@@ -93,6 +97,51 @@ Si `db-seed` o `mongo-seed` fallan a mitad de proceso, puede quedar una BD con t
 ### Consistencia entre PostgreSQL y MongoDB
 
 PostgreSQL (`Rutina`) es la fuente de verdad y MongoDB (`rutina_estructura`) almacena la estructura variable de bloques. El backend protege la sincronía mediante compensaciones al crear o actualizar, una reconciliación periódica automática (`ROUTINE_CONSISTENCY_INTERVAL_SECONDS`) y las utilidades `mongo-check` / `mongo-fix`. El detalle de este mecanismo está en [`Docs/Documentación/Documentación Base de Datos.md`](./Docs/Documentación/Documentación%20Base%20de%20Datos.md#consistencia-con-postgresql).
+
+### Respaldos de datos
+
+Los respaldos se hacen con los contenedores de Docker en marcha y guardan datos de **PostgreSQL** (`pg_dump` en formato custom) y **MongoDB** (`mongodump` comprimido) en la carpeta `backups/`, que está ignorada por Git.
+
+| Tipo | Comando | Frecuencia recomendada | Retención | Ubicación local |
+| --- | --- | --- | --- | --- |
+| Completo diario | `make db-backup` | Diaria (02:00) | 30 días | `backups/daily/<fecha>/` |
+| Completo semanal | `make db-backup-weekly` | Semanal | 12 semanas | `backups/weekly/<fecha>/` |
+
+Cada respaldo contiene `postgres.dump`, `mongo.archive.gz` y `metadata.json` con la fecha, las bases de datos y los tamaños. Para programarlo en Linux, añade una entrada de `cron` que ejecute el comando diario y otra semanal desde la raíz del repositorio; por ejemplo:
+
+```cron
+0 2 * * * cd /ruta/al/repositorio && make db-backup >> logs/backup.log 2>&1
+0 3 * * 0 cd /ruta/al/repositorio && make db-backup-weekly >> logs/backup.log 2>&1
+```
+
+La copia externa y el respaldo incremental (WAL de PostgreSQL y oplog de MongoDB) no se activan automáticamente en este entorno local: el incremental exige configurar `archive_mode` con `pg_basebackup` en PostgreSQL y un replica set en MongoDB. El respaldo completo sí puede copiarse fuera del equipo con cualquier herramienta de sincronización.
+
+Para restaurar, detén primero el backend y ejecuta:
+
+```bash
+make db-restore ARGS="--from backups/daily/<carpeta> --yes"
+# o el respaldo disponible más reciente:
+make db-restore ARGS="--yes"
+```
+
+La restauración es destructiva: reemplaza los objetos y colecciones actuales con `--clean`/`--drop`. En Windows, los mismos scripts se ejecutan sin `make`:
+
+```powershell
+cd backend
+npm run db:backup
+npm run db:backup:weekly
+npm run db:restore -- --from ..\backups\daily\<carpeta> --yes
+```
+
+### Pruebas de rendimiento
+
+`backend/performance/k6-load.js` contiene la prueba de carga con **k6** sobre los endpoints principales (`/api/routines`, `/api/programs`, `/api/exercises`, `/api/report/progress` y `/api/validators/:id/routines`). Inicia sesión con el usuario `ADMIN` del seed y exige:
+
+- `p95` de latencia menor que `200 ms`.
+- Menos del `1 %` de peticiones fallidas.
+- Más del `99 %` de comprobaciones correctas.
+
+Ejecuta `make perf` con el backend levantado. Si `k6` no está instalado en el host, el comando usa la imagen `grafana/k6` mediante Docker (en Linux). También puedes ejecutarlo directamente con `k6 run backend/performance/k6-load.js` o elegir la cantidad máxima de usuarios virtuales con `make perf VUS=50` (por defecto 10). Las credenciales se pueden cambiar con `PERF_EMAIL` y `PERF_PASSWORD`.
 
 ### Flujo habitual
 

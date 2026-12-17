@@ -1,7 +1,7 @@
-import type { ITokenGateway } from "../../application/gateways/token-gateway.js";
-import type { IUserProfileGateway } from "../../application/gateways/user-profile-gateway.js";
-import { isDeletedUserEmail, type IUser } from "../../domain/entities/user.js";
-import type { IUserActor } from "../../domain/entities/user-actor.js";
+import type { ITokenGateway } from "../../application/gateways/auth/token-gateway.js";
+import type { IUserProfileGateway } from "../../application/gateways/users/user-profile-gateway.js";
+import { isDeletedUserEmail, type IUser } from "../../domain/entities/users/user.js";
+import type { IUserActor } from "../../domain/entities/users/user-actor.js";
 export type SessionResult =
     | { readonly kind: "anonymous" }
     | { readonly kind: "authenticated"; readonly actor: IUserActor }

@@ -1,7 +1,7 @@
 import type {
     IPdfDocumentSpec,
     IPdfKeyValueItem,
-} from "../../application/gateways/pdf-document-generator.js";
+} from "../../application/gateways/shared/pdf-document-generator.js";
 
 export interface IReportPdfContext {
     readonly params: Readonly<Record<string, string | undefined>>;

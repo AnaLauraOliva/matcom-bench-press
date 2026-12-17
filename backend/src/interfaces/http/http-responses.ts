@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
-import { UserDeletedError } from "../../application/errors/application-errors.js";
-import type { ApplicationError } from "../../application/errors/application-errors.js";
+import { UserDeletedError } from "../../application/errors/shared/application-errors.js";
+import type { ApplicationError } from "../../application/errors/shared/application-errors.js";
 import type { IHttpResponse } from "./http-types.js";
 
 const STATUS_BY_ERROR_CODE: Readonly<Record<string, number>> = {

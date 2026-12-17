@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import "dotenv/config";
 import { after, before, describe, test } from "node:test";
-import { minutesToUtcTimeDate } from "../src/domain/entities/training-session.js";
+import { minutesToUtcTimeDate } from "../src/domain/entities/sessions/training-session.js";
 import { createPrismaClient } from "../src/infrastructure/database/prisma/prisma-client.js";
 import { assertError, login, request, SEED_USERS } from "./support/api.js";
 

@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { ASSIGNMENT_STATES } from "../../domain/entities/assignment-state.js";
-import { BLOCK_TYPES } from "../../domain/entities/block-types.js";
-import { GENDERS } from "../../domain/entities/gender.js";
-import { INTENSITY_LEVELS } from "../../domain/entities/instensity-level.js";
-import { ROLES } from "../../domain/entities/role.js";
-import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routine-summary.js";
+import { ASSIGNMENT_STATES } from "../../domain/entities/assignments/assignment-state.js";
+import { BLOCK_TYPES } from "../../domain/entities/routines/block-types.js";
+import { GENDERS } from "../../domain/entities/users/gender.js";
+import { INTENSITY_LEVELS } from "../../domain/entities/routines/intensity-level.js";
+import { ROLES } from "../../domain/entities/users/role.js";
+import { ROUTINE_VALIDATION_STATUSES } from "../../domain/entities/routines/routine-summary.js";
 import { API_ROUTES, type ApiErrorDoc, type ApiRouteDoc } from "./api-routes.js";
 
 const jsonSchema = (schema: ApiRouteDoc["requestSchema"]): unknown => {

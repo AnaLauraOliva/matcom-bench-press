@@ -1,7 +1,7 @@
 import type {
     IRoutineConsistencyReport,
     RoutineConsistencyService,
-} from "../../application/services/routine-consistency-service.js";
+} from "../../application/services/routines/routine-consistency-service.js";
 
 export interface IRoutineConsistencyLogger {
     info(message: string): void;

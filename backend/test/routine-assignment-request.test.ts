@@ -9,55 +9,55 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
-import type { IAssignableClientGateway } from "../src/application/gateways/assignable-client-gateway.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
+import type { IAssignableClientGateway } from "../src/application/gateways/assignments/assignable-client-gateway.js";
 import type {
     AssignRoutineResult,
     IRoutineAssignmentGateway,
-} from "../src/application/gateways/routine-assignment-gateway.js";
+} from "../src/application/gateways/assignments/routine-assignment-gateway.js";
 import type {
     IRoutineAssignmentRequestFilters,
     IRoutineAssignmentRequestGateway,
     IRoutineAssignmentRequestStatus,
-} from "../src/application/gateways/routine-assignment-request-gateway.js";
-import type { IRoutineGateway } from "../src/application/gateways/routine-gateway.js";
+} from "../src/application/gateways/assignments/routine-assignment-request-gateway.js";
+import type { IRoutineGateway } from "../src/application/gateways/routines/routine-gateway.js";
 import type {
     ICreateRoutineAssignmentRequestOutputBoundary,
     ICreateRoutineAssignmentRequestResponse,
-} from "../src/application/use-cases/create-routine-assignment-request/create-routine-assignment-request-boundaries.js";
-import { CreateRoutineAssignmentRequestInteractor } from "../src/application/use-cases/create-routine-assignment-request/create-routine-assignment-request-interactor.js";
+} from "../src/application/use-cases/assignments/create-routine-assignment-request/create-routine-assignment-request-boundaries.js";
+import { CreateRoutineAssignmentRequestInteractor } from "../src/application/use-cases/assignments/create-routine-assignment-request/create-routine-assignment-request-interactor.js";
 import type {
     IDeleteRoutineAssignmentRequestOutputBoundary,
-} from "../src/application/use-cases/delete-routine-assignment-request/delete-routine-assignment-request-boundaries.js";
-import { DeleteRoutineAssignmentRequestInteractor } from "../src/application/use-cases/delete-routine-assignment-request/delete-routine-assignment-request-interactor.js";
+} from "../src/application/use-cases/assignments/delete-routine-assignment-request/delete-routine-assignment-request-boundaries.js";
+import { DeleteRoutineAssignmentRequestInteractor } from "../src/application/use-cases/assignments/delete-routine-assignment-request/delete-routine-assignment-request-interactor.js";
 import type {
     IListRoutineAssignmentRequestsOutputBoundary,
     IListRoutineAssignmentRequestsResponse,
-} from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-boundaries.js";
-import { ListRoutineAssignmentRequestsInteractor } from "../src/application/use-cases/list-routine-assignment-requests/list-routine-assignment-requests-interactor.js";
+} from "../src/application/use-cases/assignments/list-routine-assignment-requests/list-routine-assignment-requests-boundaries.js";
+import { ListRoutineAssignmentRequestsInteractor } from "../src/application/use-cases/assignments/list-routine-assignment-requests/list-routine-assignment-requests-interactor.js";
 import type {
     IListRequestableRoutinesOutputBoundary,
     IListRequestableRoutinesResponse,
-} from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-boundaries.js";
-import { ListRequestableRoutinesInteractor } from "../src/application/use-cases/list-requestable-routines/list-requestable-routines-interactor.js";
-import type { IRequestableRoutine } from "../src/domain/entities/requestable-routine.js";
-import { requestableRoutinesQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
-import { listRoutineAssignmentRequestsQuerySchema } from "../src/interfaces/validators/routine-assignment-request-schemas.js";
-import { AssignRoutineInteractor } from "../src/application/use-cases/assign-routine/assign-routine-interactor.js";
+} from "../src/application/use-cases/assignments/list-requestable-routines/list-requestable-routines-boundaries.js";
+import { ListRequestableRoutinesInteractor } from "../src/application/use-cases/assignments/list-requestable-routines/list-requestable-routines-interactor.js";
+import type { IRequestableRoutine } from "../src/domain/entities/assignments/requestable-routine.js";
+import { requestableRoutinesQuerySchema } from "../src/interfaces/validators/assignments/routine-assignment-request-schemas.js";
+import { listRoutineAssignmentRequestsQuerySchema } from "../src/interfaces/validators/assignments/routine-assignment-request-schemas.js";
+import { AssignRoutineInteractor } from "../src/application/use-cases/assignments/assign-routine/assign-routine-interactor.js";
 import type {
     IAssignRoutineOutputBoundary,
     IAssignRoutineResponse,
-} from "../src/application/use-cases/assign-routine/assign-routine-boundaries.js";
-import { RoutineAccessChecker } from "../src/application/services/routine-access-checker.js";
+} from "../src/application/use-cases/assignments/assign-routine/assign-routine-boundaries.js";
+import { RoutineAccessChecker } from "../src/application/services/routines/routine-access-checker.js";
 import type {
     IRoutineAssignmentRequest,
     RoutineAssignmentRequestType,
-} from "../src/domain/entities/routine-assignment-request.js";
-import type { IRoutineSummary } from "../src/domain/entities/routine-summary.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineAccessPolicy } from "../src/domain/policies/routine-access-policy.js";
-import { RoutineAssignmentPolicy } from "../src/domain/policies/routine-assignment-policy.js";
-import { RoutineAssignmentRequestPolicy } from "../src/domain/policies/routine-assignment-request-policy.js";
+} from "../src/domain/entities/assignments/routine-assignment-request.js";
+import type { IRoutineSummary } from "../src/domain/entities/routines/routine-summary.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineAccessPolicy } from "../src/domain/policies/routines/routine-access-policy.js";
+import { RoutineAssignmentPolicy } from "../src/domain/policies/assignments/routine-assignment-policy.js";
+import { RoutineAssignmentRequestPolicy } from "../src/domain/policies/assignments/routine-assignment-request-policy.js";
 
 const client: IUserActor = { idUser: 9, role: "CLIENT" };
 const otherClient: IUserActor = { idUser: 10, role: "CLIENT" };
