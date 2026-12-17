@@ -96,9 +96,12 @@ describe('AdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ejercicios duplicados' }))
 
     expect(
-      screen.getByText(/Se agrupan los ejercicios con el mismo nombre/),
+      screen.getByText(/Se muestran todos los ejercicios del banco/),
     ).toBeInTheDocument()
     expect(await screen.findByText('Mismo nombre')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Dominadas' }),
+    ).toBeInTheDocument()
   })
 
   it('abre la sección de programas desde la barra lateral', async () => {

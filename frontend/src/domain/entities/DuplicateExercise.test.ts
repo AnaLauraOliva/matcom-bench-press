@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Exercise } from './Exercise'
-import { describeDuplicateMatch, findDuplicateExerciseGroups } from './DuplicateExercise'
+import {
+  describeDuplicateMatch,
+  findDuplicateExerciseGroups,
+  findExerciseBankGroups,
+} from './DuplicateExercise'
 
 function exercise(id: number, name: string, description: string): Exercise {
   return {
@@ -58,11 +62,27 @@ describe('findDuplicateExerciseGroups', () => {
     ).toEqual([])
   })
 
+  it('incluye todos los ejercicios del banco al usar findExerciseBankGroups', () => {
+    const groups = findExerciseBankGroups([
+      exercise(1, 'Sentadilla', 'Flexiona rodillas'),
+      exercise(2, ' sentadilla ', 'Otra descripción'),
+      exercise(3, 'Plancha', 'Mantén el core estable'),
+    ])
+
+    expect(groups).toHaveLength(2)
+    const duplicate = groups.find((group) => group.exercises.length === 2)
+    const unique = groups.find((group) => group.exercises.length === 1)
+    expect(duplicate?.matchedBy).toBe('name')
+    expect(unique?.matchedBy).toBe('unique')
+    expect(unique?.exercises[0].id).toBe(3)
+  })
+
   it('describe el motivo de la duplicidad', () => {
     expect(describeDuplicateMatch('name')).toBe('Mismo nombre')
     expect(describeDuplicateMatch('description')).toBe('Misma descripción')
     expect(describeDuplicateMatch('name-and-description')).toBe(
       'Mismo nombre y descripción',
     )
+    expect(describeDuplicateMatch('unique')).toBe('Sin duplicados')
   })
 })

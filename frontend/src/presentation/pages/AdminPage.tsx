@@ -43,7 +43,7 @@ const PAGE_CONTENT: Record<AdminSection, { title: string; description: string }>
   },
   'exercise-duplicates': {
     title: 'Ejercicios duplicados',
-    description: 'Identifica y elimina ejercicios repetidos en el banco del gimnasio.',
+    description: 'Consulta todos los ejercicios del banco y elimina duplicados o registros innecesarios.',
   },
   reports: {
     title: 'Reportes',

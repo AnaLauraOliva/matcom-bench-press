@@ -1,8 +1,8 @@
 import type { DuplicateExerciseGroup } from '../../../domain/entities/DuplicateExercise'
-import { findDuplicateExerciseGroups } from '../../../domain/entities/DuplicateExercise'
+import { findExerciseBankGroups } from '../../../domain/entities/DuplicateExercise'
 import type { ExerciseRepository } from '../../ports/ExerciseRepository'
 
-/** Localiza ejercicios duplicados en el banco real del backend. */
+/** Carga el banco de ejercicios agrupando duplicados y ejercicios únicos. */
 export class GetDuplicateExercises {
   private readonly repository: ExerciseRepository
 
@@ -12,6 +12,6 @@ export class GetDuplicateExercises {
 
   async execute(): Promise<DuplicateExerciseGroup[]> {
     const exercises = await this.repository.getAll()
-    return findDuplicateExerciseGroups(exercises)
+    return findExerciseBankGroups(exercises)
   }
 }

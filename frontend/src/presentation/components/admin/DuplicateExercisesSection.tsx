@@ -27,11 +27,12 @@ function groupKey(group: DuplicateExerciseGroup): string {
 }
 
 /**
- * Sección del panel admin para revisar y eliminar ejercicios repetidos.
+ * Sección del panel admin para revisar todos los ejercicios del banco.
  *
- * El backend considera únicos nombre y descripción; aquí se agrupan también
- * las variantes de mayúsculas, tildes o espacios para limpiar registros
- * heredados. El ejercicio con menor id se mantiene como referencia.
+ * Los ejercicios con el mismo nombre o descripción se agrupan juntos, también
+ * sin distinguir mayúsculas, tildes ni espacios. El resto se muestra como
+ * registros individuales. En los grupos duplicados el ejercicio con menor id se
+ * mantiene como referencia; los ejercicios únicos también pueden eliminarse.
  */
 function DuplicateExercisesSection() {
   const [groups, setGroups] = useState<DuplicateExerciseGroup[]>([])
@@ -104,7 +105,17 @@ function DuplicateExercisesSection() {
                 }
               : group,
           )
-          .filter((group) => group.exercises.length > 1),
+          .filter((group) => group.exercises.length > 0)
+          .map((group) =>
+            group.exercises.length === 1 && group.matchedBy !== 'unique'
+              ? {
+                  ...group,
+                  name: group.exercises[0].name,
+                  description: group.exercises[0].description,
+                  matchedBy: 'unique' as const,
+                }
+              : group,
+          ),
       )
       setActionSuccess(
         `Ejercicio «${target.exercise.name.trim()}» eliminado correctamente.`,
@@ -137,9 +148,11 @@ function DuplicateExercisesSection() {
                 Ejercicios duplicados
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-[#52716d]">
-                Se agrupan los ejercicios con el mismo nombre o la misma
-                descripción, sin distinguir mayúsculas, tildes ni espacios.
-                Conserva el registro con menor id y elimina el resto. El backend
+                Se muestran todos los ejercicios del banco. Los que comparten
+                nombre o descripción se agrupan juntos sin distinguir
+                mayúsculas, tildes ni espacios. En los grupos duplicados se
+                conserva el registro con menor id y se elimina el resto; los
+                ejercicios sin duplicados también pueden eliminarse. El backend
                 rechazará la baja de un ejercicio usado en alguna rutina.
               </p>
             </div>
@@ -148,7 +161,7 @@ function DuplicateExercisesSection() {
             value={search}
             onChange={setSearch}
             placeholder="Buscar por nombre, descripción o grupo muscular"
-            ariaLabel="Buscar ejercicios duplicados"
+            ariaLabel="Buscar ejercicios del banco"
           />
         </div>
       </SectionCard>
@@ -183,19 +196,19 @@ function DuplicateExercisesSection() {
       {isLoading ? (
         <SectionCard>
           <p className="py-10 text-center text-sm text-[#829693]">
-            Buscando ejercicios duplicados…
+            Cargando ejercicios del banco…
           </p>
         </SectionCard>
       ) : groups.length === 0 ? (
         <SectionCard>
           <p className="py-10 text-center text-sm text-[#829693]">
-            No hay ejercicios duplicados.
+            No hay ejercicios en el banco.
           </p>
         </SectionCard>
       ) : visibleGroups.length === 0 ? (
         <SectionCard>
           <p className="py-10 text-center text-sm text-[#829693]">
-            No hay duplicados que coincidan con la búsqueda.
+            No hay ejercicios que coincidan con la búsqueda.
           </p>
         </SectionCard>
       ) : (
@@ -213,7 +226,13 @@ function DuplicateExercisesSection() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                  <span
+                    className={
+                      group.matchedBy === 'unique'
+                        ? 'rounded-full bg-[#edf7f5] px-3 py-1 text-xs font-bold text-[#08796f]'
+                        : 'rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800'
+                    }
+                  >
                     {describeDuplicateMatch(group.matchedBy)}
                   </span>
                   <span className="rounded-full bg-[#edf7f5] px-3 py-1 text-xs font-bold text-[#08796f]">
@@ -234,7 +253,8 @@ function DuplicateExercisesSection() {
                   </thead>
                   <tbody>
                     {group.exercises.map((exercise, index) => {
-                      const isReference = index === 0
+                      const isReference =
+                        group.exercises.length > 1 && index === 0
                       return (
                         <tr
                           key={exercise.id}
@@ -283,8 +303,18 @@ function DuplicateExercisesSection() {
 
       {pending && (
         <ConfirmDialog
-          title="Eliminar ejercicio duplicado"
-          message={`¿Eliminar el ejercicio "${pending.exercise.name.trim()}" (id ${pending.exercise.id})? El registro de referencia del grupo se conservará.`}
+          title={
+            groups.find((group) => groupKey(group) === pending.key)?.matchedBy ===
+            'unique'
+              ? 'Eliminar ejercicio'
+              : 'Eliminar ejercicio duplicado'
+          }
+          message={`¿Eliminar el ejercicio "${pending.exercise.name.trim()}" (id ${pending.exercise.id})?${
+            groups.find((group) => groupKey(group) === pending.key)?.matchedBy ===
+            'unique'
+              ? ' Esta acción no se puede deshacer.'
+              : ' El registro de referencia del grupo se conservará.'
+          }`}
           confirmLabel="Eliminar"
           confirmTone="danger"
           errorMessage={actionError}
