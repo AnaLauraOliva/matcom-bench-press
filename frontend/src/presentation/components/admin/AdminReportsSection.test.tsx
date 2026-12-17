@@ -30,6 +30,9 @@ const mocks = vi.hoisted(() => ({
   getGeneratedRoutinesReport: vi.fn(),
   getPopularExercisesReport: vi.fn(),
   getValidatedRoutinesReport: vi.fn(),
+  getProgramRoutines: vi.fn(),
+  compareRoutines: vi.fn(),
+  exportComparisonPdf: vi.fn(),
 }))
 
 vi.mock('../../../infrastructure/repositories/admin/adminReportRepositoryFactory', () => ({
@@ -83,6 +86,17 @@ vi.mock(
     createValidatedRoutinesReportRepository: () => ({
       getReport: mocks.getValidatedRoutinesReport,
       exportPdf: vi.fn(),
+    }),
+  }),
+)
+
+vi.mock(
+  '../../../infrastructure/repositories/reports/routineComparisonRepositoryFactory',
+  () => ({
+    createRoutineComparisonRepository: () => ({
+      getProgramRoutines: mocks.getProgramRoutines,
+      compare: mocks.compareRoutines,
+      exportPdf: mocks.exportComparisonPdf,
     }),
   }),
 )
@@ -223,6 +237,75 @@ const POPULAR_REPORT: PopularExercisesReportData = {
   },
 }
 
+const COMPARISON = {
+  routines: ROUTINES.slice(0, 2).map((routine) => ({
+    id: routine.id,
+    name: routine.name,
+    programs: [{ id: 1, name: 'Hipertrofia' }],
+    validationStatus: 'Aprobada',
+    declaredParameters: {
+      exercisesNumber: 5,
+      strength: 0.8,
+      cardio: 0.2,
+      flexibility: 0,
+    },
+    exerciseCount: 5,
+    muscleGroupDistribution: [
+      { muscleGroupId: 1, name: 'Pectorales', exercises: 3, percentage: 60 },
+    ],
+    intensityDistribution: [
+      { intensity: 'Alto' as const, exercises: 3, percentage: 60 },
+    ],
+    typeProportions: [
+      { type: 'FUERZA' as const, declaredPercentage: 80, exercisesOfType: 5 },
+    ],
+    criteria: [
+      {
+        code: 'MUSCLE_BALANCE' as const,
+        name: 'Reparto sin grupo dominante',
+        status: 'MET' as const,
+        message: 'Ningún grupo concentra más de la mitad.',
+      },
+    ],
+    balance: { criteriaMet: 1, criteriaEvaluated: 1, balanced: true },
+  })),
+  comparison: {
+    muscleGroups: [
+      {
+        muscleGroupId: 1,
+        name: 'Pectorales',
+        percentages: [
+          { routineId: 1, percentage: 60 },
+          { routineId: 2, percentage: 60 },
+        ],
+      },
+    ],
+    intensities: [
+      {
+        intensity: 'Alto' as const,
+        percentages: [
+          { routineId: 1, percentage: 60 },
+          { routineId: 2, percentage: 60 },
+        ],
+      },
+    ],
+    criteria: [
+      {
+        code: 'MUSCLE_BALANCE' as const,
+        name: 'Reparto sin grupo dominante',
+        results: [
+          { routineId: 1, status: 'MET' as const },
+          { routineId: 2, status: 'MET' as const },
+        ],
+      },
+    ],
+    balanceRanking: [
+      { routineId: 1, criteriaMet: 1, criteriaEvaluated: 1, balanced: true },
+      { routineId: 2, criteriaMet: 1, criteriaEvaluated: 1, balanced: true },
+    ],
+  },
+}
+
 const VALIDATED_REPORT: ValidatedRoutinesReportPage = {
   validator: { id: 4, name: 'María González' },
   validations: [
@@ -266,6 +349,8 @@ describe('AdminReportsSection', () => {
     mocks.getGeneratedRoutinesReport.mockResolvedValue(GENERATED_REPORT)
     mocks.getPopularExercisesReport.mockResolvedValue(POPULAR_REPORT)
     mocks.getValidatedRoutinesReport.mockResolvedValue(VALIDATED_REPORT)
+    mocks.getProgramRoutines.mockResolvedValue(ROUTINES.slice(0, 2))
+    mocks.compareRoutines.mockResolvedValue(COMPARISON)
     mocks.downloadReportPdf.mockResolvedValue(undefined)
   })
 
@@ -455,21 +540,57 @@ describe('AdminReportsSection', () => {
     expect(mocks.getGeneratedRoutinesReport).not.toHaveBeenCalled()
   })
 
-  it('no consulta ni exporta la comparación con menos de dos rutinas', async () => {
-    mocks.getRoutines.mockResolvedValue([{ id: 1, name: 'Rutina A' }])
+  it('muestra Comparación de rutinas con el componente reutilizable y todos los programas', async () => {
+    render(<AdminReportsSection />)
+    await screen.findByText('Progreso por cliente')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Comparación de rutinas' }))
+
+    const panel = screen.getByRole('tabpanel', {
+      name: 'Comparación de rutinas',
+    })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Reportes globales' }),
+    ).not.toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('heading', {
+        name: 'Distribución por grupo muscular',
+      }),
+    ).toBeInTheDocument()
+    expect(mocks.getProgramRoutines).toHaveBeenCalledWith(1)
+    expect(mocks.compareRoutines).toHaveBeenCalledWith([1, 2])
+    expect(mocks.getRoutineComparison).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Programa de la comparación de rutinas',
+      }),
+    )
+    expect(
+      within(panel).getByRole('option', { name: 'Hipertrofia' }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('option', { name: 'Resistencia' }),
+    ).toBeInTheDocument()
+  })
+
+  it('avisa en la comparación si el programa tiene menos de dos rutinas', async () => {
+    mocks.getProgramRoutines.mockResolvedValue([{ id: 1, name: 'Rutina A' }])
     render(<AdminReportsSection />)
     await screen.findByText('Progreso por cliente')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Comparación de rutinas' }))
 
     expect(
-      await screen.findByText('Selecciona al menos dos rutinas para comparar.'),
+      await screen.findByText(
+        'El programa necesita al menos dos rutinas para comparar.',
+      ),
     ).toBeInTheDocument()
+    expect(mocks.compareRoutines).not.toHaveBeenCalled()
     expect(mocks.getRoutineComparison).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar a PDF' }))
-
-    await waitFor(() => expect(mocks.downloadReportPdf).not.toHaveBeenCalled())
+    expect(
+      screen.getByRole('button', { name: 'Exportar a PDF' }),
+    ).toBeDisabled()
   })
 
   it('no consulta validaciones si no hay revisores', async () => {

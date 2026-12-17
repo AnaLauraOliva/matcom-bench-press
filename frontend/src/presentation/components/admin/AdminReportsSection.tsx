@@ -7,7 +7,6 @@ import type {
   AdminReport,
   ExerciseAbandonmentReport,
   IntensityPerformanceReport,
-  RoutineComparisonReport,
   RoutinePerformanceReport,
 } from '../../../domain/entities/AdminReports'
 import { createAdminReportRepository } from '../../../infrastructure/repositories/admin/adminReportRepositoryFactory'
@@ -22,6 +21,7 @@ import ReportBarChart from './ReportBarChart'
 import ReportTable, { type ReportColumn } from './ReportTable'
 import GeneratedRoutinesReport from '../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../reports/PopularExercisesReport'
+import RoutineComparisonReport from '../reports/RoutineComparisonReport'
 import ValidatedRoutinesReport from '../reports/ValidatedRoutinesReport'
 
 const reportRepository = createAdminReportRepository()
@@ -124,25 +124,12 @@ function AdminReportsSection() {
 
   const activeProgramId =
     activeTab === 'progress' ? programId : (programId ?? programs[0]?.id)
-  const selectedRoutineIds = useMemo(
-    () =>
-      routineIds.length
-        ? routineIds.slice(0, 5)
-        : routines.slice(0, 2).map((routine) => routine.id),
-    [routineIds, routines],
-  )
-  const routineKey = selectedRoutineIds.join(',')
-  const requirementError =
-    optionsReady &&
-    activeTab === 'comparison' &&
-    selectedRoutineIds.length < 2
-      ? 'Selecciona al menos dos rutinas para comparar.'
-      : null
+  const performanceRoutineId = routineIds[0] ?? routines[0]?.id
   const requestKey = [
     activeTab,
     clientId ?? '',
     activeProgramId ?? '',
-    routineKey,
+    performanceRoutineId ?? '',
     dateFrom,
     dateTo,
   ].join('|')
@@ -157,15 +144,14 @@ function AdminReportsSection() {
   useEffect(() => {
     if (
       !optionsReady ||
-      requirementError ||
       activeTab === 'generated' ||
       activeTab === 'popular' ||
-      activeTab === 'validations'
+      activeTab === 'validations' ||
+      activeTab === 'comparison'
     ) {
       return
     }
     let isActive = true
-    const comparisonIds = selectedRoutineIds
 
     let query: Promise<AdminReport>
     switch (activeTab) {
@@ -180,11 +166,8 @@ function AdminReportsSection() {
       case 'performance':
         query = reportRepository.getRoutinePerformance({
           ...filters,
-          routineId: comparisonIds[0],
+          routineId: performanceRoutineId,
         })
-        break
-      case 'comparison':
-        query = reportRepository.getRoutineComparison(comparisonIds)
         break
       case 'intensity':
         query = reportRepository.getIntensityPerformance({
@@ -227,32 +210,15 @@ function AdminReportsSection() {
     dateTo,
     filters,
     optionsReady,
+    performanceRoutineId,
     requestKey,
-    requirementError,
     routineIds,
-    routineKey,
-    selectedRoutineIds,
   ])
 
   // Los datos de la consulta anterior no se muestran mientras cambian los filtros.
   const report = loaded?.key === requestKey ? loaded.data : null
-  const error = requirementError ?? (loadError?.key === requestKey ? loadError.message : null)
+  const error = loadError?.key === requestKey ? loadError.message : null
   const isLoading = !optionsReady || (!report && !error)
-
-  function toggleRoutine(id: number) {
-    setRoutineIds((current) => {
-      const selected = current.length
-        ? current
-        : routines.slice(0, 2).map((routine) => routine.id)
-
-      if (selected.includes(id)) {
-        // La comparación necesita al menos dos rutinas.
-        return selected.length > 2 ? selected.filter((item) => item !== id) : selected
-      }
-      if (selected.length >= 5) return selected
-      return [...selected, id]
-    })
-  }
 
   const performanceColumns: ReportColumn<RoutinePerformanceReport['routines'][number]>[] = [
     { key: 'name', label: 'Rutina', value: (row) => row.routineName },
@@ -376,17 +342,14 @@ function AdminReportsSection() {
       window.print()
       return
     }
-    if (requirementError) throw new Error(requirementError)
-
     if (
       activeTab === 'generated' ||
       activeTab === 'popular' ||
-      activeTab === 'validations'
+      activeTab === 'validations' ||
+      activeTab === 'comparison'
     ) {
       return
     }
-
-    const comparisonIds = selectedRoutineIds
 
     switch (activeTab) {
       case 'progress':
@@ -407,16 +370,7 @@ function AdminReportsSection() {
         await reportRepository.downloadReportPdf(
           {
             tab: 'performance',
-            filters: { ...filters, routineId: comparisonIds[0] },
-          },
-          fallbackFileName,
-        )
-        break
-      case 'comparison':
-        await reportRepository.downloadReportPdf(
-          {
-            tab: 'comparison',
-            ids: comparisonIds,
+            filters: { ...filters, routineId: performanceRoutineId },
           },
           fallbackFileName,
         )
@@ -590,70 +544,6 @@ function AdminReportsSection() {
           </>
         )
       }
-      case 'comparison': {
-        const data = report as RoutineComparisonReport | null
-        if (!data) return null
-        return (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {data.routines.map((routine) => (
-              <SectionCard key={routine.id}>
-                <h3 className="font-bold text-[#214c48]">{routine.name}</h3>
-                <p className="mt-1 text-xs text-[#91a29f]">
-                  {routine.programs.map((program) => program.name).join(', ')} ·{' '}
-                  {routine.exerciseCount} ejercicios ·{' '}
-                  {routine.balance.criteriaMet}/{routine.balance.criteriaEvaluated}{' '}
-                  criterios cumplidos
-                </p>
-                <div className="mt-4">
-                  <ReportBarChart
-                    title="Distribución muscular"
-                    bars={routine.muscleGroupDistribution.map((item) => ({
-                      label: item.name,
-                      value: item.exercises,
-                      detail: percent(item.percentage),
-                    }))}
-                  />
-                </div>
-                <div className="mt-4">
-                  <ReportBarChart
-                    title="Distribución por intensidad"
-                    bars={routine.intensityDistribution.map((item) => ({
-                      label: item.intensity,
-                      value: item.exercises,
-                      detail: percent(item.percentage),
-                    }))}
-                  />
-                </div>
-                <ul className="mt-4 space-y-2">
-                  {routine.criteria.map((criterion) => (
-                    <li
-                      key={criterion.code}
-                      className="flex items-start justify-between gap-3 text-xs"
-                    >
-                      <span className="text-[#52716d]">{criterion.name}</span>
-                      <span
-                        className={`shrink-0 font-bold ${
-                          criterion.status === 'MET'
-                            ? 'text-emerald-700'
-                            : criterion.status === 'NOT_MET'
-                              ? 'text-rose-700'
-                              : 'text-[#91a29f]'
-                        }`}
-                      >
-                        {criterion.status === 'MET'
-                          ? 'Cumplido'
-                          : criterion.status === 'NOT_MET'
-                            ? 'No cumplido'
-                            : 'No evaluable'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </SectionCard>
-            ))}
-          </div>
-        )
-      }
       case 'intensity': {
         const data = report as IntensityPerformanceReport | null
         if (!data) return null
@@ -774,7 +664,8 @@ function AdminReportsSection() {
 
         {activeTab === 'generated' ||
         activeTab === 'popular' ||
-        activeTab === 'validations' ? (
+        activeTab === 'validations' ||
+        activeTab === 'comparison' ? (
           !optionsReady ? (
             <SectionCard>
               <p className="py-10 text-center text-sm text-[#829693]">
@@ -785,6 +676,8 @@ function AdminReportsSection() {
             <GeneratedRoutinesReport programs={programs} />
           ) : activeTab === 'popular' ? (
             <PopularExercisesReport programs={programs} />
+          ) : activeTab === 'comparison' ? (
+            <RoutineComparisonReport programs={programs} />
           ) : (
             <ValidatedRoutinesReport mode="select" validators={validators} />
           )
@@ -878,14 +771,10 @@ function AdminReportsSection() {
           )}
         </div>
 
-        {(activeTab === 'comparison' ||
-          activeTab === 'performance' ||
-          activeTab === 'progress') && (
+        {(activeTab === 'performance' || activeTab === 'progress') && (
           <fieldset className="mt-4">
             <legend className="text-xs font-bold text-[#315652]">
-              {activeTab === 'comparison'
-                ? 'Rutinas a comparar (entre 2 y 5)'
-                : 'Rutina a analizar (opcional)'}
+              Rutina a analizar (opcional)
             </legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {activeTab === 'progress' && (
@@ -905,20 +794,12 @@ function AdminReportsSection() {
                   className="flex items-center gap-2 rounded-lg border border-[#dce8e7] bg-white px-3 py-2 text-xs text-[#315652]"
                 >
                   <input
-                    type={activeTab === 'comparison' ? 'checkbox' : 'radio'}
-                    name={activeTab === 'comparison' ? 'admin-report-routines' : 'admin-report-routine'}
+                    type="radio"
+                    name="admin-report-routine"
                     checked={
-                      activeTab === 'comparison'
-                        ? selectedRoutineIds.includes(routine.id)
-                        : (routineIds[0] ?? (activeTab === 'progress' ? undefined : routines[0]?.id)) === routine.id
+                      (routineIds[0] ?? (activeTab === 'progress' ? undefined : routines[0]?.id)) === routine.id
                     }
-                    onChange={() => {
-                      if (activeTab === 'comparison') {
-                        toggleRoutine(routine.id)
-                      } else {
-                        setRoutineIds([routine.id])
-                      }
-                    }}
+                    onChange={() => setRoutineIds([routine.id])}
                   />
                   {routine.name}
                 </label>

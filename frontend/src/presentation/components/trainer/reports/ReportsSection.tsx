@@ -21,13 +21,13 @@ import SectionCard from '../../common/SectionCard'
 import SectionTabs from '../../common/SectionTabs'
 import GeneratedRoutinesReport from '../../reports/GeneratedRoutinesReport'
 import PopularExercisesReport from '../../reports/PopularExercisesReport'
+import RoutineComparisonReport from '../../reports/RoutineComparisonReport'
 import ValidatedRoutinesReport from '../../reports/ValidatedRoutinesReport'
 
 const clientRepository = createClientRepository()
 const getClientProgressReport = new GetClientProgressReport(clientRepository)
 
 const PLACEHOLDER_TABS = [
-  { id: 'comparison', label: 'Comparación de rutinas' },
   { id: 'performance', label: 'Análisis de rendimiento' },
 ] as const
 
@@ -45,9 +45,9 @@ type ReportsTab = (typeof TABS)[number]['id']
 /**
  * Agrupa los reportes del entrenador en subsecciones. Progreso consulta un
  * cliente dentro de los programas que el entrenador atiende, Rutinas generadas
- * usa esos mismos programas, Ejercicios populares se limita según el rol,
- * Validación muestra las validaciones propias del jefe de sala y las demás
- * quedan como marcadores de próximas funcionalidades.
+ * usa esos mismos programas, Ejercicios populares y Comparación de rutinas se
+ * limitan según el rol, Validación muestra las validaciones propias del jefe
+ * de sala y Análisis de rendimiento queda como marcador de próxima funcionalidad.
  */
 function ReportsSection({
   enrollments,
@@ -101,6 +101,23 @@ function ReportsSection({
       : viewer.role === 'HEAD_TRAINER'
         ? 'Solo puedes ver los ejercicios populares de los programas que atiendes.'
         : 'Solo puedes ver los ejercicios populares de los programas que puedes generar.'
+
+  const comparisonPrograms = useMemo(() => {
+    if (viewer.role === 'ADMIN') return programs
+    if (viewer.role === 'HEAD_TRAINER') {
+      return programs.filter(
+        (program) => program.canGenerate || program.canValidate,
+      )
+    }
+    return programs.filter((program) => program.canGenerate)
+  }, [programs, viewer.role])
+
+  const comparisonProgramScopeMessage =
+    viewer.role === 'ADMIN'
+      ? undefined
+      : viewer.role === 'HEAD_TRAINER'
+        ? 'Solo puedes comparar rutinas de los programas que puedes generar o validar.'
+        : 'Solo puedes comparar rutinas de los programas que puedes generar.'
 
   const attendedProgramIds = useMemo(
     () => new Set(attendedPrograms.map((program) => program.id)),
@@ -342,6 +359,20 @@ function ReportsSection({
           )}
         </div>
       )}
+
+      <div
+        role="tabpanel"
+        id="reports-panel-comparison"
+        aria-labelledby="reports-tab-comparison"
+        hidden={activeTab !== 'comparison'}
+      >
+        {activeTab === 'comparison' && (
+          <RoutineComparisonReport
+            programs={comparisonPrograms}
+            programScopeMessage={comparisonProgramScopeMessage}
+          />
+        )}
+      </div>
 
       {PLACEHOLDER_TABS.map((tab) => (
         <div

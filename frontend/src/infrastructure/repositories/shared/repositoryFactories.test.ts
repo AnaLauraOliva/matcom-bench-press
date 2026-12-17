@@ -10,6 +10,7 @@ import { createRoutineAssignmentRepository } from '../assignments/routineAssignm
 import { createRoutineRepository } from '../routines/routineRepositoryFactory'
 import { createRoutineValidationRepository } from '../validations/routineValidationRepositoryFactory'
 import { createGeneratedRoutinesReportRepository } from '../reports/generatedRoutinesReportRepositoryFactory'
+import { createRoutineComparisonRepository } from '../reports/routineComparisonRepositoryFactory'
 import { createValidatedRoutinesReportRepository } from '../reports/validatedRoutinesReportRepositoryFactory'
 
 import { HttpAuthRepository } from '../auth/HttpAuthRepository'
@@ -32,6 +33,8 @@ import { HttpRoutineValidationRepository } from '../validations/HttpRoutineValid
 import { MockRoutineValidationRepository } from '../validations/MockRoutineValidationRepository'
 import { HttpGeneratedRoutinesReportRepository } from '../reports/HttpGeneratedRoutinesReportRepository'
 import { MockGeneratedRoutinesReportRepository } from '../reports/MockGeneratedRoutinesReportRepository'
+import { HttpRoutineComparisonRepository } from '../reports/HttpRoutineComparisonRepository'
+import { MockRoutineComparisonRepository } from '../reports/MockRoutineComparisonRepository'
 import { HttpValidatedRoutinesReportRepository } from '../reports/HttpValidatedRoutinesReportRepository'
 import { MockValidatedRoutinesReportRepository } from '../reports/MockValidatedRoutinesReportRepository'
 
@@ -96,6 +99,12 @@ describe.each([
     createGeneratedRoutinesReportRepository,
     MockGeneratedRoutinesReportRepository,
     HttpGeneratedRoutinesReportRepository,
+  ],
+  [
+    'routine comparison',
+    createRoutineComparisonRepository,
+    MockRoutineComparisonRepository,
+    HttpRoutineComparisonRepository,
   ],
   [
     'validated routines report',
