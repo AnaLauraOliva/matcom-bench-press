@@ -48,6 +48,28 @@ describe('MockValidatedRoutinesReportRepository', () => {
     ])
   })
 
+  it('ordena por los programas de cada validación', async () => {
+    const repository = new MockValidatedRoutinesReportRepository()
+
+    const asc = await repository.getReport({
+      validatorId: 6,
+      sortBy: 'programs',
+      sortOrder: 'asc',
+    })
+    expect(asc.validations.map((validation) => validation.validationId)).toEqual([
+      7, 9, 12, 5,
+    ])
+
+    const desc = await repository.getReport({
+      validatorId: 6,
+      sortBy: 'programs',
+      sortOrder: 'desc',
+    })
+    expect(desc.validations.map((validation) => validation.validationId)).toEqual([
+      5, 12, 7, 9,
+    ])
+  })
+
   it('pagina los resultados según page y limit', async () => {
     const report = await new MockValidatedRoutinesReportRepository().getReport({
       validatorId: 6,
