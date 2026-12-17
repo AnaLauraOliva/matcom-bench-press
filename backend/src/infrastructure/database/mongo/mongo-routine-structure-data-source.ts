@@ -2,7 +2,7 @@ import type { Connection, Model } from "mongoose";
 import type {
     IRoutineStructureDataSource,
     IRoutineStructureRecord,
-} from "../../../interfaces/data-sources/routine-structure-data-source.js";
+} from "../../../interfaces/data-sources/routines/routine-structure-data-source.js";
 import type { IRoutineStructureDocument } from "./routine-structure-document.js";
 import { createRoutineStructureModel } from "./routine-structure-schema.js";
 

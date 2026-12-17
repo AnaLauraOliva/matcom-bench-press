@@ -11,16 +11,16 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IRoutineGateway,
     IRoutineWithAccess,
-} from "../src/application/gateways/routine-gateway.js";
-import type { IRoutineStructureGateway } from "../src/application/gateways/routine-structure-gateway.js";
-import type { DeleteRoutineOutputBoundary } from "../src/application/use-cases/delete-routine/delete-routine-boundaries.js";
-import { DeleteRoutineInteractor } from "../src/application/use-cases/delete-routine/delete-routine-interactor.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineAccessPolicy } from "../src/domain/policies/routine-access-policy.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
+import type { IRoutineStructureGateway } from "../src/application/gateways/routines/routine-structure-gateway.js";
+import type { DeleteRoutineOutputBoundary } from "../src/application/use-cases/routines/delete-routine/delete-routine-boundaries.js";
+import { DeleteRoutineInteractor } from "../src/application/use-cases/routines/delete-routine/delete-routine-interactor.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineAccessPolicy } from "../src/domain/policies/routines/routine-access-policy.js";
 
 const ROUTINE_ID = 42;
 const CREATOR_ID = 7;

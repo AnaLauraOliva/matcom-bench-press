@@ -8,13 +8,13 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
-import type { IAssignableClientGateway } from "../src/application/gateways/assignable-client-gateway.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
+import type { IAssignableClientGateway } from "../src/application/gateways/assignments/assignable-client-gateway.js";
 import type {
     AssignRoutineResult,
     ChangeAssignmentStateResult,
     IRoutineAssignmentGateway,
-} from "../src/application/gateways/routine-assignment-gateway.js";
+} from "../src/application/gateways/assignments/routine-assignment-gateway.js";
 import type {
     IListPendingRoutinesPage,
     IListRoutinesPage,
@@ -23,36 +23,36 @@ import type {
     IRoutineGateway,
     IRoutineValidationHistoryPage,
     IRoutineWithAccess,
-} from "../src/application/gateways/routine-gateway.js";
+} from "../src/application/gateways/routines/routine-gateway.js";
 import type {
     INewTrainingSessionData,
     ISessionFilters,
     ISessionPage,
     ISessionWithAccess,
     ITrainingSessionGateway,
-} from "../src/application/gateways/training-session-gateway.js";
-import { RoutineAccessChecker } from "../src/application/services/routine-access-checker.js";
+} from "../src/application/gateways/sessions/training-session-gateway.js";
+import { RoutineAccessChecker } from "../src/application/services/routines/routine-access-checker.js";
 import type {
     IGetSessionOutputBoundary,
     IGetSessionResponse,
-} from "../src/application/use-cases/get-session/get-session-boundaries.js";
-import { GetSessionInteractor } from "../src/application/use-cases/get-session/get-session-interactor.js";
+} from "../src/application/use-cases/sessions/get-session/get-session-boundaries.js";
+import { GetSessionInteractor } from "../src/application/use-cases/sessions/get-session/get-session-interactor.js";
 import type {
     IListSessionsOutputBoundary,
     IListSessionsResponse,
-} from "../src/application/use-cases/list-sessions/list-sessions-boundaries.js";
-import { ListSessionsInteractor } from "../src/application/use-cases/list-sessions/list-sessions-interactor.js";
+} from "../src/application/use-cases/sessions/list-sessions/list-sessions-boundaries.js";
+import { ListSessionsInteractor } from "../src/application/use-cases/sessions/list-sessions/list-sessions-interactor.js";
 import type {
     IRegisterSessionOutputBoundary,
     IRegisterSessionResponse,
-} from "../src/application/use-cases/register-session/register-session-boundaries.js";
-import { RegisterSessionInteractor } from "../src/application/use-cases/register-session/register-session-interactor.js";
-import type { IAssignableClient } from "../src/domain/entities/assignable-client.js";
-import type { AssignmentState } from "../src/domain/entities/assignment-state.js";
-import type { IRoutineAssignment } from "../src/domain/entities/routine-assignment.js";
-import type { IProgramGenerationTarget } from "../src/domain/entities/routine-generation.js";
-import type { IRoutineSummary } from "../src/domain/entities/routine-summary.js";
-import type { IRegisterRoutineValidationResult } from "../src/domain/entities/routine-validation-result.js";
+} from "../src/application/use-cases/sessions/register-session/register-session-boundaries.js";
+import { RegisterSessionInteractor } from "../src/application/use-cases/sessions/register-session/register-session-interactor.js";
+import type { IAssignableClient } from "../src/domain/entities/assignments/assignable-client.js";
+import type { AssignmentState } from "../src/domain/entities/assignments/assignment-state.js";
+import type { IRoutineAssignment } from "../src/domain/entities/assignments/routine-assignment.js";
+import type { IProgramGenerationTarget } from "../src/domain/entities/routines/routine-generation.js";
+import type { IRoutineSummary } from "../src/domain/entities/routines/routine-summary.js";
+import type { IRegisterRoutineValidationResult } from "../src/domain/entities/validation/routine-validation-result.js";
 import {
     calculateCompletionRate,
     MAX_SESSION_EXERCISE_NOTES_LENGTH,
@@ -61,17 +61,17 @@ import {
     todayUtcDate,
     utcTimeDateToMinutes,
     type ITrainingSession,
-} from "../src/domain/entities/training-session.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { RoutineAccessPolicy } from "../src/domain/policies/routine-access-policy.js";
-import { SessionPolicy } from "../src/domain/policies/session-policy.js";
-import type { ITrainingSessionDataSource } from "../src/interfaces/data-sources/training-session-data-source.js";
-import { TrainingSessionGatewayImpl } from "../src/interfaces/gateways/training-session-gateway-impl.js";
+} from "../src/domain/entities/sessions/training-session.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { RoutineAccessPolicy } from "../src/domain/policies/routines/routine-access-policy.js";
+import { SessionPolicy } from "../src/domain/policies/sessions/session-policy.js";
+import type { ITrainingSessionDataSource } from "../src/interfaces/data-sources/sessions/training-session-data-source.js";
+import { TrainingSessionGatewayImpl } from "../src/interfaces/gateways/sessions/training-session-gateway-impl.js";
 import {
     listSessionsQuerySchema,
     registerSessionBodySchema,
     sessionIdParamsSchema,
-} from "../src/interfaces/validators/session-schemas.js";
+} from "../src/interfaces/validators/sessions/session-schemas.js";
 
 const client9: IUserActor = { idUser: 9, role: "CLIENT" };
 const client10: IUserActor = { idUser: 10, role: "CLIENT" };

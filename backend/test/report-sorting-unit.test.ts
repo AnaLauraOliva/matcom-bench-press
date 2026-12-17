@@ -15,25 +15,25 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type {
     IExerciseAbandonmentData,
-} from "../src/domain/entities/exercise-abandonment-report.js";
+} from "../src/domain/entities/reports/exercise-abandonment-report.js";
 import type {
     IAdjustedClient,
     ILocationSession,
-} from "../src/domain/entities/adjustment-performance.js";
+} from "../src/domain/entities/reports/adjustment-performance.js";
 import type {
     IPerformanceProgram,
     IPerformanceSession,
-} from "../src/domain/entities/intensity-performance.js";
+} from "../src/domain/entities/reports/intensity-performance.js";
 import type {
     IExerciseUsage,
     IProgramExerciseUsage,
-} from "../src/domain/entities/program-exercise-usage.js";
-import type { IProgressSession } from "../src/domain/entities/progress-report.js";
-import { AdjustmentPerformanceAnalyzer } from "../src/domain/services/adjustment-performance-analyzer.js";
-import { buildExerciseAbandonmentReport } from "../src/domain/services/exercise-abandonment-builder.js";
-import { ExerciseUsageAnalyzer } from "../src/domain/services/exercise-usage-analyzer.js";
-import { IntensityPerformanceAnalyzer } from "../src/domain/services/intensity-performance-analyzer.js";
-import { buildProgressReport } from "../src/domain/services/progress-report-builder.js";
+} from "../src/domain/entities/reports/program-exercise-usage.js";
+import type { IProgressSession } from "../src/domain/entities/reports/progress-report.js";
+import { AdjustmentPerformanceAnalyzer } from "../src/domain/services/reports/adjustment-performance-analyzer.js";
+import { buildExerciseAbandonmentReport } from "../src/domain/services/reports/exercise-abandonment-builder.js";
+import { ExerciseUsageAnalyzer } from "../src/domain/services/reports/exercise-usage-analyzer.js";
+import { IntensityPerformanceAnalyzer } from "../src/domain/services/reports/intensity-performance-analyzer.js";
+import { buildProgressReport } from "../src/domain/services/reports/progress-report-builder.js";
 
 function session(overrides: Partial<IProgressSession> = {}): IProgressSession {
     return {

@@ -11,12 +11,12 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
 import {
     RoutineAccessPolicy,
     type IRoutineAccessFacts,
     type RoutineAccessScope,
-} from "../src/domain/policies/routine-access-policy.js";
+} from "../src/domain/policies/routines/routine-access-policy.js";
 
 const policy = new RoutineAccessPolicy();
 

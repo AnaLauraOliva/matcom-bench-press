@@ -8,24 +8,24 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ApplicationError } from "../src/application/errors/application-errors.js";
+import type { ApplicationError } from "../src/application/errors/shared/application-errors.js";
 import type {
     IGetExerciseAbandonmentReportOutputBoundary,
     IGetExerciseAbandonmentReportResponse,
-} from "../src/application/use-cases/get-exercise-abandonment-report/get-exercise-abandonment-report-boundaries.js";
-import { GetExerciseAbandonmentReportInteractor } from "../src/application/use-cases/get-exercise-abandonment-report/get-exercise-abandonment-report-interactor.js";
-import type { IExerciseAbandonmentReportGateway } from "../src/application/gateways/exercise-abandonment-report-gateway.js";
+} from "../src/application/use-cases/reports/get-exercise-abandonment-report/get-exercise-abandonment-report-boundaries.js";
+import { GetExerciseAbandonmentReportInteractor } from "../src/application/use-cases/reports/get-exercise-abandonment-report/get-exercise-abandonment-report-interactor.js";
+import type { IExerciseAbandonmentReportGateway } from "../src/application/gateways/reports/exercise-abandonment-report-gateway.js";
 import type {
     IExerciseAbandonmentData,
     IExerciseAbandonmentReport,
-} from "../src/domain/entities/exercise-abandonment-report.js";
-import type { IUserActor } from "../src/domain/entities/user-actor.js";
-import { ExerciseAbandonmentReportPolicy } from "../src/domain/policies/exercise-abandonment-report-policy.js";
+} from "../src/domain/entities/reports/exercise-abandonment-report.js";
+import type { IUserActor } from "../src/domain/entities/users/user-actor.js";
+import { ExerciseAbandonmentReportPolicy } from "../src/domain/policies/reports/exercise-abandonment-report-policy.js";
 import {
     buildExerciseAbandonmentReport,
     monthsBefore,
     startOfUtcDay,
-} from "../src/domain/services/exercise-abandonment-builder.js";
+} from "../src/domain/services/reports/exercise-abandonment-builder.js";
 
 const creator = { id: 6, name: "Kakashi Hatake" };
 const program = { id: 1, name: "Hipertrofia inicial" };
