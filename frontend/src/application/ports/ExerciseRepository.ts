@@ -9,4 +9,5 @@ export interface ExerciseRepository {
   getAll(): Promise<Exercise[]>
   getMuscleGroups(): Promise<MuscleGroup[]>
   create(input: CreateExerciseInput): Promise<Exercise>
+  delete(exerciseId: number): Promise<void>
 }

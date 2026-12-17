@@ -28,6 +28,8 @@ export class MockExerciseRepository implements ExerciseRepository {
     { id: 5, name: 'Estiramiento de isquiotibiales', description: "Ejercicio de flexibilidad que ayuda a elongar los músculos posteriores del muslo y mejorar la movilidad.", types: ['Flexibilidad'], intensity: 'Bajo', muscleGroups: [muscleGroups[7]] },
     { id: 6, name: 'Sentadilla con mancuerna', description: 'Ejercicio de fuerza que flexiona las rodillas y las caderas utilizando una mancuerna para mayor resistencia.', types: ['Fuerza'], intensity: 'Medio', muscleGroups: [muscleGroups[6], muscleGroups[8]] },
     { id: 7, name: 'Dominadas', description: 'Ejercicio de fuerza que fortalece la espalda y los bíceps con el cuerpo y tirando del bar hasta la altura de los hombros.', types: ['Fuerza'], intensity: 'Alto', muscleGroups: [muscleGroups[1], muscleGroups[3]] },
+    { id: 8, name: ' Sentadilla ', description: 'Registro repetido por nombre del ejercicio de sentadilla.', types: ['Fuerza'], intensity: 'Bajo', muscleGroups: [muscleGroups[6], muscleGroups[8]] },
+    { id: 9, name: 'Flexiones (duplicado)', description: 'Ejercicio de fuerza que trabaja principalmente el pecho, los hombros y los tríceps utilizando el peso corporal.', types: ['Fuerza'], intensity: 'Medio', muscleGroups: [muscleGroups[0], muscleGroups[4], muscleGroups[2]] },
   ]
 
   async getAll(): Promise<Exercise[]> {
@@ -62,5 +64,14 @@ export class MockExerciseRepository implements ExerciseRepository {
 
     this.exercises = [...this.exercises, exercise]
     return { ...exercise, types: [...exercise.types], muscleGroups: [...exercise.muscleGroups] }
+  }
+
+  async delete(exerciseId: number): Promise<void> {
+    if (!this.exercises.some((exercise) => exercise.id === exerciseId)) {
+      throw new Error('El ejercicio ya no existe.')
+    }
+    this.exercises = this.exercises.filter(
+      (exercise) => exercise.id !== exerciseId,
+    )
   }
 }

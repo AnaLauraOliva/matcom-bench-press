@@ -81,6 +81,29 @@ describe('AdminPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('abre la sección de ejercicios duplicados desde la barra lateral', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
+
+    const { default: AdminPage } = await import('./AdminPage')
+
+    render(
+      <AuthSessionProvider sessionRepository={sessionRepository()}>
+        <AdminPage />
+      </AuthSessionProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ejercicios duplicados' }))
+
+    expect(
+      screen.getByText(/Se muestran todos los ejercicios del banco/),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Mismo nombre')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Dominadas' }),
+    ).toBeInTheDocument()
+  })
+
   it('abre la sección de programas desde la barra lateral', async () => {
     vi.stubEnv('VITE_USE_MOCK', 'true')
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(SESSION))
