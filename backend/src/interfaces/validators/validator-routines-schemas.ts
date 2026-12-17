@@ -33,7 +33,7 @@ export const validatorRoutinesQuerySchema = z
             .enum(VALIDATED_ROUTINE_SORT_FIELDS)
             .optional()
             .describe(
-                "Campo de orden: validationId, routineName, state, date u observations.",
+                "Campo de orden: validationId, routineName, programs, state, date u observations.",
             ),
         sortOrder: z
             .enum(["asc", "desc"])

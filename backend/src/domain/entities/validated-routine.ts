@@ -15,6 +15,7 @@ export type ValidationSortOrder = "asc" | "desc";
 export const VALIDATED_ROUTINE_SORT_FIELDS = [
     "validationId",
     "routineName",
+    "programs",
     "state",
     "date",
     "observations",
