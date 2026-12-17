@@ -19,7 +19,7 @@ Aplicación web para gestionar la generación automática de planes de entrenami
 | Base de datos documental | MongoDB 8.0 | Estructuras variables de las rutinas (bloques, ejercicios, circuitos anidados, repeticiones y descansos). |
 | Documentación de API | Swagger UI / OpenAPI 3.1 | Especificación interactiva de los endpoints en `/api-docs` y `/openapi.json`. |
 | Entorno local | Docker Compose | Levanta y detiene los contenedores de PostgreSQL y MongoDB. |
-| Diseño | Clean Architecture y patrones Adapter, Template Method y Data Mapper | Separación de responsabilidades; detalles en `docs/Documentación/Documentación Backend.md`. |
+| Diseño | Clean Architecture y patrones Adapter, Template Method, Decorator, Strategy y Data Mapper | Separación de responsabilidades; detalles en [`Docs/Documentación/Documentación Backend.md`](./Docs/Documentación/Documentación%20Backend.md). |
 | Planificación | Trello | Seguimiento de las tareas del equipo. |
 
 ## Requisitos previos
@@ -35,7 +35,7 @@ Antes de usar los comandos, crea los archivos `.env` a partir de los ejemplos y 
 | Archivo | Crearlo con | Configura |
 | --- | --- | --- |
 | `.env` (raíz) | `cp .env.example .env` | Usuario, contraseña, base de datos y puerto de PostgreSQL para Docker Compose. |
-| `backend/.env` | `cp backend/.env.example backend/.env` | `DATABASE_URL`, puerto del API, origen del CORS, JWT, bcrypt y `MONGODB_URI` para MongoDB. |
+| `backend/.env` | `cp backend/.env.example backend/.env` | `DATABASE_URL`, puerto del API, origen del CORS, JWT, bcrypt, `MONGODB_URI`, caché de estructuras y reconciliación PostgreSQL/MongoDB. |
 | `frontend/.env` | `cp frontend/.env.example frontend/.env` | URL de la API y si se usan repositorios mock. |
 
 En Windows, sustituye `cp` por `Copy-Item`, por ejemplo: `Copy-Item .env.example .env`.
@@ -44,51 +44,31 @@ El valor de `JWT_SECRET` debe tener al menos 32 caracteres. En el frontend tambi
 
 ## Comandos
 
-Ejecuta siempre desde la raíz del repositorio. `start` deja backend y frontend corriendo en terminales separadas. `stop` detiene esos procesos y baja el contenedor, pero **conserva la estructura y los datos** de PostgreSQL. No es lo mismo que `reset`; la diferencia se explica en [¿Qué pasa con la base de datos?](#qué-pasa-con-la-base-de-datos).
+Ejecuta siempre desde la raíz del repositorio. `start` deja backend y frontend corriendo en terminales separadas. `stop` detiene esos procesos y baja los contenedores, pero **conserva la estructura y los datos** de PostgreSQL y MongoDB. No es lo mismo que `reset`; la diferencia se explica en [¿Qué pasa con la base de datos?](#qué-pasa-con-la-base-de-datos).
 
-### Linux (`Makefile`)
+| Linux (`Makefile`) | Windows (`dev.ps1`) | Qué hace | Equivale a |
+| --- | --- | --- | --- |
+| `make help` | `.\dev.ps1 help` | Muestra la lista de comandos. | Leer esta sección. |
+| `make install` | `.\dev.ps1 install` | Instala las dependencias de backend y frontend (`postinstall` genera el cliente de Prisma). | `cd backend && npm install` y `cd frontend && npm install`. |
+| `make start` | `.\dev.ps1 start` | Levanta PostgreSQL, MongoDB, backend y frontend. | `docker compose up -d --wait` y `npm run dev` en backend y frontend en dos terminales. |
+| `make stop` | `.\dev.ps1 stop` | Apaga backend, frontend, PostgreSQL y MongoDB. | Cerrar las dos terminales y ejecutar `docker compose down`. |
+| `make db-migrate` | `.\dev.ps1 db-migrate` | Aplica las migraciones pendientes de Prisma. | `cd backend && npm run prisma:migrate` (`prisma migrate dev`). |
+| `make db-seed` | `.\dev.ps1 db-seed` | Carga los datos de ejemplo de `backend/prisma/seed.ts`. | `cd backend && npm run prisma:seed`. |
+| `make mongo-seed` | `.\dev.ps1 mongo-seed` | Carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`. | `cd backend && npm run mongo:seed`. |
+| `make mongo-check` | `.\dev.ps1 mongo-check` | Informa rutinas sin estructura y estructuras huérfanas, sin borrar nada. | `cd backend && npm run mongo:consistency`. |
+| `make mongo-fix` | `.\dev.ps1 mongo-fix` | Elimina de MongoDB las estructuras que ya no tienen rutina en PostgreSQL. | `cd backend && npm run mongo:consistency:fix`. |
+| `make db-studio` | `.\dev.ps1 db-studio` | Abre Prisma Studio para explorar PostgreSQL. | `cd backend && npm run prisma:studio`. |
+| `make check` | `.\dev.ps1 check` | Verifica tipos, lint y compilación de ambos proyectos (no ejecuta pruebas). | `typecheck` + `build` en backend, y `lint` + `build` en frontend. |
+| `make reset` | `.\dev.ps1 reset` | **Destructivo.** Borra la BD completa (PostgreSQL y MongoDB), reconstruye migraciones y recarga seeds. | `stop`, `docker compose down -v`, `start`, `db-migrate`, `db-seed` y `mongo-seed`. |
 
-| Comando | Qué hace | Sustituye a |
-| --- | --- | --- |
-| `make help` | Muestra la lista de comandos. | Leer esta sección. |
-| `make install` | Instala las dependencias de backend y frontend. | `cd backend && npm install` y `cd frontend && npm install`. El `postinstall` de backend ya genera el cliente de Prisma. |
-| `make start` | Levanta PostgreSQL, backend y frontend. | `docker compose up -d`, `cd backend && npm run dev` y `cd frontend && npm run dev` en dos terminales. |
-| `make stop` | Apaga backend, frontend, PostgreSQL y MongoDB. | Cerrar las dos terminales de desarrollo y ejecutar `docker compose down`. |
-| `make db-migrate` | Aplica las migraciones pendientes de Prisma. | `cd backend && npm run prisma:migrate` (`prisma migrate dev`). Con el historial actual aplica las migraciones existentes sin preguntar; solo pedirá nombre si hay cambios nuevos en `schema.prisma`. |
-| `make db-seed` | Carga en todas las tablas los datos de ejemplo definidos en `backend/prisma/seed.ts`. | `cd backend && npm run prisma:seed`. |
-| `make mongo-seed` | Carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`. | `cd backend && npm run mongo:seed`. |
-| `make mongo-check` | Informa las rutinas sin estructura y las estructuras huérfanas, sin borrar nada. | `cd backend && npm run mongo:consistency`. |
-| `make mongo-fix` | Elimina de MongoDB las estructuras que ya no tienen rutina en PostgreSQL. | `cd backend && npm run mongo:consistency:fix`. |
-| `make db-studio` | Abre Prisma Studio para explorar la base de datos. | `cd backend && npm run prisma:studio`. |
-| `make check` | Verifica tipos, lint y compilación de ambos proyectos. | `npm run typecheck` y `npm run build` en backend, y `npm run lint` y `npm run build` en frontend. |
-| `make reset` | **Destructivo.** Borra la BD completa (estructura y datos de PostgreSQL y MongoDB), las reconstruye desde las migraciones y vuelve a cargar los seeds. Ver [¿Qué pasa con la base de datos?](#qué-pasa-con-la-base-de-datos). | `make stop`, `docker compose down -v`, `make start`, `make db-migrate`, `make db-seed` y `make mongo-seed`. |
+En Windows, si PowerShell bloquea `.\dev.ps1`, permite su ejecución con `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-### Windows (`dev.ps1`)
+### Pruebas
 
-Los mismos comandos se escriben como argumentos de un único script:
+`make check` (`.\dev.ps1 check`) valida tipos, lint y build, pero no corre las suites de prueba:
 
-```powershell
-.\dev.ps1 install
-.\dev.ps1 start
-.\dev.ps1 stop
-```
-
-| Comando | Equivalente en Linux | Sustituye a |
-| --- | --- | --- |
-| `.\dev.ps1 help` | `make help` | Leer esta sección. |
-| `.\dev.ps1 install` | `make install` | `cd backend; npm install` y `cd frontend; npm install`. |
-| `.\dev.ps1 start` | `make start` | `docker compose up -d` y `npm run dev` en backend y frontend en dos terminales. |
-| `.\dev.ps1 stop` | `make stop` | Cerrar las terminales y `docker compose down` (detiene PostgreSQL y MongoDB). |
-| `.\dev.ps1 db-migrate` | `make db-migrate` | `cd backend; npm run prisma:migrate`. |
-| `.\dev.ps1 db-seed` | `make db-seed` | `cd backend; npm run prisma:seed`. |
-| `.\dev.ps1 mongo-seed` | `make mongo-seed` | `cd backend; npm run mongo:seed`. |
-| `.\dev.ps1 mongo-check` | `make mongo-check` | `cd backend; npm run mongo:consistency`. |
-| `.\dev.ps1 mongo-fix` | `make mongo-fix` | `cd backend; npm run mongo:consistency:fix`. |
-| `.\dev.ps1 db-studio` | `make db-studio` | `cd backend; npm run prisma:studio`. |
-| `.\dev.ps1 check` | `make check` | Typecheck y build de backend, y lint y build de frontend. |
-| `.\dev.ps1 reset` | `make reset` | Apagar, `docker compose down -v`, levantar, migrar y sembrar PostgreSQL y MongoDB (borra la estructura y los datos; ver la sección siguiente). |
-
-Si PowerShell bloquea el script, permite su ejecución con `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **Frontend** (Vitest + `jsdom`, sin dependencias externas): `cd frontend && npm run test`
+- **Backend** (unitarias + integración): `cd backend && npm run test:backend` (las pruebas unitarias corren de forma aislada con scripts como `npm run test:pdf-export:unit` o `npm run test:enrollment-request`; las de integración requieren PostgreSQL y MongoDB levantados y sembrados, y las suites HTTP contra `http://localhost:3000` requieren el backend en marcha).
 
 ### ¿Qué pasa con la base de datos?
 
@@ -103,8 +83,8 @@ Docker Compose levanta dos servicios de base de datos: **PostgreSQL** (volumen `
 
 1. Elimina los volúmenes y levanta PostgreSQL y MongoDB vacíos con los usuarios y bases de datos configurados en `.env`.
 2. `db-migrate` vuelve a crear todas las tablas de PostgreSQL aplicando los archivos de `backend/prisma/migrations/`. `backend/prisma/schema.prisma` es la fuente de verdad de ese diseño relacional.
-3. `db-seed` rellena **todas** las tablas de PostgreSQL con los datos de ejemplo de `backend/prisma/seed.ts`: sedes, usuarios (administradores, entrenadores y clientes), jefe de sala, tipos de ejercicio, grupos musculares, ejercicios, programas, rutinas, validaciones, asignaciones, sesiones y solicitudes de ajuste.
-4. `mongo-seed` carga las estructuras de rutina en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`.
+3. `db-seed` rellena las tablas de PostgreSQL con los datos de ejemplo de `backend/prisma/seed.ts`: sedes, usuarios (administradores, entrenadores y clientes), jefes de sala, tipos de ejercicio, grupos musculares, ejercicios, programas, rutinas (e historial de modificación), validaciones (y su historial), asignaciones, sesiones, solicitudes de inscripción, solicitudes de asignación y solicitudes de ajuste.
+4. `mongo-seed` carga las estructuras de las 9 rutinas de ejemplo en MongoDB desde `backend/scripts/seed-data/routine-structures.ts`.
 
 Al terminar, al abrir las BD verás tablas y documentos de demostración. En cambio, **se pierde todo lo que no esté en las migraciones ni en los seeds**: usuarios o rutinas creados al probar, sesiones registradas, estructuras de rutina creadas manualmente en MongoDB y cualquier cambio hecho directamente en las bases de datos. Usa `reset` solo cuando quieras partir de cero; en el día a día usa `stop`.
 
@@ -112,15 +92,7 @@ Si `db-seed` o `mongo-seed` fallan a mitad de proceso, puede quedar una BD con t
 
 ### Consistencia entre PostgreSQL y MongoDB
 
-Cada rutina se guarda en dos lugares: sus datos relacionales en PostgreSQL (tabla `Rutina`, fuente de verdad) y su estructura variable de bloques y ejercicios en MongoDB (colección `rutina_estructura`, con el mismo identificador en `_id`). Si se borra una rutina directamente en PostgreSQL, si una compensación falla a mitad de proceso o si las bases se desincronizan, puede quedar un documento en MongoDB sin rutina asociada (un **huérfano**).
-
-El backend incluye tres capas de protección:
-
-1. **Compensación en los flujos de escritura**: si se crea una rutina y falla el guardado de su estructura, se elimina la rutina recién creada. Si falla una actualización, se restauran ambas.
-2. **Reconciliación periódica**: al arrancar y luego cada `ROUTINE_CONSISTENCY_INTERVAL_SECONDS` segundos (600 por defecto) se comparan los identificadores de ambas bases y se eliminan los documentos de MongoDB que ya no tienen rutina. Con `0` se desactiva.
-3. **Herramientas manuales**: `make mongo-check` (o `.\dev.ps1 mongo-check`) solo diagnostica y `make mongo-fix` (`.\dev.ps1 mongo-fix`) elimina los huérfanos. Ninguna de las dos toca las rutinas de PostgreSQL.
-
-La reconciliación nunca reconstruye una rutina que exista en PostgreSQL pero no tenga estructura en MongoDB: informa esos identificadores como *rutinas sin estructura* para revisarlas manualmente, porque los bloques no pueden deducirse del modelo relacional.
+PostgreSQL (`Rutina`) es la fuente de verdad y MongoDB (`rutina_estructura`) almacena la estructura variable de bloques. El backend protege la sincronía mediante compensaciones al crear o actualizar, una reconciliación periódica automática (`ROUTINE_CONSISTENCY_INTERVAL_SECONDS`) y las utilidades `mongo-check` / `mongo-fix`. El detalle de este mecanismo está en [`Docs/Documentación/Documentación Base de Datos.md`](./Docs/Documentación/Documentación%20Base%20de%20Datos.md#consistencia-con-postgresql).
 
 ### Flujo habitual
 
@@ -193,28 +165,29 @@ Servicios tras `start`:
 | PostgreSQL | `localhost:5432` (o el puerto configurado en `.env`) |
 | MongoDB | `localhost:27017` (o el puerto configurado en `MONGO_PORT`) |
 
+### Credenciales de ejemplo (seed)
+
+Tras ejecutar `make db-seed` (`.\dev.ps1 db-seed`), quedan creados usuarios activos para probar cada rol (definidos en `backend/prisma/seed.ts`):
+
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| `ADMIN` | `diana.admin@gym.test` | `Dimoon2!` |
+| `ADMIN` | `ana.admin@gym.test` | `Black_witch06` |
+| `HEAD_TRAINER` | `satoru.trainer@gym.test` | `WeWillRockYou2026!` |
+| `TRAINER` | `ironman.trainer@gym.test` | `WeWillRockYou2026!` |
+| `CLIENT` | `light.client@gym.test` | `WeWillRockYou2026!` |
+
+El resto de entrenadores y clientes sembrados usan también `WeWillRockYou2026!`.
+
 ### Visualizar las bases de datos
 
-No es necesario instalar ninguna herramienta cliente en tu máquina. Ambas bases de datos corren dentro de contenedores Docker y se pueden inspeccionar con `docker exec`.
-
-| Base de datos | Herramienta | Cómo usarla |
-| --- | --- | --- |
-| PostgreSQL | Prisma Studio | `make db-studio` o `.\dev.ps1 db-studio` |
-| MongoDB | `mongosh` (dentro del contenedor) | `docker exec -it matcom_bench_press_mongo mongosh -u USUARIO -p CONTRASEÑA --authenticationDatabase admin`<br>Sustituye `USUARIO` y `CONTRASEÑA` por los valores de `POSTGRES_USER` y `POSTGRES_PASSWORD` de tu `.env`. Para salir, usa `Ctrl + C`, `.exit` o `quit()`. |
-
-Una vez dentro de `mongosh`:
-
-```js
-show dbs
-use gimnasioDB   # o el nombre de base de datos que hayas configurado
-show collections
-db.rutina_estructura.find()
-```
+- **PostgreSQL**: ejecuta `make db-studio` (`.\dev.ps1 db-studio`) para abrir Prisma Studio.
+- **MongoDB**: conéctate con `mongosh` dentro del contenedor `matcom_bench_press_mongo` usando las credenciales `POSTGRES_USER` y `POSTGRES_PASSWORD` de `.env`; los comandos completos están en [`Docs/Documentación/Documentación Base de Datos.md`](./Docs/Documentación/Documentación%20Base%20de%20Datos.md#visualizar-mongodb).
 
 
 ## Documentación detallada
 
-- `docs/Documentación/Documentación Backend.md`: arquitectura del backend, capas, patrones de diseño y comandos útiles.
-- `docs/Documentación/Documentación Frontend.md`: instalación, stack, arquitectura, estructura de carpetas, patrones de diseño y cómo activar/desactivar los mocks.
-- `docs/Documentación/Documentación Base de Datos.md`: esquema de PostgreSQL, entidades, relaciones, migraciones y datos de ejemplo.
+- [`Docs/Documentación/Documentación Backend.md`](./Docs/Documentación/Documentación%20Backend.md): arquitectura del backend, capas, patrones de diseño, variables de entorno, matriz de roles, flujos de negocio (rutinas, solicitudes, sesiones, reportes) y comandos útiles.
+- [`Docs/Documentación/Documentación Frontend.md`](./Docs/Documentación/Documentación%20Frontend.md): instalación, stack, arquitectura, estructura de carpetas, patrones de diseño y cómo activar/desactivar los mocks.
+- [`Docs/Documentación/Documentación Base de Datos.md`](./Docs/Documentación/Documentación%20Base%20de%20Datos.md): esquema de PostgreSQL, colección documental de MongoDB, entidades, relaciones, migraciones y datos de ejemplo.
 - `Docs/`: informes de diseño de la base de datos e ingeniería de software (documentos académicos).
